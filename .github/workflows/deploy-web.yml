@@ -34,8 +34,8 @@ jobs:
       - name: Bundle Korean glyphs used by the demo
         run: |
           set -euo pipefail
-          base="https://raw.githubusercontent.com/notofonts/noto-cjk/$NOTO_RELEASE/Sans"
-          curl -fsSL --retry 3 "$base/OTF/Korean/NotoSansCJKkr-Regular.otf" -o /tmp/korean.otf
+          base="https://raw.githubusercontent.com/notofonts/noto-cjk/$NOTO_RELEASE"
+          curl -fsSL --retry 3 "$base/Sans/OTF/Korean/NotoSansCJKkr-Regular.otf" -o /tmp/korean.otf
           curl -fsSL --retry 3 "$base/LICENSE" -o OFL-NotoSansCJK.txt
           python3 -m venv "$RUNNER_TEMP/font-tools"
           "$RUNNER_TEMP/font-tools/bin/pip" --quiet install fonttools==4.59.2
