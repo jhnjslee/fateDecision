@@ -10,6 +10,10 @@ const CHOICES := [
 var result_label: Label
 
 func _ready() -> void:
+	if ResourceLoader.exists("res://web_korean.otf"):
+		theme = Theme.new()
+		theme.default_font = load("res://web_korean.otf") as Font
+
 	var background := ColorRect.new()
 	background.color = Color("#171426")
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

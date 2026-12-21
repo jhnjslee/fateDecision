@@ -1,0 +1,70 @@
+name: Deploy Godot web demo
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GODOT_VERSION: 4.5.1
+      NOTO_RELEASE: Sans2.004
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot and its web template
+        run: |
+          set -euo pipefail
+          base="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable"
+          curl -fsSL --retry 3 "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip" -o /tmp/godot.zip
+          curl -fsSL --retry 3 "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz" -o /tmp/templates.tpz
+          unzip -q /tmp/godot.zip -d "$RUNNER_TEMP"
+          printf '%s\n' "$RUNNER_TEMP/Godot_v${GODOT_VERSION}-stable_linux.x86_64" > "$RUNNER_TEMP/godot-path"
+          templates="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$templates"
+          unzip -jq /tmp/templates.tpz templates/web_nothreads_release.zip -d "$templates"
+      - name: Bundle Korean glyphs used by the demo
+        run: |
+          set -euo pipefail
+          base="https://raw.githubusercontent.com/notofonts/noto-cjk/$NOTO_RELEASE/Sans"
+          curl -fsSL --retry 3 "$base/OTF/Korean/NotoSansCJKkr-Regular.otf" -o /tmp/korean.otf
+          curl -fsSL --retry 3 "$base/LICENSE" -o OFL-NotoSansCJK.txt
+          python3 -m venv "$RUNNER_TEMP/font-tools"
+          "$RUNNER_TEMP/font-tools/bin/pip" --quiet install fonttools==4.59.2
+          "$RUNNER_TEMP/font-tools/bin/pyftsubset" /tmp/korean.otf --text-file=main.gd --output-file=web_korean.otf
+      - name: Export web build
+        run: |
+          set -euo pipefail
+          godot="$(cat "$RUNNER_TEMP/godot-path")"
+          mkdir -p build/web
+          "$godot" --headless --editor --path . --import
+          "$godot" --headless --path . --export-release Web build/web/index.html
+          cp OFL-NotoSansCJK.txt build/web/
+          for extension in html wasm pck; do
+            test -s "build/web/index.$extension"
+          done
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Publish to GitHub Pages
+        id: publish
+        uses: actions/deploy-pages@v4
