@@ -39,7 +39,8 @@ jobs:
           curl -fsSL --retry 3 "$base/LICENSE" -o OFL-NotoSansCJK.txt
           python3 -m venv "$RUNNER_TEMP/font-tools"
           "$RUNNER_TEMP/font-tools/bin/pip" --quiet install fonttools==4.59.2
-          "$RUNNER_TEMP/font-tools/bin/pyftsubset" /tmp/korean.otf --text-file=main.gd --output-file=web_korean.otf
+          cat main.gd scripts/*.gd > /tmp/fate-glyphs.txt
+          "$RUNNER_TEMP/font-tools/bin/pyftsubset" /tmp/korean.otf --text-file=/tmp/fate-glyphs.txt --output-file=web_korean.otf
       - name: Export web build
         run: |
           set -euo pipefail

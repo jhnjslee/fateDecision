@@ -26,7 +26,8 @@ curl -fsSL --retry 3 "$font_source/Sans/OTF/Korean/NotoSansCJKkr-Regular.otf" -o
 curl -fsSL --retry 3 "$font_source/LICENSE" -o "$assets_dir/OFL-NotoSansCJK.txt"
 python3 -m venv "$tools_dir/font-tools"
 "$tools_dir/font-tools/bin/pip" --quiet install fonttools==4.59.2
-"$tools_dir/font-tools/bin/pyftsubset" "$tools_dir/korean.otf" --text-file=main.gd --output-file=web_korean.otf
+cat main.gd scripts/*.gd > "$tools_dir/glyphs.txt"
+"$tools_dir/font-tools/bin/pyftsubset" "$tools_dir/korean.otf" --text-file="$tools_dir/glyphs.txt" --output-file=web_korean.otf
 trap 'rm -f web_korean.otf web_korean.otf.import' EXIT
 
 "$tools_dir/$editor" --headless --editor --path . --import

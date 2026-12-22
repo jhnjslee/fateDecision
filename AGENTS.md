@@ -1,6 +1,6 @@
 # FateDecision Codex 협업 지침
 
-FateDecision은 Godot 4와 GDScript로 개발하는 선택형 게임이다. 프로젝트 루트는 이 파일과 `project.godot`이 있는 디렉터리다. 현재 진입 씬은 `Main.tscn`이고 프로토타입 로직은 `main.gd`에 있다. 웹 배포는 Godot 4.5.1을 사용한다.
+FateDecision은 Godot 4.5.1과 GDScript로 개발하는 PC 카드 전략 로그라이트 **운명 편집자**다. 프로젝트 루트에 이 파일과 `project.godot`이 있다. [원본 GDD v0.3](docs/FATE_EDITOR_GDD.md)은 보존하고 [주제별 기획](docs/design/README.md)에서 이후 결정을 관리한다.
 
 ## 작업 시작
 
@@ -8,14 +8,29 @@ FateDecision은 Godot 4와 GDScript로 개발하는 선택형 게임이다. 프�
 2. 작업 트리가 깨끗하고 로컬 `main`이 원격과 같거나 뒤처져 있으면 `git switch main` 후 `git merge --ff-only origin/main`으로 최신 소스를 적용한다. 기존 작업이나 브랜치 분기가 있으면 내용을 확인한 뒤 변경을 보존하면서 최신 `origin/main`을 기준으로 작업한다. 기존 작업과 충돌하면 의도를 확인한 뒤 진행한다.
 3. [기획 문서 목록](docs/design/README.md)에서 해당 작업의 기준 문서를 읽고, 승인된 요구사항과 현재 구현을 함께 확인한다. 기획의 `초안`과 `미정` 항목은 결정이 필요한 사항으로 다룬다.
 
-## 구현 및 문서 갱신
+## Codex와 한 기능씩 작업하기
 
-- 새 GDScript는 탭으로 들여쓴다. 변수와 함수는 `snake_case`, 클래스는 `PascalCase`, 상수는 `UPPER_SNAKE_CASE`를 사용한다. 새 함수의 인자와 반환값에는 타입을 지정한다.
-- UI는 `Control`과 컨테이너를 활용한다. 선택 입력은 시그널로 받고, UI 표시와 분기 판정은 분리한다.
-- 화면 문구와 별개로 장면과 선택지에 고유 ID를 사용한다. 상태 변경이 발생하는 시점, 선택 조건, 다음 장면, 엔딩 조건을 [선택지와 분기](docs/design/branching.md)에 기록한다.
-- 기획이 바뀌면 코드와 기준 문서를 함께 갱신한다. 영향을 받는 시나리오, 분기, UI, 진행 상태 및 검증 항목도 확인한다. 구현보다 먼저 결정된 기획 변경도 관련 문서에 반영한다.
-- 검증은 `godot --headless --editor --path . --import`로 임포트와 스크립트 오류를 확인하고, 씬이나 흐름을 변경했으면 메인 씬을 실행해 변경된 경로를 직접 확인한다. 화면이나 한글 텍스트를 수정했으면 웹과 모바일 세로 화면에서 표시를 확인한다. 한글 텍스트 출처가 `main.gd` 밖으로 옮겨가면 웹 빌드의 폰트 서브셋도 확인한다.
-- Git의 Markdown을 기획 원본으로 사용한다. Notion에서 제안이 나온 경우 관련 Markdown에 결정 사항을 반영한다.
+1. 요청에서 플레이어가 바꾸는 것, 그 결과, 예외를 추출한다. 해당 문서에서 확정 규칙과 현재 실험, 후속 후보를 확인한다. 새 제안은 실험으로 기록하고 기존 확정 규칙과 충돌하면 결정할 쟁점을 설명한다.
+2. 구현 전에 한 회차의 입력과 기대 결과를 정한다. 기획 변경은 담당 문서와 [플레이 검증](docs/design/playtest.md)에 함께 반영한다. 원본의 확장안을 한꺼번에 구현하지 않는다.
+3. 아래 표에서 담당 파일을 찾는다. 새 사건은 안정적인 ID를 쓰고 날짜, 경로, 선행 조건, 효과와 수명, 중복 보상, 실패 원인을 명시한다. 신청한 범위의 작은 단위로 구현해 직접 실행한다.
+4. 결과에는 변경한 규칙과 가정, 플레이 방법, 테스트 결과, 남은 검토 항목을 적는다. Git의 Markdown이 원본이다. Notion의 기존 매핑은 AGENTS.md, 기획 목록, 게임 구조 세 문서다.
+
+| 요청 | 기준 문서 | 구현 위치 |
+|---|---|---|
+| 새 사건·탈출·출항 | [1장 경로](docs/design/branching.md), [사건과 장비](docs/design/events.md) | scripts/day_flow.gd의 EVENTS, PAIRS, open_day, resolve |
+| 비용·조합·손패 | [카드](docs/design/cards.md), [하루](docs/design/game-design.md) | COST, preview, apply, commit_day |
+| 저장·반복 플레이 | [저장](docs/design/progression.md), [서사](docs/design/scenario.md) | save_run, restore, start |
+| 화면과 연출 | [화면](docs/design/ui-ux.md) | Main.tscn, main.gd, scripts/harbor.gd |
+
+**요청 예시** · “1일에 의문의 죄수와 지하의 소리를 결합하면 통로를 열어줘. 교환만 했을 때에는 열리지 않아야 해. 2일 하수도 경로와 저장 복원까지 테스트하고 관련 문서를 갱신해줘.”
+
+## 구현 및 검증
+
+- 탭 들여쓰기, 변수와 함수는 `snake_case`, 클래스는 `PascalCase`, 상수는 `UPPER_SNAKE_CASE`를 따른다. 새 함수의 인자와 반환값에 타입을 지정한다.
+- UI는 시그널로 의도를 전달한다. 판정은 복제 상태에서 미리보기와 확정에 동일하게 사용한다. 잉크는 카드 적용에만 쓰고, 피해와 물품은 하루 확정에서 한 번만 반영한다. 새 초안에서 편집자 기록을 유지한다.
+- 테스트가 실제 진행 파일을 덮어쓰지 않도록 별도 save_path를 지정한다. 저장 필드를 바꾸면 이전 저장 호환과 기본값을 확인한다.
+- 프로젝트 루트에서 `godot --headless --editor --path . --import`와 `godot --headless --path . -s tests/chapter.gd`를 실행하고 CHAPTER PASS와 오류 로그를 확인한다. 메인 씬에서 변경 경로와 취소·재시도도 확인한다.
+- PC 16:9 및 웹에서 긴 한글 문구와 입력을 확인한다. 텍스트가 main.gd와 scripts/*.gd 밖으로 이동하면 GitHub Pages와 Cloudflare의 글꼴 수집 경로를 모두 갱신한다.
 
 ## 커밋과 main 푸시
 
