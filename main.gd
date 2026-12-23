@@ -96,7 +96,7 @@ func clear_page() -> void:
 			save_error = game.save_run() != OK
 		countdown = null
 	if page:
-		remove_child(page)
+		page.hide()
 		page.queue_free()
 	page = Control.new()
 	add_child(page)
