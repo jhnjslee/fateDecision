@@ -8,6 +8,9 @@ boot_splash/fullsize=false
 boot_splash/bg_color=Color(0.018, 0.052, 0.055, 1)
 run/main_scene="res://Main.tscn"
 
+[audio]
+general/text_to_speech=true
+
 [display]
 window/size/viewport_width=1920
 window/size/viewport_height=1080

@@ -9,6 +9,14 @@ func check() -> void:
 	root.add_child(ui)
 	ui.timed = true
 	ui.choose_slot(0,true)
+	assert(is_instance_valid(ui.prologue_status) and ui.game.state.is_empty())
+	var skip: Button
+	for child in ui.page.get_children():
+		if child is Button and child.text == "스토리 건너뛰기":
+			skip = child
+	assert(skip != null)
+	skip.pressed.emit()
+	assert(ui.prologue_status == null and ui.game.state.is_empty())
 	ui.begin(false)
 	ui.select_card(0)
 	ui.target(1)
@@ -27,11 +35,13 @@ func check() -> void:
 	assert(ui.game.state.has("third") and not ui.game.state.friend)
 	ui.main_menu()
 	ui.choose_slot(0,true)
+	ui.setup()
 	ui.ask_start(true)
 	var dialog: ConfirmationDialog = ui.page.get_child(-1)
 	dialog.hide()
 	ui.main_menu()
 	ui.choose_slot(0,false)
+	assert(ui.prologue_status == null)
 	assert(ui.game.state.day == 2 and not ui.game.state.secret)
 	ui.advance()
 	ui.select_card(ui.game.state.hand.find("warp") if "warp" in ui.game.state.hand else 0)

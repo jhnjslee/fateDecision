@@ -54,6 +54,16 @@ var rolling := false
 var remaining := 0.0
 var save_error := false
 
+const PROLOGUE_TITLE := "사형 집행 전날"
+const PROLOGUE_TEXT := """왕국의 지하 감옥. 내일 새벽이면 형이 집행된다.
+간수는 마지막 순찰을 돌고, 옆방에서는 벽을 긁는 소리가 난다.
+
+두 사건의 순서를 바꿀 만큼의 잉크가 남아 있다.
+종이 울리기 전에, 이 밤의 운명을 고쳐 써야 한다."""
+var prologue_status: Label
+var web_utterance: JavaScriptObject
+var web_narration_error: JavaScriptObject
+
 func _ready() -> void:
 	sound.stream = preload("res://assets/paper.wav")
 	bell.stream = preload("res://assets/chime.wav")
@@ -71,6 +81,9 @@ func _ready() -> void:
 	main_menu()
 
 func clear_page() -> void:
+	if is_instance_valid(prologue_status):
+		stop_prologue_narration()
+		prologue_status = null
 	if is_instance_valid(countdown):
 		if game.state.phase == "report" and not game.state.decided:
 			game.state.remaining = remaining
@@ -235,7 +248,7 @@ func choose_slot(index: int, create: bool) -> void:
 	if create:
 		new_slot = index
 		hero = 0
-		setup()
+		show_prologue()
 	else:
 		game.resume_slot(index)
 		cancel()
@@ -283,6 +296,62 @@ func achievements() -> void:
 func cycle_hero() -> void:
 	hero = (hero+1)%4
 	setup()
+
+func show_prologue() -> void:
+	clear_page()
+	picture(BOOK, FULL)
+	panel(FULL, Color("030b0f9c"))
+	panel(Rect2(174, 99, 1572, 882), Color("071518ed"), Color("9e784a"))
+	label_at("제1장  /  왕국의 지하 감옥", Rect2(264, 144, 1392, 65), 38, GOLD)
+	label_at(PROLOGUE_TITLE, Rect2(264, 214, 1392, 123), 90)
+	panel(Rect2(266, 365, 196, 3), GOLD)
+	label_at(PROLOGUE_TEXT, Rect2(264, 402, 1392, 358), 51)
+	prologue_status = label_at("", Rect2(264, 767, 1392, 45), 32, DIM)
+	button("다시 듣기", Rect2(264, 837, 440, 94), speak_prologue, false, true, 42)
+	button("스토리 건너뛰기", Rect2(1116, 837, 540, 94), setup, true, true, 42)
+	fade(page)
+	speak_prologue()
+
+func speak_prologue() -> void:
+	stop_prologue_narration()
+	prologue_status.text = ""
+	var narration := PROLOGUE_TITLE + ". " + PROLOGUE_TEXT.replace("\n", " ")
+	if OS.has_feature("web"):
+		var speech := JavaScriptBridge.get_interface("speechSynthesis")
+		if speech == null:
+			prologue_status.text = "이 브라우저에서 음성 낭독을 사용할 수 없습니다."
+			return
+		web_utterance = JavaScriptBridge.create_object("SpeechSynthesisUtterance", narration)
+		if web_utterance == null:
+			prologue_status.text = "이 브라우저에서 음성 낭독을 사용할 수 없습니다."
+			return
+		web_utterance.lang = "ko-KR"
+		web_utterance.rate = 0.92
+		web_narration_error = JavaScriptBridge.create_callback(on_web_narration_error)
+		web_utterance.onerror = web_narration_error
+		# Keep the utterance and its callback alive until this screen closes.
+		speech.speak(web_utterance)
+		return
+	if DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
+		var voices := DisplayServer.tts_get_voices_for_language("ko")
+		if not voices.is_empty():
+			DisplayServer.tts_speak(narration, voices[0], 85, 1.0, 0.92)
+			return
+	prologue_status.text = "기기의 한국어 낭독 음성을 사용할 수 없습니다."
+
+func on_web_narration_error(_args: Array) -> void:
+	if is_instance_valid(prologue_status):
+		prologue_status.text = "낭독을 시작하지 못했습니다. 다시 듣기를 눌러주세요."
+
+func stop_prologue_narration() -> void:
+	if OS.has_feature("web"):
+		if web_utterance != null:
+			web_utterance.onerror = null
+			JavaScriptBridge.get_interface("speechSynthesis").cancel()
+			web_utterance = null
+			web_narration_error = null
+	elif DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
+		DisplayServer.tts_stop()
 
 func setup() -> void:
 	clear_page()
