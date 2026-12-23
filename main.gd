@@ -52,7 +52,7 @@ func _ready() -> void:
 	theme = Theme.new()
 	theme.default_font = TYPE
 	resumable = game.restore()
-	title()
+	main_menu()
 
 func clear_page() -> void:
 	if page:
@@ -104,6 +104,7 @@ func button(value: String, rect: Rect2, callback: Callable, active := false, ena
 	control.add_theme_stylebox_override("hover",style(PAPER if active else Color("2c4741"),MINT))
 	control.add_theme_stylebox_override("disabled",style(INK,Color("28434b")))
 	control.add_theme_color_override("font_color",INK if active else PAPER)
+	control.add_theme_color_override("font_focus_color", INK if active else PAPER)
 	control.add_theme_color_override("font_hover_color",INK if active else MINT)
 	control.add_theme_color_override("font_disabled_color",DIM)
 	control.pressed.connect(sound.play.bind(0.0))
@@ -136,39 +137,34 @@ func fade(node: Control, delay := 0.0) -> void:
 	node.modulate.a = 0
 	node.create_tween().tween_property(node, "modulate:a", 1.0, 0.28).set_delay(delay)
 
-func title() -> void:
+func main_menu() -> void:
 	clear_page()
-	var backdrop := picture(CELL, FULL)
+	var backdrop := picture(COAST, FULL, Rect2(0, 0.51, 1, 0.48))
 	backdrop.pivot_offset = FULL.size / 2
 	var drift := backdrop.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
 	drift.tween_property(backdrop, "scale", Vector2(1.035, 1.035), 12.0)
 	drift.tween_property(backdrop, "scale", Vector2.ONE, 12.0)
-	var dust := CPUParticles2D.new()
-	dust.position = Vector2(960, 1080)
-	dust.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	dust.emission_rect_extents = Vector2(930, 65)
-	dust.direction = Vector2.UP
-	dust.spread = 16
-	dust.initial_velocity_min = 40
-	dust.initial_velocity_max = 100
-	dust.gravity = Vector2.ZERO
-	dust.amount = 65
-	dust.lifetime = 13
-	dust.preprocess = 12
-	dust.scale_amount_min = 1.0
-	dust.scale_amount_max = 3.5
-	dust.color = Color("f3c87892")
-	page.add_child(dust)
-	label_at("F A T E    E D I T O R", Rect2(155, 194, 760, 65), 33, GOLD)
-	label_at("운명 편집자", Rect2(141, 263, 940, 175), 133)
-	label_at("제 1 장     ·     운명의 시작", Rect2(156, 457, 760, 65), 34, GOLD)
-	button("이어하기" if resumable else "게임 시작", Rect2(156, 610, 398, 90), render if resumable else setup, true, true, 34)
-	if resumable:
-		button("새 초안", Rect2(156, 718, 398, 78), setup)
-	if not game.records.is_empty():
-		button("운명 기록", Rect2(156, 817, 247, 65), show_log.bind(true), false, true, 24)
+
+	var shade := Gradient.new()
+	shade.offsets = PackedFloat32Array([0.0, 0.36, 0.78, 1.0])
+	shade.colors = PackedColorArray([Color("05100ef9"), Color("05100ee6"), Color("05100e24"), Color("05100e00")])
+	var shade_texture := GradientTexture2D.new()
+	shade_texture.width = 256
+	shade_texture.height = 144
+	shade_texture.gradient = shade
+	shade_texture.fill_to = Vector2(1, 0)
+	picture(shade_texture, FULL)
+
+	label_at("F A T E    E D I T O R", Rect2(154, 158, 780, 70), 32, GOLD)
+	label_at("운명 편집자", Rect2(143, 235, 920, 150), 120)
+	panel(Rect2(156, 420, 415, 2), Color("bc9457"))
+	var new_game := button("새 모험", Rect2(156, 488, 415, 86), setup, not resumable, true, 35)
+	var resume := button("이어하기", Rect2(156, 590, 415, 86), render, resumable, resumable, 35)
+	button("운명 기록", Rect2(156, 692, 415, 80), show_log.bind(true), false, not game.records.is_empty(), 30)
 	if not OS.has_feature("web"):
-		button("종료", Rect2(418 if game.records else 156, 817 if resumable or game.records else 724, 136, 65), get_tree().quit, false, true, 24)
+		button("종료", Rect2(156, 789, 415, 72), get_tree().quit)
+	var default_action := resume if resumable else new_game
+	default_action.grab_focus()
 	fade(page)
 
 func setup() -> void:
@@ -186,7 +182,7 @@ func setup() -> void:
 		label_at(["시간 왜곡 6 · 충돌 4", "시간 왜곡 5 · 충돌 5"][i], Rect2(1212, y, 378, 52), 27, BROWN)
 		button(["간수의 열쇠", "죄수의 비밀"][i], Rect2(1210, y + 61, 340, 77), ask_start.bind(i == 1))
 	label_at("돌아가기", Rect2(1175, 831, 270, 70), 29, BROWN, true)
-	hit_area(Rect2(1175, 831, 270, 70), title)
+	hit_area(Rect2(1175, 831, 270, 70), main_menu)
 	fade(page)
 
 func ask_start(secret: bool) -> void:
@@ -269,7 +265,7 @@ func show_log(permanent: bool) -> void:
 	if text.text.is_empty():
 		text.text = "아직 첫날이 저물지 않았다."
 	place(text, Rect2(1058, 286, 483, 480))
-	button("닫기", Rect2(1150, 830, 300, 70), title if permanent else render)
+	button("닫기", Rect2(1150, 830, 300, 70), main_menu if permanent else render)
 
 func render() -> void:
 	clear_page()
@@ -284,7 +280,7 @@ func render() -> void:
 	label_at("제 1 장     /     %d일 차     ·     %s" % [s.day, PLACES[s.day-1]], Rect2(74, 8, 710, 75), 31, GOLD)
 	label_at("체력  %d / 20       금화  0       잉크  %d / 3" % [s.hp, s.ink], Rect2(863, 8, 670, 75), 29)
 	button("소지품 · 기록", Rect2(1500, 15, 198, 60), show_log.bind(false), false, true, 24)
-	button("타이틀", Rect2(1714, 15, 136, 60), title, false, true, 24)
+	button("메인 메뉴", Rect2(1714, 15, 136, 60), main_menu, false, true, 24)
 	var heading: String = GOALS[s.route] if editing else "하루 기록"
 	if s.phase == "end":
 		heading = "지워진 페이지" if s.failure else "제 1 장 완료   ·   자유항구로"
