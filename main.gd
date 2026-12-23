@@ -1,7 +1,22 @@
 extends Control
 
 const Flow = preload("res://scripts/day_flow.gd")
-const Harbor = preload("res://scripts/harbor.gd")
+const CELL = preload("res://assets/cell.jpg")
+const BOOK = preload("res://assets/book.jpg")
+const COAST = preload("res://assets/coast.jpg")
+const ART = preload("res://assets/cards.jpg")
+const TYPE = preload("res://assets/Journal.ttf")
+const BROWN := Color("422510")
+const FULL := Rect2(0, 0, 1920, 1080)
+const ICONS := {
+	"roll": 0, "dropped_key": 1, "sleepy_guard": 2, "prepare": 3, "hidden_key": 1,
+	"prisoner": 2, "echo": 7, "tunnel": 3, "drain": 3, "current": 13, "guide": 7,
+	"channel": 11, "wharf": 7, "departure": 12, "signal": 7, "passage": 15,
+	"reinforce": 9, "wheel": 10, "diversion": 10, "unlock": 1, "armory": 8,
+	"patrol": 9, "bypass": 11, "checkpoint": 9, "gate": 11, "dawn": 12,
+	"fisher": 13, "rope": 13, "net": 13, "search": 9, "loading": 14, "manifest": 15,
+	"stowaway": 14, "sail": 12, "empty": 6
+}
 const GOLD := Color("edc17a")
 const PAPER := Color("f4e6c8")
 const MINT := Color("89ddc6")
@@ -11,12 +26,17 @@ const INK := Color("0b222b")
 const TIMES := ["아침", "오후", "저녁", "밤"]
 const PLACES := ["지하 감옥", "왕국 내부", "왕국 항구"]
 const GOALS := {
+	"secret": "죄수와 함께 숨은 통로를 찾아라.",
+	"sewer": "죄수를 따라 급류를 피해라.",
+	"smuggler": "밀수선이 떠나기 전에 신호를 보내라.",
 	"key": "내일 아침까지 탈출 수단을 확보하라.",
 	"escort": "증원군보다 먼저 마차를 멈춰라.",
 	"castle": "성문을 넘어라. 교대 중에는 검을 훔칠 수 있다.",
 	"ship": "검문을 피해 선적 전에 화물 정보를 얻어라.",
 	"port": "어부가 떠나기 전에 밧줄을 찾아라."
 }
+var sound := AudioStreamPlayer.new()
+var bell := AudioStreamPlayer.new()
 var game := Flow.new()
 var chosen := -1
 var picks := []
@@ -25,14 +45,12 @@ var resumable := false
 var save_error := false
 
 func _ready() -> void:
+	sound.stream = preload("res://assets/paper.wav")
+	bell.stream = preload("res://assets/chime.wav")
+	add_child(sound)
+	add_child(bell)
 	theme = Theme.new()
-	if ResourceLoader.exists("res://web_korean.otf"):
-		theme.default_font = load("res://web_korean.otf")
-	else:
-		var font := SystemFont.new()
-		font.font_names = PackedStringArray(["Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", "Sans"])
-		theme.default_font = font
-	add_child(Harbor.new())
+	theme.default_font = TYPE
 	resumable = game.restore()
 	title()
 
@@ -48,7 +66,7 @@ func style(bg: Color, edge: Color) -> StyleBoxFlat:
 	box.bg_color = bg
 	box.border_color = edge
 	box.set_border_width_all(2)
-	box.set_corner_radius_all(10)
+	box.set_corner_radius_all(4)
 	return box
 
 func place(node: Control, rect: Rect2) -> void:
@@ -64,7 +82,12 @@ func panel(rect: Rect2, bg: Color, edge := Color.TRANSPARENT) -> void:
 func label_at(value: String, rect: Rect2, px: int, color := PAPER, center := false) -> void:
 	var text := Label.new()
 	text.text = value
+	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if color != BROWN:
+		text.add_theme_color_override("font_shadow_color", Color.BLACK)
+		text.add_theme_constant_override("shadow_offset_y", 2)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.language = "ko"
 	text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	if center:
 		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -77,44 +100,109 @@ func button(value: String, rect: Rect2, callback: Callable, active := false, ena
 	control.text = value
 	control.disabled = not enabled
 	control.add_theme_font_size_override("font_size",px)
-	control.add_theme_stylebox_override("normal",style(GOLD if active else Color("133641"), GOLD if active else Color("48717a")))
-	control.add_theme_stylebox_override("hover",style(PAPER if active else Color("23535b"),MINT))
+	control.add_theme_stylebox_override("normal",style(GOLD if active else Color("102420ed"), GOLD if active else Color("aa8450")))
+	control.add_theme_stylebox_override("hover",style(PAPER if active else Color("2c4741"),MINT))
 	control.add_theme_stylebox_override("disabled",style(INK,Color("28434b")))
 	control.add_theme_color_override("font_color",INK if active else PAPER)
 	control.add_theme_color_override("font_hover_color",INK if active else MINT)
 	control.add_theme_color_override("font_disabled_color",DIM)
+	control.pressed.connect(sound.play.bind(0.0))
 	control.pressed.connect(callback)
 	place(control,rect)
 	return control
 
+func picture(texture: Texture2D, rect: Rect2, region := Rect2()) -> TextureRect:
+	var image := TextureRect.new()
+	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if region.has_area():
+		var crop := AtlasTexture.new()
+		crop.atlas = texture
+		crop.region = Rect2(region.position * texture.get_size(), region.size * texture.get_size())
+		image.texture = crop
+	else:
+		image.texture = texture
+	place(image, rect)
+	return image
+
+func icon(index: int, rect: Rect2) -> void:
+	var region := Rect2((index % 4) * 0.25 + 0.007, floori(index / 4.0) * 0.25 + 0.007, 0.236, 0.236)
+	if index == 2:
+		region.size.y = 0.133
+	picture(ART, rect, region)
+
+func fade(node: Control, delay := 0.0) -> void:
+	node.modulate.a = 0
+	node.create_tween().tween_property(node, "modulate:a", 1.0, 0.28).set_delay(delay)
+
 func title() -> void:
 	clear_page()
-	panel(Rect2(0,0,1010,1080),Color("06141dd9"))
-	label_at("F A T E     E D I T O R",Rect2(138,124,800,64),34,GOLD)
-	label_at("운명 편집자",Rect2(125,200,865,155),124)
-	label_at("내일 아침, 해적 검사의 형이 집행된다.\n잉크 세 방울로 오늘의 순서를 고쳐라.",Rect2(140,389,800,130),38,DIM)
-	button("새 초안" if resumable else "게임 시작",Rect2(140,602,340,86),ask_start,true)
+	var backdrop := picture(CELL, FULL)
+	backdrop.pivot_offset = FULL.size / 2
+	var drift := backdrop.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+	drift.tween_property(backdrop, "scale", Vector2(1.035, 1.035), 12.0)
+	drift.tween_property(backdrop, "scale", Vector2.ONE, 12.0)
+	var dust := CPUParticles2D.new()
+	dust.position = Vector2(960, 1080)
+	dust.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	dust.emission_rect_extents = Vector2(930, 65)
+	dust.direction = Vector2.UP
+	dust.spread = 16
+	dust.initial_velocity_min = 40
+	dust.initial_velocity_max = 100
+	dust.gravity = Vector2.ZERO
+	dust.amount = 65
+	dust.lifetime = 13
+	dust.preprocess = 12
+	dust.scale_amount_min = 1.0
+	dust.scale_amount_max = 3.5
+	dust.color = Color("f3c87892")
+	page.add_child(dust)
+	label_at("F A T E    E D I T O R", Rect2(155, 194, 760, 65), 33, GOLD)
+	label_at("운명 편집자", Rect2(141, 263, 940, 175), 133)
+	label_at("제 1 장     ·     운명의 시작", Rect2(156, 457, 760, 65), 34, GOLD)
+	button("이어하기" if resumable else "게임 시작", Rect2(156, 610, 398, 90), render if resumable else setup, true, true, 34)
 	if resumable:
-		button("이어하기",Rect2(500,602,340,86),render)
+		button("새 초안", Rect2(156, 718, 398, 78), setup)
 	if not game.records.is_empty():
-		button("운명 기록",Rect2(140,717,340,75),show_log.bind(true))
+		button("운명 기록", Rect2(156, 817, 247, 65), show_log.bind(true), false, true, 24)
 	if not OS.has_feature("web"):
-		button("종료",Rect2(500,717 if resumable or not game.records.is_empty() else 602,340,86),get_tree().quit)
-	label_at("제 1 장   /   운명의 시작      ·      출항까지 사흘",Rect2(140,960,810,50),24,GOLD)
+		button("종료", Rect2(418 if game.records else 156, 817 if resumable or game.records else 724, 136, 65), get_tree().quit, false, true, 24)
+	fade(page)
 
-func ask_start() -> void:
+func setup() -> void:
+	clear_page()
+	picture(BOOK, FULL)
+	label_at("사형 집행 전날", Rect2(320, 166, 570, 95), 57, BROWN, true)
+	picture(CELL, Rect2(360, 299, 490, 311), Rect2(0.53, 0, 0.47, 0.57))
+	label_at("해적 검사", Rect2(325, 635, 560, 76), 45, BROWN, true)
+	label_at("내일 아침, 형이 집행된다.
+사흘 안에 왕국을 떠나라.", Rect2(320, 723, 570, 116), 32, BROWN, true)
+	label_at("시작 덱", Rect2(1030, 171, 560, 92), 55, BROWN, true)
+	for i in 2:
+		var y := 315 + 263 * i
+		icon(4 + i, Rect2(1045, y, 137, 137))
+		label_at(["시간 왜곡 6 · 충돌 4", "시간 왜곡 5 · 충돌 5"][i], Rect2(1212, y, 378, 52), 27, BROWN)
+		button(["간수의 열쇠", "죄수의 비밀"][i], Rect2(1210, y + 61, 340, 77), ask_start.bind(i == 1))
+	label_at("돌아가기", Rect2(1175, 831, 270, 70), 29, BROWN, true)
+	hit_area(Rect2(1175, 831, 270, 70), title)
+	fade(page)
+
+func ask_start(secret: bool) -> void:
 	if resumable:
 		var dialog := ConfirmationDialog.new()
 		dialog.dialog_text = "진행 중인 모험을 새 초안으로 덮어쓸까요?"
-		dialog.confirmed.connect(begin)
+		dialog.confirmed.connect(begin.bind(secret))
 		page.add_child(dialog)
 		dialog.popup_centered()
 	else:
-		begin()
+		begin(secret)
 
-func begin() -> void:
-	game.start()
+func begin(secret: bool) -> void:
+	game.start(secret)
 	persist()
+	fade(page)
 
 func persist() -> void:
 	save_error = game.save_run() != OK
@@ -145,110 +233,154 @@ func apply_edit() -> void:
 func advance() -> void:
 	if game.state.phase == "edit":
 		game.commit_day()
+		bell.play()
 	elif game.state.phase == "report":
 		game.state.day += 1
 		game.open_day()
 	persist()
 
+func hit_area(rect: Rect2, action: Callable) -> void:
+	var hit := button("", rect, action)
+	hit.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	hit.add_theme_stylebox_override("hover", style(Color("ffeeaa19"), GOLD))
+	hit.add_theme_stylebox_override("pressed", style(Color("ffde7040"), PAPER))
+
 func show_log(permanent: bool) -> void:
-	var popup := AcceptDialog.new()
-	popup.title = "운명 기록" if permanent else "소지품과 하루 기록"
-	var content := RichTextLabel.new()
-	content.add_theme_font_size_override("normal_font_size",27)
-	if permanent:
-		content.text = "\n".join(game.records)
-	else:
-		var s := game.state
-		content.text = "무기   " + (s.weapon if s.weapon else "없음") + "\n방어구   죄수복    /    장신구   없음\n"
-		content.text += "감방 열쇠 × 1 · 1일 차 간수에게서 획득" if s.key else "소지품 없음"
-		content.text += "\n\n" + "\n\n".join(s.history)
-	popup.add_child(content)
-	page.add_child(popup)
-	popup.popup_centered(Vector2i(950,580))
-	popup.visibility_changed.connect(func():
-		if not popup.visible:
-			popup.queue_free()
-	)
+	clear_page()
+	picture(BOOK, FULL)
+	var s := game.state
+	var items := "남겨진 초안   %d" % game.records.size()
+	if not permanent:
+		items = s.weapon if s.weapon else "무기 없음"
+		items += "\n죄수복"
+		if s.key:
+			items += "\n감방 열쇠 · 첫날 획득"
+		if s.get("ally", false):
+			items += "\n인연 · 옆방의 죄수"
+		if s.stolen:
+			items += "\n왕국 수배"
+	icon(6 if permanent else 14, Rect2(480, 178, 251, 251))
+	label_at(items, Rect2(339, 470, 535, 338), 34, BROWN, true)
+	label_at("운명 기록" if permanent else "항해 일지", Rect2(1030, 148, 557, 98), 51, BROWN, true)
+	var text := RichTextLabel.new()
+	text.add_theme_font_size_override("normal_font_size", 29)
+	text.add_theme_color_override("default_color", BROWN)
+	text.text = "\n\n".join(game.records if permanent else s.history)
+	if text.text.is_empty():
+		text.text = "아직 첫날이 저물지 않았다."
+	place(text, Rect2(1058, 286, 483, 480))
+	button("닫기", Rect2(1150, 830, 300, 70), title if permanent else render)
 
 func render() -> void:
 	clear_page()
 	var s := game.state
-	var edit: bool = s.phase == "edit"
-	var proposal := game.preview(chosen,picks)
-	var slots: Array = s.slots if proposal.is_empty() else proposal
-	var outcome: Dictionary = game.resolve(slots) if edit else s
-	panel(Rect2(0,0,1920,1080),Color("05151dea"))
-	label_at("운명 편집자     /     제 1 장   ·   운명의 시작",Rect2(70,24,850,66),30,GOLD)
-	label_at("해적 검사      체력  %d / 20      금화  0      잉크  %d / 3" % [s.hp,s.ink],Rect2(893,24,750,66),29,MINT)
-	button("소지품 · 기록",Rect2(1620,26,232,60),show_log.bind(false),false,true,24)
-	var heading := "%d일 차    %s" % [s.day,PLACES[s.day-1]]
-	var goal: String = GOALS[s.route]
-	if not edit:
-		heading = "하루 기록   /   " + heading
-		goal = "내일의 잉크는 3으로 회복된다."
-		if s.day == 2:
-			goal = "내일은 도난품 검문을 피해라." if s.stolen else "내일은 어시장에서 어부를 찾아라."
-		if s.phase == "end":
-			heading = "지워진 페이지" if s.failure else "제 1 장 완료   /   출항 기록"
-			goal = s.failure if s.failure else s.ship + "   ·   " + s.weapon
-	label_at(heading,Rect2(68,108,950,98),52)
-	label_at(goal,Rect2(830,110,1030,98),33,RED if s.failure else GOLD)
-	for i in 4:
-		var x := 70 + 450*i
-		var available: bool = game.targets().has(i) and not s.slots.has("empty")
-		var selected := picks.has(i)
-		var edge := GOLD if selected else (MINT if available and chosen >= 0 else Color("39575f"))
-		panel(Rect2(x,238,430,346),Color("1b4047") if selected else Color("102e38"),edge)
-		label_at(TIMES[i],Rect2(x+28,260,130,45),27,GOLD)
-		var marker := "선택됨" if selected else "편집 가능"
-		if not available:
-			marker = "결합 완료" if game.targets().has(i) else "고정 · 필수 사건"
-		label_at(marker if edit else "기록",Rect2(x+203,262,220,41),23,MINT if available else DIM,true)
-		label_at(Flow.EVENTS[slots[i]][0],Rect2(x+27,320,380,73),37)
-		var line: String = outcome.lines[i] if i < outcome.lines.size() else "진행 중단"
-		label_at(line,Rect2(x+28,397,374,149),28,RED if line.contains("체포") or line.contains("−") or line.contains("붙잡") else DIM)
-		if available and chosen >= 0:
-			var hit := button("",Rect2(x,238,430,346),target.bind(i))
-			hit.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
-			hit.add_theme_stylebox_override("hover",style(Color("ffffff09"),GOLD))
-			hit.add_theme_stylebox_override("pressed",style(Color("ffffff22"),GOLD))
-	if edit:
-		edit_bar(proposal,outcome)
+	var editing: bool = s.phase == "edit"
+	if s.day == 1:
+		picture(CELL, FULL)
 	else:
-		var summary := "감방 열쇠 × 1" if s.key else "감방 열쇠 없음"
-		summary += "     /     " + (s.weapon if s.weapon else "무기 없음")
-		summary += "     /     " + ("도난 기록 · 경계 상승" if s.stolen else "추적 없음")
-		label_at(summary,Rect2(70,630,1750,88),32,MINT)
-		if s.phase == "report":
-			button("다음 날로   →",Rect2(1450,900,400,94),advance,true)
-		else:
-			button("새 초안",Rect2(1450,900,400,94),begin,true)
-	if chosen < 0:
-		button("타이틀로",Rect2(70,930,208,66),title,false,true,24)
+		picture(COAST, FULL, Rect2(0, 0.51 if s.day == 3 else 0, 1, 0.48))
+	panel(FULL, Color("04100e58"))
+	panel(Rect2(0, 0, 1920, 91), Color("071410dc"))
+	label_at("제 1 장     /     %d일 차     ·     %s" % [s.day, PLACES[s.day-1]], Rect2(74, 8, 710, 75), 31, GOLD)
+	label_at("체력  %d / 20       금화  0       잉크  %d / 3" % [s.hp, s.ink], Rect2(863, 8, 670, 75), 29)
+	button("소지품 · 기록", Rect2(1500, 15, 198, 60), show_log.bind(false), false, true, 24)
+	button("타이틀", Rect2(1714, 15, 136, 60), title, false, true, 24)
+	var heading: String = GOALS[s.route] if editing else "하루 기록"
+	if s.phase == "end":
+		heading = "지워진 페이지" if s.failure else "제 1 장 완료   ·   자유항구로"
+	label_at(heading, Rect2(72, 115, 1750, 96), 49, RED if s.failure else PAPER)
+	var proposal := game.preview(chosen, picks)
+	var slots: Array = s.slots if proposal.is_empty() else proposal
+	var outcome := game.resolve(slots) if editing else s
+	for i in 4:
+		var line: String = outcome.lines[i] if i < outcome.lines.size() else "진행 중단"
+		event_card(i, slots[i], line, editing)
+	if editing:
+		edit_bar(proposal, outcome)
+	else:
+		report()
 	if save_error:
-		label_at("저장 실패 · 저장 공간을 확인하세요.",Rect2(70,1010,900,54),24,RED)
+		label_at("저장 실패", Rect2(65, 1012, 240, 60), 25, RED)
+
+func event_card(i: int, event: String, line: String, editing: bool) -> void:
+	var x := 74 + i * 450
+	var enabled: bool = editing and game.targets().has(i) and not game.state.slots.has("empty")
+	var selected := picks.has(i)
+	var y := 226 if selected else 241
+	var frame := Rect2(x, y, 420, 432)
+	var edge := GOLD if selected else (MINT if enabled and chosen >= 0 else Color("977149"))
+	var start := page.get_child_count()
+	panel(frame, Color("20160f"), edge)
+	picture(BOOK, Rect2(x+7, y+7, 406, 418), Rect2(0.205, 0.24, 0.245, 0.54))
+	icon(ICONS[event], Rect2(x+12, y+12, 396, 205))
+	panel(Rect2(x+12, y+12, 126, 47), Color("07100fea"))
+	label_at(TIMES[i], Rect2(x+12, y+12, 126, 47), 25, GOLD, true)
+	if editing:
+		var mark := "선택" if selected else "편집"
+		if not enabled:
+			mark = "결합" if game.targets().has(i) else "고정"
+		panel(Rect2(x+320, y+12, 88, 47), Color("081611ef"))
+		label_at(mark, Rect2(x+320, y+12, 88, 47), 23, MINT if enabled else PAPER, true)
+	label_at(Flow.EVENTS[event][0], Rect2(x+15, y+224, 390, 72), 37, BROWN, true)
+	label_at(line, Rect2(x+27, y+291, 366, 118), 26, BROWN, true)
+	if enabled and chosen >= 0:
+		hit_area(frame, target.bind(i))
+	if not editing:
+		for j in range(start, page.get_child_count()):
+			fade(page.get_child(j), i * 0.23)
 
 func edit_bar(proposal: Array, outcome: Dictionary) -> void:
 	var s := game.state
-	var hint := "운명 카드를 고른 뒤 편집할 두 사건을 클릭하세요. 위 문장은 예상 결과입니다."
+	panel(Rect2(0, 702, 1920, 378), Color("081310ed"))
+	var hint := "카드를 고르고 두 사건을 선택하세요."
 	if chosen >= 0:
-		hint = "강조된 두 사건을 선택하세요.   %d / 2" % picks.size()
+		hint = "편집할 사건을 선택하세요.    %d / 2" % picks.size()
+	if s.ink == 0 or s.slots.has("empty"):
+		hint = "오늘의 편집이 끝났다."
 	if not proposal.is_empty():
 		var a: int = game.targets()[0]
-		hint = "%s + %s   →   %s + %s      /      잉크 %d → %d    ·    예상 체력 %d" % [
+		hint = "%s · %s   →   %s · %s      /      잉크 %d → %d" % [
 			Flow.EVENTS[s.slots[a]][0], Flow.EVENTS[s.slots[a+1]][0], Flow.EVENTS[proposal[a]][0],
-			Flow.EVENTS[proposal[a+1]][0],s.ink,s.ink-Flow.COST[s.hand[chosen]],outcome.hp]
-	elif s.slots.has("empty") or s.ink == 0:
-		hint = "편집을 마쳤습니다. 운명을 확정하면 하루가 진행됩니다."
-	label_at(hint,Rect2(70,594,1780,90),29,MINT)
+			Flow.EVENTS[proposal[a+1]][0], s.ink, s.ink-Flow.COST[s.hand[chosen]]]
+	label_at(hint, Rect2(75, 710, 1470, 72), 27, GOLD)
+	label_at("뽑기 %d    버림 %d" % [s.deck.size(), s.discard.size()], Rect2(1540, 710, 321, 72), 25, DIM, true)
 	for i in s.hand.size():
 		var warp: bool = s.hand[i] == "warp"
-		var name_text := "시간 왜곡    ·    1 잉크\n순서 교환" if warp else "운명의 충돌    ·    2 잉크\n사건 결합"
-		button(name_text,Rect2(70+i*360,705,340,155),select_card.bind(i),chosen==i,
-			s.ink >= Flow.COST[s.hand[i]] and not s.slots.has("empty"),26)
-	label_at("손패 %d     뽑기 %d     버림 %d" % [s.hand.size(),s.deck.size(),s.discard.size()],Rect2(335,928,550,70),26,DIM)
+		var cost: int = Flow.COST[s.hand[i]]
+		var x: int = 75 + i * 267
+		var y := 779 if chosen == i else 794
+		var rect := Rect2(x, y, 248, 224)
+		panel(rect, Color("19312c") if chosen == i else Color("101e1b"), GOLD if chosen == i else Color("906d41"))
+		icon(4 if warp else 5, Rect2(x+10, y+10, 228, 112))
+		label_at("시간 왜곡" if warp else "운명의 충돌", Rect2(x, y+122, 248, 54), 29, PAPER, true)
+		label_at(("교환" if warp else "결합") + "  ·  %d 잉크" % cost, Rect2(x, y+171, 248, 43), 23, GOLD, true)
+		if s.ink >= cost and not s.slots.has("empty"):
+			hit_area(rect, select_card.bind(i))
+		else:
+			panel(rect, Color("06120f99"))
 	if chosen >= 0:
-		button("취소",Rect2(1100,911,245,96),cancel)
-		button("편집 적용",Rect2(1370,911,480,96),apply_edit,true,not proposal.is_empty())
+		button("편집 적용", Rect2(1450, 806, 394, 105), apply_edit, true, not proposal.is_empty(), 35)
+		button("취소", Rect2(1450, 927, 394, 80), cancel)
 	else:
-		button("운명 확정   →",Rect2(1370,911,480,96),advance,true)
+		label_at("예상 체력  %d / 20" % outcome.hp, Rect2(1450, 798, 394, 76), 28, MINT, true)
+		button("운명 확정", Rect2(1450, 884, 394, 117), advance, true, true, 38)
+
+func report() -> void:
+	var s := game.state
+	panel(Rect2(0, 715, 1920, 365), Color("071311ef"))
+	var summary := "감방 열쇠 획득" if s.key else "내일 아침, 처형장으로 이송된다."
+	if s.get("tunnel", false):
+		summary = "비밀문 발견  ·  지하 수로"
+	if s.day == 2:
+		summary = "어시장에서 배편을 구하라."
+		if s.stolen:
+			summary = "왕국 검 획득  ·  도난품 검문"
+		if s.get("ally", false):
+			summary = "죄수의 소개  ·  세 번의 신호"
+	if s.phase == "end":
+		summary = s.failure if s.failure else s.ship + "     /     " + s.weapon
+	label_at(summary, Rect2(92, 788, 1280, 180), 36, GOLD)
+	if s.phase == "report":
+		button("다음 날", Rect2(1430, 835, 405, 106), advance, true, true, 36)
+	else:
+		button("새 초안", Rect2(1430, 835, 405, 106), setup, true, true, 36)

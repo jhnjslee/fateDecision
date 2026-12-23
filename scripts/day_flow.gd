@@ -3,6 +3,9 @@ extends RefCounted
 const SAVE := "user://editor_v1.cfg"
 const COST := {"warp": 1, "merge": 2}
 const PAIRS := {
+	"secret": ["prisoner", "echo", "tunnel"],
+	"sewer": ["current", "guide", "channel"],
+	"smuggler": ["departure", "signal", "passage"],
 	"key": ["dropped_key", "sleepy_guard", "hidden_key"],
 	"escort": ["reinforce", "wheel", "diversion"],
 	"castle": ["armory", "patrol", "bypass"],
@@ -10,11 +13,22 @@ const PAIRS := {
 	"ship": ["loading", "manifest", "stowaway"]
 }
 const EVENTS := {
-	"roll": ["사형 전 점호", "내일 아침, 해적 검사의 형이 집행된다."],
-	"dropped_key": ["떨어진 열쇠", "깨어 있는 간수가 손을 뻗는 검사를 발견했다. 체력 −3"],
-	"sleepy_guard": ["간수의 졸음", "바로 다음 사건 동안 간수가 깊이 잠든다."],
-	"hidden_key": ["잠든 간수의 열쇠", "검사가 소리 없이 감방 열쇠를 챙겼다."],
-	"prepare": ["탈옥 준비", "탈출 수단이 없다. 내일 처형장으로 이송된다."],
+	"prisoner": ["의문의 죄수", "옆방의 사내가 벽에 귀를 댄다."],
+	"echo": ["지하의 소리", "바닥 아래로 물소리가 흐른다."],
+	"tunnel": ["숨은 통로", "죄수가 물소리를 따라 비밀문을 찾았다."],
+	"drain": ["지하 수로", "죄수와 함께 비밀문을 통과했다."],
+	"current": ["급류", "물살에 휩쓸려 다쳤다. 체력 −3"],
+	"guide": ["죄수의 안내", "죄수가 안전한 길과 밀수꾼의 신호를 알려줬다."],
+	"channel": ["마른 수로", "죄수의 지름길로 나왔다. 밀수꾼의 신호를 배웠다."],
+	"wharf": ["밀수 부두", "등불로 신호를 보내야 한다."],
+	"departure": ["떠나는 밀수선", "사공이 빈 선착장을 떠났다."],
+	"signal": ["세 번의 등불", "약속대로 등불을 세 번 깜박였다."],
+	"passage": ["은밀한 승선", "사공에게 뱃삯을 빚졌다."],
+	"roll": ["사형 전 점호", "내일 아침, 처형이 시작된다."],
+	"dropped_key": ["떨어진 열쇠", "간수에게 들켰다. 체력 −3"],
+	"sleepy_guard": ["간수의 졸음", "다음 사건까지 간수가 잠든다."],
+	"hidden_key": ["잠든 간수의 열쇠", "몰래 감방 열쇠를 챙겼다."],
+	"prepare": ["탈옥 준비", "내일 처형장으로 이송된다."],
 	"reinforce": ["경비 증원", "호송 마차를 병사들이 에워쌌다."],
 	"wheel": ["빠진 바퀴", "증원군이 길을 막았다. 검사가 붙잡혔다."],
 	"diversion": ["뒤집힌 마차", "증원군이 마차에 몰린 틈에 탈출했다."],
@@ -40,21 +54,29 @@ var save_path := SAVE
 var state: Dictionary
 var records: Array = []
 
-func start() -> void:
-	state = {"day": 1, "hp": 20, "key": false, "stolen": false, "ship": "",
+func start(secret := false) -> void:
+	state = {"secret": secret, "tunnel": false, "ally": false, "day": 1, "hp": 20, "key": false, "stolen": false, "ship": "",
 		"weapon": "", "failure": "", "history": [], "discard": [], "hand": [],
 		"deck": ["warp", "merge", "warp", "merge", "warp", "warp", "merge", "warp", "merge", "warp"]}
+	if secret:
+		state.deck = ["merge", "warp", "merge", "warp", "merge", "warp", "merge", "warp", "merge", "warp"]
 	open_day()
 
 func open_day() -> void:
-	var route := "key"
+	var route := "secret" if state.get("secret", false) else "key"
 	var ends := ["roll", "prepare"]
 	if state.day == 2:
 		route = "castle" if state.key else "escort"
-		ends = ["unlock", "gate"] if state.key else ["reinforce", "gate"]
+		ends = ["unlock", "gate"]
+		if state.get("tunnel", false):
+			route = "sewer"
+			ends[0] = "drain"
 	elif state.day == 3:
 		route = "ship" if state.stolen else "port"
 		ends = ["search" if state.stolen else "dawn", "sail"]
+		if state.get("ally", false):
+			route = "smuggler"
+			ends[0] = "wharf"
 	var pair: Array = PAIRS[route]
 	state.route = route
 	state.slots = [ends[0], pair[0], pair[1], ends[1]]
@@ -111,6 +133,19 @@ func resolve(slots: Array) -> Dictionary:
 	for event in slots:
 		var line: String = EVENTS[event][1]
 		match event:
+			"tunnel":
+				result.tunnel = true
+			"current":
+				if previous == "guide":
+					line = "죄수를 따라 급류를 피했다."
+				else:
+					result.hp -= 3
+			"guide", "channel":
+				result.ally = true
+			"departure", "passage":
+				if previous == "signal" or event == "passage":
+					result.ship = "밀수선 · 사공에게 진 빚"
+					line = EVENTS.passage[1]
 			"dropped_key":
 				if previous == "sleepy_guard":
 					result.key = true
@@ -120,8 +155,10 @@ func resolve(slots: Array) -> Dictionary:
 			"hidden_key":
 				result.key = true
 			"prepare":
-				if result.key:
-					line = "내일 감방 열쇠로 조용히 빠져나갈 수 있다."
+				if result.get("tunnel", false):
+					line = "새벽에 죄수와 수로로 내려간다."
+				elif result.key:
+					line = "내일 감방 문을 열 수 있다."
 			"unlock":
 				result.key = false
 			"wheel":
@@ -149,7 +186,7 @@ func resolve(slots: Array) -> Dictionary:
 				if result.ship.is_empty():
 					result.failure = line
 				else:
-					line = "자유항구로 출항했다. " + result.ship
+					line = "자유항구로 출항했다."
 					if result.weapon.is_empty():
 						result.weapon = "낡은 단검 · 승선 선물"
 						line += " · 단검 획득"

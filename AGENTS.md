@@ -20,7 +20,7 @@ FateDecision은 Godot 4.5.1과 GDScript로 개발하는 PC 카드 전략 로그�
 | 새 사건·탈출·출항 | [1장 경로](docs/design/branching.md), [사건과 장비](docs/design/events.md) | scripts/day_flow.gd의 EVENTS, PAIRS, open_day, resolve |
 | 비용·조합·손패 | [카드](docs/design/cards.md), [하루](docs/design/game-design.md) | COST, preview, apply, commit_day |
 | 저장·반복 플레이 | [저장](docs/design/progression.md), [서사](docs/design/scenario.md) | save_run, restore, start |
-| 화면과 연출 | [화면](docs/design/ui-ux.md) | Main.tscn, main.gd, scripts/harbor.gd |
+| 화면과 연출 | [화면](docs/design/ui-ux.md) | Main.tscn, main.gd, assets/의 감옥·일지·카드·해안 삽화 |
 
 **요청 예시** · “1일에 의문의 죄수와 지하의 소리를 결합하면 통로를 열어줘. 교환만 했을 때에는 열리지 않아야 해. 2일 하수도 경로와 저장 복원까지 테스트하고 관련 문서를 갱신해줘.”
 
