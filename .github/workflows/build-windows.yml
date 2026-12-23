@@ -1,0 +1,56 @@
+name: Build Windows game
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-x64-main
+  cancel-in-progress: true
+
+jobs:
+  windows-x64:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GODOT_VERSION: 4.5.1
+      NOTO_RELEASE: Sans2.004
+    steps:
+      - uses: actions/checkout@v4
+      - name: Export Windows game
+        run: |
+          set -euo pipefail
+          editor="Godot_v${GODOT_VERSION}-stable_linux.x86_64"
+          release="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable"
+          templates="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          output="build/windows-x64"
+          mkdir -p "$templates" "$output"
+          curl -fsSL --retry 3 "$release/$editor.zip" -o "$RUNNER_TEMP/editor.zip"
+          curl -fsSL --retry 3 "$release/Godot_v${GODOT_VERSION}-stable_export_templates.tpz" -o "$RUNNER_TEMP/templates.tpz"
+          unzip -q "$RUNNER_TEMP/editor.zip" -d "$RUNNER_TEMP"
+          unzip -jq "$RUNNER_TEMP/templates.tpz" templates/windows_release_x86_64.exe -d "$templates"
+
+          noto="https://raw.githubusercontent.com/notofonts/noto-cjk/$NOTO_RELEASE"
+          godot_src="https://raw.githubusercontent.com/godotengine/godot/${GODOT_VERSION}-stable"
+          curl -fsSL --retry 3 "$noto/Sans/OTF/Korean/NotoSansCJKkr-Regular.otf" -o web_korean.otf
+          curl -fsSL --retry 3 "$noto/LICENSE" -o OFL-NotoSansCJK.txt
+          curl -fsSL --retry 3 "$godot_src/LICENSE.txt" -o "$output/Godot-LICENSE.txt"
+          curl -fsSL --retry 3 "$godot_src/COPYRIGHT.txt" -o "$output/Godot-COPYRIGHT.txt"
+          "$RUNNER_TEMP/$editor" --headless --path . --import
+          "$RUNNER_TEMP/$editor" --headless --path . --export-release "Windows Desktop" "$output/FateDecision.exe"
+          test -s "$output/FateDecision.exe"
+          test -s "$output/FateDecision.pck"
+          cp OFL-NotoSansCJK.txt "$output/"
+          cp assets/OFL.txt "$output/OFL-Journal.txt"
+          cp assets/OFL-Cinzel.txt "$output/OFL-Cinzel.txt"
+          printf '%s\n' "$GITHUB_SHA" > "$output/REVISION.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fate-decision-windows-x64
+          path: build/windows-x64/
+          if-no-files-found: error
+          retention-days: 90
