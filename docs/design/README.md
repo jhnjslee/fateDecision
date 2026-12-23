@@ -1,6 +1,6 @@
-# 운명 편집자 · 설계 지도
+# Crimson Rose Pirates - Fate · 설계 지도
 
-FateDecision은 저장소와 Godot 프로젝트 이름이다. 화면에서는 기획서의 제목 **운명 편집자**를 쓴다. [원본 GDD v0.3](../FATE_EDITOR_GDD.md)는 제안 당시의 자료로 보존한다. 아래 문서에서 이후 결정을 관리한다.
+게임과 Godot 프로젝트의 가제는 **Crimson Rose Pirates - Fate**다. 저장소와 배포 주소에는 FateDecision을 유지한다. [원본 GDD v0.3](../FATE_EDITOR_GDD.md)는 제안 당시의 자료로 보존한다. 아래 문서에서 이후 결정을 관리한다.
 
 | 기준 문서 | GDD 절 | 다음에 결정할 질문 |
 |---|---|---|

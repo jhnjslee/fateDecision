@@ -1,5 +1,10 @@
 extends RefCounted
 
+const Fate = preload("res://scripts/fates.gd")
+var badges: Array = []
+var unlocked: Array = [0]
+var fresh: Array = []
+
 const SAVE := "user://editor_v1.cfg"
 const COST := {"warp": 1, "merge": 2}
 const PAIRS := {
@@ -54,8 +59,9 @@ var save_path := SAVE
 var state: Dictionary
 var records: Array = []
 
-func start(secret := false) -> void:
-	state = {"secret": secret, "tunnel": false, "ally": false, "day": 1, "hp": 20, "key": false, "stolen": false, "ship": "",
+func start(secret := false, hero := 0) -> void:
+	fresh.clear()
+	state = {"hero": hero, "guest": Fate.encounter(hero), "bread": false, "friend": false, "secret": secret, "tunnel": false, "ally": false, "day": 1, "hp": 20, "key": false, "stolen": false, "ship": "",
 		"weapon": "", "failure": "", "history": [], "discard": [], "hand": [],
 		"deck": ["warp", "merge", "warp", "merge", "warp", "warp", "merge", "warp", "merge", "warp"]}
 	if secret:
@@ -82,6 +88,9 @@ func open_day() -> void:
 	state.slots = [ends[0], pair[0], pair[1], ends[1]]
 	if route == "escort":
 		state.slots = ["reinforce", "wheel", "checkpoint", "gate"]
+	state.erase("remaining")
+	state.decided = false
+	state.note = ""
 	state.ink = 3
 	state.phase = "edit"
 	for i in 5:
@@ -163,7 +172,12 @@ func resolve(slots: Array) -> Dictionary:
 				result.key = false
 			"wheel":
 				if previous == "reinforce":
-					result.failure = line
+					if result.get("hero",0) == 1:
+						line = "길가의 뿌리가 바퀴를 부쉈다. 숲으로 달아났다."
+					elif result.get("bread",false):
+						line = "어젯밤 빵을 받은 이가 호송대를 유인했다."
+					else:
+						result.failure = line
 				else:
 					line = "마차가 기울었다. 증원군이 오기 전에 탈출했다."
 			"reinforce":
@@ -183,10 +197,20 @@ func resolve(slots: Array) -> Dictionary:
 					result.ship = "상선 밀항 · 왕국 수배"
 					line = EVENTS.stowaway[1]
 			"sail":
+				if result.ship.is_empty() and result.get("hero",0) == 3:
+					result.ship = "직접 고친 폐선"
+					line = "부서진 키를 고쳐 다시 바다로 나갔다."
+					result.rescue = true
+				var helped: bool = result.get("friend", false) or result.get("bread", false) or result.get("lantern", false)
+				if result.ship.is_empty() and helped:
+					result.ship = "동료의 뗏목" if result.get("friend", false) else "등불 아래의 조각배"
+					line = "등불 아래, 내 몫의 노가 남아 있었다."
+					result.rescue = true
 				if result.ship.is_empty():
 					result.failure = line
 				else:
-					line = "자유항구로 출항했다."
+					if not result.get("rescue", false):
+						line = "자유항구로 출항했다."
 					if result.weapon.is_empty():
 						result.weapon = "낡은 단검 · 승선 선물"
 						line += " · 단검 획득"
@@ -205,22 +229,162 @@ func commit_day() -> void:
 	state = resolve(state.slots)
 	state.discard.append_array(state.hand)
 	state.hand.clear()
-	state.phase = "end" if state.day == 3 or not state.failure.is_empty() else "report"
+	state.phase = "end" if state.failure else "final" if state.day == 3 else "report"
+	if state.get("tunnel", false):
+		award("tunnel")
+	if state.phase == "final":
+		if state.get("rescue", false):
+			award("rescue")
+		if not state.stolen:
+			award("free")
 	state.history.append("%d일  " % state.day + " ".join(state.lines))
 	if state.phase == "end":
-		records.append(state.ship if state.failure.is_empty() else state.failure)
+		records.append(Fate.NAMES[state.hero] + " · " + state.failure)
+
+func award(id: String) -> void:
+	if id not in badges:
+		badges.append(id)
+		fresh.append(Fate.BADGES[id][0])
+
+func roll_die() -> int:
+	return randi_range(1,6)
+
+func threshold() -> int:
+	var advantage: bool = state.hero == 2 or (state.hero == 0 and state.stolen)
+	return (3 if state.bread else 5) - (1 if advantage else 0)
+
+func decide(active: bool) -> void:
+	if state.phase != "report" or state.get("decided", false):
+		return
+	state.decided = true
+	var guest: String = Fate.NAMES[state.guest]
+	var note := ""
+	if state.day == 1:
+		state.bread = active
+		note = guest + (" · 빵을 반으로 갈라 창살 너머로 건넸다." if active else " · 복도 끝으로 발소리가 멀어졌다.")
+		if active:
+			award("bread")
+	else:
+		state.roll = roll_die() if active else 0
+		state.friend = state.roll >= threshold() if active else state.bread
+		note = guest + " · "
+		if active:
+			note += "주사위 %d / 목표 %d   " % [state.roll,threshold()]
+		if state.friend:
+			award("friend")
+			if active:
+				state.third = (state.hero+1)%4
+				if state.third == state.guest:
+					state.third = (state.third+1)%4
+				note += Fate.NAMES[state.third]+"의 편지를 건넸다. "
+			note += Fate.HELP[state.guest] + " 동료가 됐다."
+		elif active:
+			note += "신호가 묻혔다. 대신 항구에 등불을 남겼다."
+			state.lantern = true
+		else:
+			var stranger: int = (state.hero+3)%4
+			if stranger == state.guest:
+				stranger = (stranger+3)%4
+			state.third = stranger
+			note += "혼자 남아 빵을 뜯었다. 포장지 안에 " + Fate.NAMES[stranger] + "의 편지가 있었다."
+	state.note = note
+	state.history.append(note)
+	state.get_or_add("encounters", []).append(note)
+
+func candidates() -> Array:
+	var options := [state.hero]
+	if state.friend:
+		options.append(state.guest)
+	if state.has("third"):
+		options.append(state.third)
+	options.append(-1)
+	return options
+
+func finish(winner: int) -> void:
+	if state.phase != "final" or winner not in candidates():
+		return
+	state.phase = "end"
+	state.winner = winner
+	state.ending = Fate.ending(state,winner)
+	award("written" if winner == -1 else "wish")
+	if unlocked.size() < 4:
+		fresh.append(Fate.NAMES[unlocked.size()] + " 해금")
+		unlocked.append(unlocked.size())
+	var cause := "\n".join(state.get("encounters",[])) + "\n"
+	records.append(Fate.NAMES[state.hero] + " · " + state.ship + "\n" + cause + state.ending)
+
+const SLOT_COUNT := 3
+var slot := 0
+var runs := [{}, {}, {}]
+var load_error := false
 
 func save_run() -> Error:
+	if load_error:
+		return ERR_FILE_CORRUPT
 	var file := ConfigFile.new()
 	file.set_value("editor", "records", records)
-	if state.phase != "end":
-		file.set_value("editor", "run", state)
-	return file.save(save_path)
+	file.set_value("editor", "badges", badges)
+	file.set_value("editor", "unlocked", unlocked)
+	var next := runs.duplicate()
+	next[slot] = {} if state.phase == "end" else state.duplicate(true)
+	if not next[slot].is_empty():
+		next[slot].saved_at = Time.get_datetime_string_from_system(false, true).left(16)
+	file.set_value("editor", "runs", next)
+	file.set_value("editor", "slot", slot)
+	var path := ProjectSettings.globalize_path(save_path)
+	var err := file.save(path + ".tmp")
+	if err == OK:
+		err = DirAccess.rename_absolute(path + ".tmp", path)
+	if err == OK:
+		runs = next
+	return err
 
 func restore() -> bool:
 	var file := ConfigFile.new()
-	if file.load(save_path) != OK:
+	var path := save_path
+	if path == SAVE and not FileAccess.file_exists(path) and not OS.has_feature("web"):
+		path = OS.get_data_dir().path_join("Godot/app_userdata/FateDecision/editor_v1.cfg")
+	if not FileAccess.file_exists(path):
 		return false
+	load_error = file.load(path) != OK
+	if load_error:
+		return false
+	var data: Variant = file.get_value("editor", "runs", [file.get_value("editor", "run", {}), {}, {}])
+	if not data is Array or data.size() != SLOT_COUNT:
+		load_error = true
+		return false
+	for entry in data:
+		if not entry is Dictionary or not valid_run(entry):
+			load_error = true
+			return false
+	badges = file.get_value("editor", "badges", [])
+	unlocked = file.get_value("editor", "unlocked", [0])
 	records = file.get_value("editor", "records", [])
-	state = file.get_value("editor", "run", {})
+	runs = data
+	slot = clampi(file.get_value("editor", "slot", 0), 0, SLOT_COUNT - 1)
+	return resume_slot(slot)
+
+func resume_slot(index: int) -> bool:
+	slot = index
+	state = runs[slot].duplicate(true)
+	state.erase("saved_at")
+	if not state.is_empty():
+		state.merge({"hero":0, "guest":1, "bread":false, "friend":false, "decided":false, "note":""})
 	return not state.is_empty()
+
+
+func valid_run(entry: Dictionary) -> bool:
+	if entry.is_empty():
+		return true
+	if entry.get("day") not in [1,2,3] or entry.get("phase") not in ["edit","report","final"]:
+		return false
+	if entry.get("hero",0) not in range(4) or entry.get("guest",1) not in range(4):
+		return false
+	if not entry.has_all(["slots","route","deck","hp","ink","hand","discard","history","failure","weapon","key","ship","stolen"]):
+		return false
+	if entry.route not in PAIRS or not entry.slots is Array or entry.slots.size() != 4:
+		return false
+	for event in entry.slots:
+		if event not in EVENTS:
+			return false
+	return entry.phase == "edit" or entry.has("lines")

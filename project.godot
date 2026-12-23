@@ -1,7 +1,11 @@
 config_version=5
 
 [application]
-config/name="FateDecision"
+config/name="Crimson Rose Pirates - Fate"
+config/icon="res://assets/rose.png"
+boot_splash/image="res://assets/rose.png"
+boot_splash/fullsize=false
+boot_splash/bg_color=Color(0.018, 0.052, 0.055, 1)
 run/main_scene="res://Main.tscn"
 
 [display]

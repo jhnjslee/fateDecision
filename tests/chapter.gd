@@ -42,10 +42,12 @@ func _initialize() -> void:
 						assert(report.phase == "end" and report.failure)
 						break
 					if s.day == 3:
-						assert(report.phase == "end")
+						assert(report.phase == ("final" if report.ship else "end"))
 						assert(report.ship.is_empty() == (third == "none"))
 						if report.ship:
 							assert(report.weapon and report.stolen == (first != "none" and second == "warp"))
+							game.finish(-1)
+							assert(game.save_run() == OK)
 						break
 					assert(game.restore() and game.state == report)
 					game.state.day += 1

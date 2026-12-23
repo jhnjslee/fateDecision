@@ -1,6 +1,6 @@
 # FateDecision Codex 협업 지침
 
-FateDecision은 Godot 4.5.1과 GDScript로 개발하는 PC 카드 전략 로그라이트 **운명 편집자**다. 프로젝트 루트에 이 파일과 `project.godot`이 있다. [원본 GDD v0.3](docs/FATE_EDITOR_GDD.md)은 보존하고 [주제별 기획](docs/design/README.md)에서 이후 결정을 관리한다.
+FateDecision은 Godot 4.5.1과 GDScript로 개발하는 PC 카드 전략 로그라이트 **Crimson Rose Pirates - Fate**(가제)다. 프로젝트 루트에 이 파일과 `project.godot`이 있다. [원본 GDD v0.3](docs/FATE_EDITOR_GDD.md)은 보존하고 [주제별 기획](docs/design/README.md)에서 이후 결정을 관리한다.
 
 ## 작업 시작
 
