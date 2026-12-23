@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
     paths:
+      - docs/lee-junghoon/prison.md
+      - .github/scripts/prison_notion.py
       - AGENTS.md
       - docs/design/README.md
       - docs/design/game-design.md
@@ -36,3 +38,7 @@ jobs:
           NOTION_DESIGN_INDEX_PAGE_ID: ${{ vars.NOTION_DESIGN_INDEX_PAGE_ID }}
           NOTION_GAME_DESIGN_PAGE_ID: ${{ vars.NOTION_GAME_DESIGN_PAGE_ID }}
         run: python3 .github/scripts/sync_notion.py
+      - name: Publish Lee Junghoon prison story and verify ending matrix
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+        run: python3 .github/scripts/prison_notion.py

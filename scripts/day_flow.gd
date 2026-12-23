@@ -368,7 +368,7 @@ func resume_slot(index: int) -> bool:
 	slot = index
 	state = runs[slot].duplicate(true)
 	state.erase("saved_at")
-	if not state.is_empty():
+	if not state.is_empty() and not state.has("prison"):
 		state.merge({"hero":0, "guest":1, "bread":false, "friend":false, "decided":false, "note":""})
 	return not state.is_empty()
 
@@ -376,6 +376,8 @@ func resume_slot(index: int) -> bool:
 func valid_run(entry: Dictionary) -> bool:
 	if entry.is_empty():
 		return true
+	if entry.has("prison"):
+		return preload("res://scripts/prison.gd").valid(entry)
 	if entry.get("day") not in [1,2,3] or entry.get("phase") not in ["edit","report","final"]:
 		return false
 	if entry.get("hero",0) not in range(4) or entry.get("guest",1) not in range(4):
