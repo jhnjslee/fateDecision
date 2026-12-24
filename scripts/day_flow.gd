@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Prison = preload("res://scripts/prison.gd")
 const Fate = preload("res://scripts/fates.gd")
 var badges: Array = []
 var unlocked: Array = [0]
@@ -59,9 +60,9 @@ var save_path := SAVE
 var state: Dictionary
 var records: Array = []
 
-func start(secret := false, hero := 0) -> void:
+func start(secret := false, _hero := 0) -> void:
 	fresh.clear()
-	state = {"hero": hero, "guest": Fate.encounter(hero), "bread": false, "friend": false, "secret": secret, "tunnel": false, "ally": false, "day": 1, "hp": 20, "key": false, "stolen": false, "ship": "",
+	state = {"hero": 0, "bread": false, "friend": false, "secret": secret, "tunnel": false, "ally": false, "day": 1, "hp": 20, "key": false, "stolen": false, "ship": "",
 		"weapon": "", "failure": "", "history": [], "discard": [], "hand": [],
 		"deck": ["warp", "merge", "warp", "merge", "warp", "warp", "merge", "warp", "merge", "warp"]}
 	if secret:
@@ -172,9 +173,7 @@ func resolve(slots: Array) -> Dictionary:
 				result.key = false
 			"wheel":
 				if previous == "reinforce":
-					if result.get("hero",0) == 1:
-						line = "길가의 뿌리가 바퀴를 부쉈다. 숲으로 달아났다."
-					elif result.get("bread",false):
+					if result.get("bread",false):
 						line = "어젯밤 빵을 받은 이가 호송대를 유인했다."
 					else:
 						result.failure = line
@@ -197,13 +196,9 @@ func resolve(slots: Array) -> Dictionary:
 					result.ship = "상선 밀항 · 왕국 수배"
 					line = EVENTS.stowaway[1]
 			"sail":
-				if result.ship.is_empty() and result.get("hero",0) == 3:
-					result.ship = "직접 고친 폐선"
-					line = "부서진 키를 고쳐 다시 바다로 나갔다."
-					result.rescue = true
 				var helped: bool = result.get("friend", false) or result.get("bread", false) or result.get("lantern", false)
 				if result.ship.is_empty() and helped:
-					result.ship = "동료의 뗏목" if result.get("friend", false) else "등불 아래의 조각배"
+					result.ship = "부두의 뗏목" if result.get("friend", false) else "등불 아래의 조각배"
 					line = "등불 아래, 내 몫의 노가 남아 있었다."
 					result.rescue = true
 				if result.ship.is_empty():
@@ -223,6 +218,12 @@ func resolve(slots: Array) -> Dictionary:
 	result.lines = lines
 	return result
 
+func day_summary() -> String:
+	return preload("res://scripts/day_journal.gd").write(state)
+
+func day_title() -> String:
+	return preload("res://scripts/day_journal.gd").title(state)
+
 func commit_day() -> void:
 	if state.phase != "edit":
 		return
@@ -237,7 +238,7 @@ func commit_day() -> void:
 			award("rescue")
 		if not state.stolen:
 			award("free")
-	state.history.append("%d일  " % state.day + " ".join(state.lines))
+	state.history.append("%d일  " % state.day + day_summary())
 	if state.phase == "end":
 		records.append(Fate.NAMES[state.hero] + " · " + state.failure)
 
@@ -250,73 +251,70 @@ func roll_die() -> int:
 	return randi_range(1,6)
 
 func threshold() -> int:
-	var advantage: bool = state.hero == 2 or (state.hero == 0 and state.stolen)
-	return (3 if state.bread else 5) - (1 if advantage else 0)
+	return (3 if state.bread else 5) - int(state.stolen)
+
+func local_note(day: int) -> String:
+	if day == 1:
+		return "옆방의 죄수에게 빵을 반쪽 건넸다." if state.bread else "빵을 챙겼다. 복도에 발소리만 남았다."
+	if not state.get("roll",0):
+		return "빵을 나눈 죄수가 부두에 뗏목을 매어 두었다." if state.friend else "혼자 부두로 향했다."
+	var outcome := "뱃사공이 신호를 보고 뗏목을 준비했다." if state.friend else "신호가 묻혔다. 대신 항구에 등불을 남겼다."
+	return "주사위 %d / 목표 %d   "%[state.roll,threshold()]+outcome
 
 func decide(active: bool) -> void:
 	if state.phase != "report" or state.get("decided", false):
 		return
 	state.decided = true
-	var guest: String = Fate.NAMES[state.guest]
-	var note := ""
 	if state.day == 1:
 		state.bread = active
-		note = guest + (" · 빵을 반으로 갈라 창살 너머로 건넸다." if active else " · 복도 끝으로 발소리가 멀어졌다.")
 		if active:
 			award("bread")
 	else:
 		state.roll = roll_die() if active else 0
 		state.friend = state.roll >= threshold() if active else state.bread
-		note = guest + " · "
-		if active:
-			note += "주사위 %d / 목표 %d   " % [state.roll,threshold()]
 		if state.friend:
 			award("friend")
-			if active:
-				state.third = (state.hero+1)%4
-				if state.third == state.guest:
-					state.third = (state.third+1)%4
-				note += Fate.NAMES[state.third]+"의 편지를 건넸다. "
-			note += Fate.HELP[state.guest] + " 동료가 됐다."
 		elif active:
-			note += "신호가 묻혔다. 대신 항구에 등불을 남겼다."
 			state.lantern = true
-		else:
-			var stranger: int = (state.hero+3)%4
-			if stranger == state.guest:
-				stranger = (stranger+3)%4
-			state.third = stranger
-			note += "혼자 남아 빵을 뜯었다. 포장지 안에 " + Fate.NAMES[stranger] + "의 편지가 있었다."
-	state.note = note
-	state.history.append(note)
-	state.get_or_add("encounters", []).append(note)
+	state.note = local_note(state.day)
+	state.history.append(state.note)
+	state.get_or_add("encounters", []).append(state.note)
 
-func candidates() -> Array:
-	var options := [state.hero]
-	if state.friend:
-		options.append(state.guest)
-	if state.has("third"):
-		options.append(state.third)
-	options.append(-1)
-	return options
-
-func finish(winner: int) -> void:
-	if state.phase != "final" or winner not in candidates():
+func finish() -> void:
+	if state.phase != "final":
 		return
 	state.phase = "end"
-	state.winner = winner
-	state.ending = Fate.ending(state,winner)
-	award("written" if winner == -1 else "wish")
-	if state.friend:
-		unlock_survivors([state.guest])
-	var cause := "\n".join(state.get("encounters",[])) + "\n"
-	records.append(Fate.NAMES[state.hero] + " · " + state.ship + "\n" + cause + state.ending)
+	state.ending = "제1장 완료   ·   자유항구로 출항\n"+state.ship+"\n"+state.weapon
+	records.append("해적 검사 · "+state.ending+("\n"+state.tradeoff if state.get("chart",false) else "")+"\n"+"\n".join(state.get("encounters",[])))
+
+# Old chapter-one drafts tied local assistance to a future protagonist.
+func restore_chapter() -> void:
+	if not state.has("guest") and not state.has("third") and not state.has("letter_owner") and not state.has("winner"):
+		return
+	state.hero = 0
+	for key in ["guest","third","letter_owner","winner"]:
+		state.erase(key)
+	var notes := []
+	for day in [1,2]:
+		if day > state.day or (day == state.day and (state.phase != "report" or not state.decided)):
+			break
+		var note := local_note(day)
+		notes.append(note)
+		var index: int = day*2-1
+		if state.history.size() > index:
+			state.history[index] = note
+	state.encounters = notes
+	state.note = notes.back() if state.phase == "report" and state.decided and not notes.is_empty() else ""
+	if state.get("ship","") == "동료의 뗏목":
+		state.ship = "부두의 뗏목"
+	if state.has("ending") and state.ship:
+		state.ending = "제1장 완료   ·   자유항구로 출항\n"+state.ship+"\n"+state.weapon
 
 func unlock_survivors(survivors: Array) -> void:
 	for who in survivors:
 		if who not in unlocked:
 			unlocked.append(who)
-			fresh.append(Fate.NAMES[who]+" 해금")
+			fresh.append(Prison.NAMES[who]+" 해금")
 
 const SLOT_COUNT := 3
 var slot := 0
@@ -380,7 +378,9 @@ func restore_survivors() -> void:
 		for line in record.split("\n"):
 			if line.begins_with("탈출  "):
 				for survivor in line.trim_prefix("탈출  ").split(" · "):
-					var who := Fate.NAMES.find(survivor)
+					var who := Prison.NAMES.find(survivor)
+					if who < 0:
+						who = Fate.NAMES.find(survivor)
 					if who >= 0 and who not in unlocked:
 						unlocked.append(who)
 				break
@@ -389,10 +389,19 @@ func resume_slot(index: int) -> bool:
 	slot = index
 	state = runs[slot].duplicate(true)
 	state.erase("saved_at")
-	if not state.is_empty() and not state.has("prison"):
-		state.merge({"hero":0, "guest":1, "bread":false, "friend":false, "decided":false, "note":""})
+	if state.has("prison"):
+		for i in state.history.size():
+			state.history[i] = local_prison_text(state.history[i])
+	elif not state.is_empty():
+		state.merge({"hero":0, "bread":false, "friend":false, "decided":false, "note":""})
+		restore_chapter()
 	return not state.is_empty()
 
+
+func local_prison_text(body: String) -> String:
+	for i in range(1,4):
+		body = body.replace(Fate.NAMES[i],Prison.NAMES[i])
+	return body
 
 func valid_run(entry: Dictionary) -> bool:
 	if entry.is_empty():

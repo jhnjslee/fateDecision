@@ -46,7 +46,7 @@ func _initialize() -> void:
 						assert(report.ship.is_empty() == (third == "none"))
 						if report.ship:
 							assert(report.weapon and report.stolen == (first != "none" and second == "warp"))
-							game.finish(-1)
+							game.finish()
 							assert(game.save_run() == OK)
 						break
 					assert(game.restore() and game.state == report)

@@ -22,49 +22,44 @@ func _initialize() -> void:
 	game.start(true)
 	assert(game.save_run() == OK)
 	var second := game.state.duplicate(true)
-	for hero in 4:
-		for face in range(1,7):
-			game.slot = 2
-			game.face = face
-			game.start(false,hero)
-			game.state.guest = (hero+1)%4
-			assert(game.state.guest != hero)
-			game.commit_day()
-			game.decide(true)
-			game.decide(false)
-			assert(game.state.bread)
-			game.state.day += 1
-			game.open_day()
-			game.commit_day()
-			assert(game.state.phase == "report")
-			game.decide(true)
-			var won := face >= (2 if hero == 2 else 3)
-			assert(game.state.friend == won)
-			assert(game.save_run() == OK and game.restore())
-			game.face = 7-face
-			game.decide(true)
-			assert(game.state.roll == face)
-			game.state.day += 1
-			game.open_day()
-			game.commit_day()
-			assert(game.state.phase == "final" and game.state.rescue)
-			assert(game.save_run() == OK and game.restore())
-			assert(game.candidates().size() == (4 if won else 2))
-			game.finish(8)
-			assert(game.state.phase == "final")
-			var count := game.records.size()
-			var winner: int = game.state.third if won else -1
-			game.finish(winner)
-			game.finish(-1)
-			assert(game.records.size() == count+1)
-			for i in 4:
-				assert(game.state.ending.contains(Flow.Fate.WISH[i]) == (winner == i))
-				assert(game.state.ending.contains(Flow.Fate.TRAGEDY[i]) == (winner != i))
-			assert(game.save_run() == OK and not game.restore())
-			assert(game.resume_slot(1) and game.state == second)
-			assert(game.resume_slot(0) and game.state.hero == 0)
-	assert(game.unlocked == [0,1,2,3])
-	assert(game.badges.size() == 6)
+	for face in range(1,7):
+		game.slot = 2
+		game.face = face
+		game.start()
+		assert(not game.state.has("guest"))
+		game.commit_day()
+		game.decide(true)
+		game.decide(false)
+		assert(game.state.bread)
+		game.state.day += 1
+		game.open_day()
+		game.commit_day()
+		assert(game.state.phase == "report")
+		game.decide(true)
+		assert(game.state.friend == (face >= 3))
+		assert(not game.state.has("third"))
+		game.state.guest = 1
+		game.state.third = 2
+		game.state.note = "드루이드와 음유시인"
+		game.state.history[-1] = game.state.note
+		assert(game.save_run() == OK and game.restore())
+		assert(not game.state.has("guest") and not str(game.state).contains("드루이드"))
+		game.face = 7-face
+		game.decide(true)
+		assert(game.state.roll == face)
+		game.state.day += 1
+		game.open_day()
+		game.commit_day()
+		assert(game.state.phase == "final" and game.state.rescue)
+		assert(game.save_run() == OK and game.restore())
+		var count := game.records.size()
+		game.finish()
+		game.finish()
+		assert(game.records.size() == count+1 and game.unlocked == [0])
+		assert(game.state.ending.contains("출항") and not game.state.has("winner"))
+		assert(game.save_run() == OK and not game.restore())
+		assert(game.resume_slot(1) and game.state == second)
+		assert(game.resume_slot(0) and game.state.hero == 0)
 	game.start()
 	game.commit_day()
 	game.decide(true)
