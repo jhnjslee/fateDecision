@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Quill = preload("res://scripts/quill.gd")
 const Fate = preload("res://scripts/fates.gd")
 const CARDS := ["돌파", "잠행", "연대", "배신", "매수", "수호"]
 const ALIGNMENT := [0,0,1,-1,-1,1]
@@ -90,6 +91,13 @@ static func start(hero: int, careful: bool) -> Dictionary:
 		"day":1,"phase":"edit","hp":6,"health":[6,6,6,6],"facts":{},"history":[],
 		"route":0,"remaining":180.0,"orders":{},"dice":[],"moral":0,"ink":0}
 
+static func manuscript(hero: int) -> Dictionary:
+	var s := start(hero,false)
+	s.merge({"color":0,"seen":[],"strokes":[0,0,0,0,0]})
+	Quill.deal(s)
+	s.phase = "book"
+	return s
+
 static func event(s: Dictionary, hour: int) -> Array:
 	return EVENTS[(s.day-1)*2+hour]
 
@@ -102,7 +110,8 @@ static func value(s: Dictionary, key: String) -> int:
 static func target(s: Dictionary, action: Array, actor: int) -> int:
 	if action.size()<4:
 		return 0
-	var bonus := int(not s.careful) + int(s.day == 1 and value(s,"귀띔")>0)
+	var bonus := int(s.color==3) if s.has("color") else int(not s.careful)
+	bonus += int(s.day == 1 and value(s,"귀띔")>0)
 	if s.day == 2 and value(s,"교대")>0:
 		bonus += 1
 	if s.day == 3 and value(s,"물때")>0:
@@ -144,7 +153,20 @@ static func action_effects(s: Dictionary, actor: int, hour: int, index: int) -> 
 	var effects: Dictionary = event(s,hour)[2][index][2].duplicate()
 	if s.day==3 and hour==0 and index==0:
 		effects[SPOON_CLUE[actor]] = 1
+	if s.has("hand"):
+		var id := Quill.card(s,actor,hour)
+		if id>=0:
+			var extra: Dictionary = Quill.CARDS[id][3]
+			for key in extra:
+				effects[key]=effects.get(key,0)+extra[key]
 	return effects
+
+static func description(s: Dictionary, actor: int, h: int, index: int) -> String:
+	if s.has("hand") and s.day==1 and h==0:
+		return Quill.OPENING[Quill.card(s,actor,h)]
+	if s.day==3 and h==0 and index==0:
+		return SPECIAL[actor]
+	return event(s,h)[2][index][1]
 
 static func apply_action(s: Dictionary, actor: int, hour: int, preview: bool) -> String:
 	var index := order(s,actor,hour)
@@ -152,9 +174,11 @@ static func apply_action(s: Dictionary, actor: int, hour: int, preview: bool) ->
 		return ""
 	var action: Array = event(s,hour)[2][index]
 	var goal := target(s,action,actor)
-	var line := "%s · %s  " % [Fate.NAMES[actor],CARDS[action[0]]]
+	var id := Quill.card(s,actor,hour) if s.has("hand") else -1
+	var title: String = Quill.CARDS[id][0] if id>=0 else CARDS[action[0]]
+	var line := "%s · %s  " % [Fate.NAMES[actor],title]
 	var effects := action_effects(s,actor,hour,index)
-	var story: String = action[1]
+	var story := description(s,actor,hour,index)
 	if s.day==1 and hour==0 and index==0:
 		story += " "+VOICES[s.others[0]][0]
 	if s.day==2 and hour==1 and index==0 and value(s,"귀띔")>0:
@@ -167,25 +191,34 @@ static func apply_action(s: Dictionary, actor: int, hour: int, preview: bool) ->
 		if preview:
 			return line+"합계 %d 이상  ·  실패 체력 -2" % goal
 		var pair := [randi_range(1,6),randi_range(1,6)]
+		if s.has("hand"):
+			var key := actor*2+hour
+			pair = s.rolls.get(key,pair)
+			s.rolls[key]=pair
 		s.dice.append(pair)
 		line += "%d+%d / 목표 %d  " % [pair[0],pair[1],goal]
 		if pair[0]+pair[1]<goal:
 			story = "발소리에 놀라 돌아서다 손을 다쳤다."
 			effects = {"체력":-2}
-	s.moral += ALIGNMENT[action[0]]
+	if id>=0:
+		s.moral += [0,0,1,-1,-1][Quill.CARDS[id][1]]
+	else:
+		s.moral += ALIGNMENT[action[0]]
 	for key in effects:
 		if key == "체력":
 			s.health[actor] = clampi(s.health[actor]+effects[key],0,6)
 		else:
 			s.facts[key] = 1 if CLUES.has(key) else value(s,key)+effects[key]
 	s.facts["경계"] = maxi(0,value(s,"경계"))
-	return line+story+"  "+effect_text(effects)
+	var change := Quill.tint(s,id) if id>=0 else ""
+	return line+story+"  "+effect_text(effects)+change
 
 static func forecast(s: Dictionary, hour: int) -> Dictionary:
 	var copy := s.duplicate(true)
-	if hour == 1:
+	var first := int(s.get("reversed",false))
+	if hour != first:
 		for member in s.party:
-			apply_action(copy,member,0,true)
+			apply_action(copy,member,first,true)
 	return copy
 
 static func finish(s: Dictionary) -> String:
@@ -254,9 +287,14 @@ static func resolve(s: Dictionary, auto_fill: bool) -> Dictionary:
 	if s.day==5 and auto_fill and not s.get("picked_route",false):
 		result.route = randi_range(0,2)
 		lines.append("시간 초과 · 탈출로 무작위 선택")
-	for hour in 2:
-		lines.append(["오후","저녁"][hour])
+	if -1 in s.get("auto_keys",[]):
+		lines.append("시간 초과 · 탈출로 무작위 선택")
+	for time in 2:
+		var hour: int = 1-time if s.get("reversed",false) else time
+		lines.append(["오후","저녁"][time]+" · "+event(s,hour)[0])
 		for actor in s.party:
+			if actor*2+hour in s.get("auto_keys",[]):
+				lines.append("시간 초과 · 무작위 선택")
 			if order(result,actor,hour)<0:
 				if not auto_fill:
 					return s
@@ -275,10 +313,46 @@ static func resolve(s: Dictionary, auto_fill: bool) -> Dictionary:
 			lines.append("%s 합류 · 내일부터 함께 행동한다." % Fate.NAMES[candidate])
 		else:
 			lines.append("%s · 고개를 돌렸다. 신뢰 %d 필요." % [Fate.NAMES[candidate],needed])
+	if result.has("color"):
+		lines.append(Quill.NAMES[result.color]+" 잉크 · "+Quill.GIFTS[result.color])
 	if s.day==5:
 		lines.append(finish(result))
+		if result.has("color") and result.color>0:
+			var ending: String = ["","물때를 새긴 지도가 다음 죄수에게 전해졌다.","옆방의 소년은 평생 그 이름을 기억했다.","붉은 수배지가 항구를 뒤덮었다.","간수장의 가짜 인장이 진품으로 기록됐다."][result.color]
+			result.ending += "\n"+ending
+			lines.append(ending)
 	result.history.append("\n".join(lines))
 	return result
+
+static func draft(s: Dictionary, timeout: bool) -> void:
+	if s.phase!="edit" or s.has("proof"):
+		return
+	if timeout:
+		Quill.fill(s)
+	if s.day==5 and not s.get("picked_route",false):
+		return
+	var result := resolve(s,false)
+	if result.phase=="edit":
+		return
+	s.rolls = result.rolls.duplicate(true)
+	s.proof = result
+
+static func revise(s: Dictionary, key: int) -> void:
+	if not s.has("proof"):
+		return
+	if key==-1 and s.ink==3:
+		s.erase("proof")
+		s.ink=0
+		s.remaining=maxf(s.remaining,30.0)
+		s.orders.clear()
+		s.assigned.clear()
+		s.auto_keys.clear()
+		s.erase("picked_route")
+	elif s.ink>=1 and s.rolls.has(key):
+		s.ink-=1
+		s.rolls.erase(key)
+		s.erase("proof")
+		draft(s,false)
 
 static func next_day(s: Dictionary) -> void:
 	if s.phase=="report":
@@ -287,11 +361,30 @@ static func next_day(s: Dictionary) -> void:
 		s.orders = {}
 		s.remaining = 180.0
 		s.dice = []
+		if s.has("hand"):
+			Quill.deal(s)
+			s.phase="book"
 
 static func valid(s: Dictionary) -> bool:
 	if not s.has_all(["day","phase","hero","party","orders","health","hp","route","remaining","history","facts","dice","careful","others","moral"]):
 		return false
-	if s.day not in [1,2,3,4,5] or s.phase not in ["edit","report"] or s.route not in [0,1,2]:
+	if s.day not in [1,2,3,4,5] or s.phase not in ["book","edit","report"] or s.route not in [0,1,2]:
+		return false
+	if s.has("hand"):
+		if not s.has_all(["assigned","rolls","auto_keys","reversed","peek","ink","strokes","color","seen"]):
+			return false
+		if not s.hand is Array or s.hand.size()<5 or s.hand.size()>8 or s.color not in range(5):
+			return false
+		for id in s.hand:
+			if id not in range(Quill.CARDS.size()):
+				return false
+		if s.orders.size()!=s.assigned.size():
+			return false
+		for key in s.assigned:
+			var pos: int = s.assigned[key]
+			if pos<0 or pos>=s.hand.size() or not s.orders.has(key):
+				return false
+	elif s.phase=="book":
 		return false
 	if not s.party is Array or s.hero not in s.party or s.health.size()!=4 or s.others.size()!=3:
 		return false
@@ -301,4 +394,4 @@ static func valid(s: Dictionary) -> bool:
 	for choice in s.orders.values():
 		if choice not in [0,1,2]:
 			return false
-	return s.phase=="edit" or (s.day<5 and not s.history.is_empty())
+	return s.phase in ["book","edit"] or (s.day<5 and not s.history.is_empty())

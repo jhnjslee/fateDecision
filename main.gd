@@ -54,6 +54,9 @@ var rolling := false
 var remaining := 0.0
 var save_error := false
 
+const Quill = preload("res://scripts/quill.gd")
+var pen := -1
+var ink_menu := false
 const Prison = preload("res://scripts/prison.gd")
 var actor := 0
 var hour := 0
@@ -261,7 +264,9 @@ func slots_menu(create: bool) -> void:
 		if run.is_empty():
 			label_at("빈 일지",Rect2(335,y,500,165),33,DIM)
 		else:
-			var phase: String = {"report":"하루 기록","edit":"편집 중","final":"마지막 선택"}[run.phase]
+			var phase: String = {"book":"아침 일지","report":"하루 기록","edit":"편집 중","final":"마지막 선택"}[run.phase]
+			if run.has("proof"):
+				phase = "초안 확인"
 			label_at("%s    ·    제1장   %d일   %s" % [Fate.NAMES[run.get("hero",0)],run.day,("지하 감옥" if run.has("prison") else PLACES[run.day-1])],Rect2(320,y+18,705,64),33)
 			if run.has("prison"):
 				label_at("%s    체력 %d    일행 %d명    %s" % [phase,run.hp,run.party.size(),run.get("saved_at","")],Rect2(320,y+85,700,57),25,MINT)
@@ -278,6 +283,8 @@ func choose_slot(index: int, create: bool) -> void:
 		show_prologue()
 	else:
 		game.resume_slot(index)
+		pen = -1
+		ink_menu = false
 		actor = game.state.hero
 		hour = 0
 		cancel()
@@ -408,48 +415,33 @@ func setup() -> void:
 	label_at(BIOS[hero],Rect2(1043,265,529,206),35,BROWN,true)
 	label_at(TALENTS[hero],Rect2(1031,475,555,130),30,BROWN,true)
 	if allowed:
-		button("이 인물로 시작",Rect2(1097,636,431,99),deck_page,false,true,37)
+		button("이 인물로 시작",Rect2(1097,636,431,99),ask_start,false,true,37)
 	else:
 		label_at("아직 잠긴 인물\n일행으로 맞아 함께 탈옥하거나\n이 인물만이라도 탈출시키세요.",Rect2(1030,618,551,160),30,BROWN,true)
 	book_nav("이전 페이지",turn_book.bind(hero-1),"다음 페이지",turn_book.bind(hero+1),hero+1<Fate.NAMES.size())
 	label_at("%d / 4" % (hero+1),Rect2(743,822,141,70),28,BROWN,true)
 	fade(page)
 
-func deck_page() -> void:
+func ask_start() -> void:
 	if hero not in game.unlocked:
 		return
-	clear_page()
-	picture(BOOK,FULL)
-	portrait(hero,Rect2(355,222,500,444))
-	label_at(Fate.NAMES[hero],Rect2(340,678,535,93),45,BROWN,true)
-	label_at("시작 덱",Rect2(1030,170,560,92),54,BROWN,true)
-	for i in 2:
-		var y := 308+245*i
-		icon(4+i,Rect2(1042,y,136,136))
-		label_at(["주사위 목표를 1 낮춘다.","경계 한도가 1 높아진다."][i],Rect2(1197,y-8,393,67),28,BROWN)
-		button(["돌파 덱","잠행 덱"][i],Rect2(1201,y+73,359,86),ask_start.bind(i==1),false,true,32)
-	book_nav("이전 페이지",setup,"메인 메뉴",main_menu)
-	fade(page)
-
-func ask_start(secret: bool) -> void:
-	if hero not in game.unlocked:
+	if game.runs[new_slot].is_empty():
+		begin()
 		return
-	if not game.runs[new_slot].is_empty():
-		var dialog := ConfirmationDialog.new()
-		dialog.dialog_text = "진행 중인 모험을 새 초안으로 덮어쓸까요?"
-		dialog.confirmed.connect(begin.bind(secret))
-		page.add_child(dialog)
-		dialog.popup_centered()
-	else:
-		begin(secret)
+	var dialog := ConfirmationDialog.new()
+	dialog.dialog_text = "진행 중인 모험을 새 초안으로 덮어쓸까요?"
+	dialog.confirmed.connect(begin)
+	page.add_child(dialog)
+	dialog.popup_centered()
 
-func begin(secret: bool) -> void:
+func begin() -> void:
 	game.slot = new_slot
-	game.state = Prison.start(hero,secret)
+	game.state = Prison.manuscript(hero)
 	actor = hero
 	hour = 0
+	pen = -1
+	ink_menu = false
 	persist()
-	fade(page)
 
 func persist() -> void:
 	save_error = game.save_run() != OK
@@ -545,7 +537,11 @@ func render() -> void:
 	clear_page()
 	var s := game.state
 	if s.has("prison"):
-		if s.phase == "edit":
+		if s.has("proof"):
+			proof_page()
+		elif s.phase=="book":
+			morning()
+		elif s.phase == "edit":
 			prison_board()
 		else:
 			prison_report()
@@ -839,20 +835,23 @@ func ornament(rect: Rect2, motif: String, active := false) -> void:
 func time_card(s: Dictionary, i: int) -> void:
 	var x := 389+i*373
 	var editable := i in [1,2]
-	var selected := editable and i==hour+1
+	var h := 2-i if s.get("reversed",false) else i-1
+	var selected := editable and h==hour
 	var y := 198 if selected else 215
 	var rect := Rect2(x,y,352,470)
 	var colors := [Color("5a361d"),Color("185040"),Color("653126"),Color("202941")]
-	var event: Array = Prison.event(s,i-1) if editable else []
+	var event: Array = Prison.event(s,h) if editable else []
 	var heading: String = event[0] if editable else ("점호" if i==0 else "소등")
 	var desc: String = Prison.DAWN[s.day-1] if i==0 else Prison.NIGHT[s.day-1]
 	if editable:
-		var pick := Prison.order(s,actor,i-1)
+		var pick := Prison.order(s,actor,h)
 		desc = "아래에서 행동 선택" if selected else "눌러서 행동 선택"
 		if pick>=0:
 			var act: Array = event[2][pick]
 			desc = Prison.CARDS[act[0]]+"  ·  "+act[1]
-			if s.day==3 and i==1 and pick==0:
+			if s.has("hand"):
+				desc = Quill.CARDS[Quill.card(s,actor,h)][0]+" · "+Prison.description(s,actor,h,pick)
+			elif s.day==3 and i==1 and pick==0:
 				desc = Prison.SPECIAL[actor]
 	var shadow := Panel.new()
 	var box := style(Color("20150f"),Color("61381c"))
@@ -870,7 +869,7 @@ func time_card(s: Dictionary, i: int) -> void:
 	label_at(desc,Rect2(x+21,y+297,310,150),26,BROWN,true)
 	ornament(rect,"frame",selected)
 	if editable:
-		hit_area(rect,focus_hour.bind(i-1))
+		hit_area(rect,focus_hour.bind(h))
 
 func prison_board() -> void:
 	var s := game.state
@@ -903,6 +902,9 @@ func prison_board() -> void:
 		member.expand_icon = true
 	for i in 4:
 		time_card(s,i)
+	if s.has("hand"):
+		hand_panel(complete)
+		return
 	var preview := Prison.forecast(s,hour)
 	panel(Rect2(0,707,1920,373),Color("051315f7"))
 	var title_text: String = Fate.NAMES[actor]+"    /    "+TIMES[hour]+"    ·    "+Prison.event(s,hour)[0]
@@ -956,10 +958,13 @@ func leave_prison() -> void:
 
 func focus_actor(who: int) -> void:
 	actor = who
-	hour = 0 if Prison.order(game.state,who,0)<0 else 1
+	pen = -1
+	var first := int(game.state.get("reversed",false))
+	hour = first if Prison.order(game.state,who,first)<0 else 1-first
 	render()
 
 func focus_hour(index: int) -> void:
+	pen = -1
 	hour = index
 	render()
 
@@ -977,9 +982,19 @@ func choose_route(route: int) -> void:
 	persist()
 
 func commit_prison(timeout: bool) -> void:
+	if game.state.has("hand"):
+		ink_menu = false
+		pen = -1
+		Prison.draft(game.state,timeout)
+		persist()
+		bell.play()
+		return
 	var s := Prison.resolve(game.state,timeout)
 	if s.phase=="edit":
 		return
+	seal_day(s)
+
+func seal_day(s: Dictionary) -> void:
 	game.state = s
 	if Prison.value(s,"귀띔")>0:
 		game.award("bread")
@@ -1010,6 +1025,11 @@ func prison_journal() -> void:
 	var s := game.state
 	save_error = game.save_run()!=OK
 	var lines := ["탈출로별로 더 필요한 준비", ""]
+	if s.has("hand"):
+		lines.append("카드 아래 색이 두 번 쌓이면 잉크가 물든다. 가장 많이 쓴 색이 우세하고 동률이면 지금 색이 유지된다.")
+		for i in range(1,5):
+			lines.append("%s  %d회    %s" % [Quill.NAMES[i],s.strokes[i],Quill.GIFTS[i]])
+		lines.append("")
 	for i in 3:
 		var missing := Prison.missing(s,i)
 		var status := "준비 완료" if missing.is_empty() else " 그리고 ".join(missing)
@@ -1049,6 +1069,10 @@ func prison_report() -> void:
 		button("다음 날",Rect2(1320,910,390,95),prison_next,true)
 
 func prison_next() -> void:
+	if game.state.has("hand"):
+		Prison.next_day(game.state)
+		persist()
+		return
 	clear_page()
 	var s := game.state
 	picture(BOOK,FULL)
@@ -1064,7 +1088,10 @@ func prison_next() -> void:
 	fade(page)
 
 func open_prison_day() -> void:
-	Prison.next_day(game.state)
+	if game.state.phase=="book":
+		game.state.phase="edit"
+	else:
+		Prison.next_day(game.state)
 	actor = game.state.hero
 	hour = 0
 	persist()
@@ -1075,3 +1102,177 @@ func archive(offset := 0) -> void:
 	button("이전 일지",Rect2(211,909,360,92),archive.bind(-1),false,archive_index>0)
 	button("다음 일지",Rect2(595,909,360,92),archive.bind(1),false,archive_index+1<game.records.size())
 	button("닫기",Rect2(1320,909,390,92),main_menu)
+
+func morning() -> void:
+	var s := game.state
+	picture(BOOK,FULL)
+	label_at("제%d일  ·  %s" % [s.day,Prison.DAYS[s.day-1]],Rect2(307,156,590,100),43,BROWN,true)
+	picture(CELL,Rect2(348,273,510,241),Rect2(0,0,0.6,0.6))
+	for i in s.party.size():
+		var who: int = s.party[i]
+		var x: int = 605 - s.party.size()*85+i*170
+		portrait(who,Rect2(x+17,547,136,136))
+		label_at(Fate.NAMES[who]+"\n체력 %d" % s.health[who],Rect2(x,687,169,94),25,BROWN,true)
+	label_at("집행까지 %d일" % (6-s.day),Rect2(1036,169,540,84),47,BROWN,true)
+	label_at(Prison.DAWN[s.day-1],Rect2(1042,271,535,181),34,BROWN,true)
+	var previous := "첫 장은 아직 비어 있다."
+	if s.day>1:
+		previous = "%s 잉크   ·   신뢰 %d   ·   경계 %d" % [Quill.NAMES[s.color],Prison.value(s,"신뢰"),Prison.value(s,"경계")]
+		if s.day in [3,4]:
+			var visitor: int = s.others[s.day-3]
+			previous += "\n"+Fate.NAMES[visitor]+(" 합류" if visitor in s.party else "와 헤어졌다")
+	label_at(previous,Rect2(1030,451,545,105),29,BROWN,true)
+	for h in 2:
+		label_at(TIMES[h+1]+"    ·    "+Prison.event(s,h)[0],Rect2(1042,590+76*h,535,68),33,BROWN,true)
+	book_nav("메인 메뉴",main_menu,"하루 시작  3분",open_prison_day)
+	fade(page)
+
+func hand_panel(complete: bool) -> void:
+	var s := game.state
+	var free: bool = not s.assigned.values().has(pen)
+	panel(Rect2(0,703,1920,377),Color("051315f7"))
+	label_at(Fate.NAMES[actor]+"  /  "+Prison.event(s,hour)[0],Rect2(51,710,607,70),31,GOLD)
+	var detail := "카드를 고르면 행동과 결과가 보입니다. 깃펜을 눌러 잉크를 쓰세요."
+	if pen>=0 and free:
+		var sample := s.duplicate(true)
+		Quill.assign(sample,actor,hour,pen)
+		var idx := Prison.order(sample,actor,hour)
+		var response: Array = Prison.event(sample,hour)[2][idx]
+		var outcome := Prison.effect_text(Prison.action_effects(sample,actor,hour,idx))
+		var goal := Prison.target(Prison.forecast(sample,hour),response,actor)
+		if goal:
+			outcome += "  ·  합 %d 이상 / 실패 체력 -2" % goal
+		detail = Prison.description(sample,actor,hour,idx)+"\n"+outcome
+	label_at(detail,Rect2(615,704,1270,86),27,MINT)
+	var width := floori(1336.0/s.hand.size())
+	for i in s.hand.size():
+		var id: int = s.hand[i]
+		var x: int = 40+i*width
+		var y := 785 if i==pen else 800
+		var rect := Rect2(x,y,width-12,232)
+		var used: bool = i in s.assigned.values()
+		var card: Array = Quill.CARDS[id]
+		var idx := Quill.response(s,id,hour)
+		panel(rect,Color("233733"),GOLD if i==pen else Color("875a35"))
+		icon([13,6,8,7,9,1,7,3,4,8,14,6,9,1,15,10,14,5][id],Rect2(x+8,y+8,width-28,109))
+		label_at(card[0],Rect2(x,y+118,width-12,57),32,PAPER,true)
+		var owner := ""
+		if used:
+			var key: int = s.assigned.find_key(i)
+			owner = Fate.NAMES[key/2]
+		var hint: String = Quill.OPENING_HINTS[id] if s.day==1 and hour==0 else Quill.HINTS[(s.day-1)*2+hour][idx]
+		label_at(owner if used else hint,Rect2(x,y+174,width-12,48),23,GOLD,true)
+		panel(Rect2(x+11,y+220,width-34,5),Color(Quill.COLORS[card[1]]))
+		if card[1]!=1:
+			panel(Rect2(x+9,y+9,50,50),INK)
+			ornament(Rect2(x+9,y+9,50,50),"angel" if card[1]==2 else "devil")
+		if used:
+			panel(rect,Color("06110e85"))
+		else:
+			hit_area(rect,pick_pen.bind(i)).mouse_entered.connect(cue.bind(1.15,-11))
+	var bottle := preload("res://scripts/inkwell.gd").new()
+	bottle.tint = Color(Quill.COLORS[s.color])
+	bottle.drops = s.ink
+	place(bottle,Rect2(1400,852,100,100))
+	label_at("%s %d/3" % [Quill.NAMES[s.color],s.ink],Rect2(1361,954,177,64),26,GOLD,true)
+	hit_area(Rect2(1364,791,171,247),toggle_ink)
+	if s.day==5:
+		var route_text: String = Prison.ROUTES[s.route] if s.get("picked_route",false) else "탈출로 선택"
+		button(route_text,Rect2(1554,793,315,69),routes_page,false,true,27)
+		complete = complete and s.get("picked_route",false)
+	else:
+		label_at("빈칸은 무작위",Rect2(1554,793,315,69),25,DIM,true)
+	if pen>=0:
+		button("카드 놓기",Rect2(1554,877,315,77),place_pen,true,true,32)
+		button("취소",Rect2(1554,965,315,70),pick_pen.bind(-1))
+	else:
+		button("운명 확정",Rect2(1554,877,315,87),commit_prison.bind(false),true,complete,32)
+		button("배치 회수",Rect2(1554,975,315,63),lift_pen,false,Prison.order(s,actor,hour)>=0,25)
+	if ink_menu:
+		ink_panel()
+
+func pick_pen(index: int) -> void:
+	pen = index
+	render()
+
+func place_pen() -> void:
+	var s := game.state
+	Quill.assign(s,actor,hour,pen)
+	var point := Vector2(938+373*(1-hour if s.reversed else hour),358)
+	pen = -1
+	for member in s.party:
+		for h in [int(s.reversed),1-int(s.reversed)]:
+			if Prison.order(s,member,h)<0:
+				actor = member
+				hour = h
+				persist()
+				burst(point)
+				return
+	persist()
+	burst(point)
+
+func lift_pen() -> void:
+	game.state.assigned.erase(actor*2+hour)
+	game.state.orders.erase(actor*2+hour)
+	persist()
+
+func routes_page() -> void:
+	var s := game.state
+	panel(FULL,Color("031116fa"))
+	label_at("오늘 밤의 탈출로",Rect2(400,125,1120,113),54,GOLD,true)
+	for i in 3:
+		var missing := Prison.missing(s,i)
+		var info := "준비 완료" if missing.is_empty() else "필요   ·   "+" 그리고 ".join(missing)
+		button(Prison.ROUTES[i]+"\n"+info,Rect2(301,270+175*i,1318,146),choose_route.bind(i),missing.is_empty(),true,31)
+	button("닫기",Rect2(759,866,402,88),render)
+
+func toggle_ink() -> void:
+	ink_menu = not ink_menu
+	render()
+
+func ink_panel() -> void:
+	var s := game.state
+	panel(FULL,Color("030b10bc"))
+	panel(Rect2(286,113,1348,852),Color("102126"),GOLD)
+	icon(6,Rect2(352,172,173,165))
+	label_at("%s 잉크    %d / 3" % [Quill.NAMES[s.color],s.ink],Rect2(577,160,933,84),48,GOLD)
+	label_at(Quill.GIFTS[s.color],Rect2(577,248,986,80),30)
+	var selected := pen>=0
+	var name_text: String = Quill.CARDS[s.hand[pen]][0] if selected else "교체·복제하려면 손패에서 카드를 먼저 고르세요"
+	label_at(name_text,Rect2(357,353,1210,68),31,MINT,true)
+	button("다시 뽑기    1",Rect2(366,438,574,91),spend.bind("draw"),false,selected and s.ink>=1)
+	button("카드 복제    2",Rect2(978,438,574,91),spend.bind("copy"),false,selected and s.ink>=2 and s.hand.size()<8)
+	button("내일 엿보기    1",Rect2(366,550,574,91),spend.bind("peek"),false,s.ink>=1 and not s.peek and s.day<5)
+	button("오후와 저녁 교환    2",Rect2(978,550,574,91),spend.bind("swap"),false,s.ink>=2 and not s.reversed)
+	var note := "하루 결과에서 주사위 다시 굴리기 1   ·   하루 다시 쓰기 3"
+	if s.peek:
+		note = "내일  ·  "+Prison.DAWN[s.day]+"\n"+Prison.EVENTS[s.day*2][0]+"  /  "+Prison.EVENTS[s.day*2+1][0]
+	label_at(note,Rect2(345,649,1230,97),28,PAPER,true)
+	for i in range(1,5):
+		label_at("%s  %d" % [Quill.NAMES[i],s.strokes[i]],Rect2(366+(i-1)*296,749,288,56),27,Color(Quill.COLORS[i]),true)
+	button("돌아가기",Rect2(762,819,396,91),toggle_ink,true)
+
+func spend(kind: String) -> void:
+	if Quill.edit(game.state,kind,pen):
+		if kind=="swap":
+			hour=1-hour
+		persist()
+
+func proof_page() -> void:
+	var s := game.state
+	var result: Dictionary = s.proof
+	read_pages("제%d일  ·  초안      잉크 %d / 3" % [s.day,s.ink],result.history.back())
+	button("하루 다시 쓰기  3",Rect2(202,917,374,90),revise.bind(-1),false,s.ink==3)
+	var x := 599
+	for key in s.rolls:
+		var pair: Array = s.rolls[key]
+		var text := "%s   %d + %d\n다시 굴리기  1" % [Fate.NAMES[key/2],pair[0],pair[1]]
+		button(text,Rect2(x,917,241,90),revise.bind(key),false,s.ink>=1,23)
+		x+=252
+	button("기록 확정",Rect2(1370,917,345,90),seal_day.bind(result),true,true,32)
+
+func revise(key: int) -> void:
+	Prison.revise(game.state,key)
+	actor = game.state.hero
+	hour = int(game.state.reversed)
+	persist()

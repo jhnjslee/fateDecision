@@ -37,7 +37,7 @@ func check() -> void:
 	ui.main_menu()
 	ui.choose_slot(0,true)
 	ui.setup()
-	ui.ask_start(true)
+	ui.ask_start()
 	var dialog: ConfirmationDialog = ui.page.get_child(-1)
 	dialog.hide()
 	ui.main_menu()

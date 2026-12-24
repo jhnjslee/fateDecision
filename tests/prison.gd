@@ -15,7 +15,8 @@ func check() -> void:
 	assert(ui.game.unlocked==[0,2])
 	ui.game.records.clear()
 	ui.game.unlocked=[0]
-	ui.begin(false)
+	ui.game.state = Prison.start(0,false)
+	ui.persist()
 	ui.plan(0)
 	ui._process(179.5)
 	assert(ui.game.state.phase=="edit")
@@ -60,10 +61,10 @@ func check() -> void:
 	assert(ui.game.unlocked==[0,2])
 	ui.turn_book(1)
 	var locked_page: Control = ui.page
-	ui.deck_page()
+	ui.ask_start()
 	assert(ui.page==locked_page)
 	ui.turn_book(2)
-	ui.deck_page()
+	ui.ask_start()
 	ui.show_log(true)
 	ui.main_menu()
 	for hero in 4:
