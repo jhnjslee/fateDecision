@@ -36,6 +36,7 @@ godot --headless --path . -s tests/menu.gd
 | P21 | 열쇠·호송·소형선에서 위험 감수 → 합계 2~12 | 선택한 경우에만 목표와 등급 적용. P17의 선택 신호 기준은 두 눈 합 9 |
 | P22 | 19개 경로의 원본·교환·결합 비교 | 일반 판정 없이 시간표 결과와 일치. 무기고 교환은 절도, 결합은 검문 우회 |
 | P23 | 열쇠·비밀문에서 출발 → 신호 생략 → 3일 출항 | 주사위 없이 완료. 위험 감수 취소 시 잉크 복구 |
+| P24 | 2026-12-25 · 간수의 거래와 밀서 발견 교환·결합 | 횡령을 묵인하는 대가로 새벽에 탈출한다. 결합한 경우만 암호 획득과 피해 2를 표시하고, 다음 날 신호 기준 변화를 확인한다. |
 
 2026-12-24 · F5로 프로젝트를 실행하면 fate_preview/Preview.tscn의 운명 편집자 메뉴가 열린다. 기존 Main.tscn은 해당 씬을 열고 F6으로 따로 확인한다. 자동 검사는 godot --headless --path . -s fate_preview/test_book.gd로 실행하고 EDIT ONLY PASS, INTERVENTIONS PASS, BOAT PASS, TRADEOFF PASS와 BOOK PASS 19 routes를 확인한다.
 

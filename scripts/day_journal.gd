@@ -55,8 +55,8 @@ static func prison(s: Dictionary) -> String:
 			"help": return "마지막 배식을 옆방 죄수와 나눴다. 그가 빈 그릇을 돌려주며 속삭였다. “새벽에 쪽문을 열어 둘게.”"
 			"deal":
 				if s.get("signal_code",false):
-					return "횡령을 눈감아 주는 대가로 간수에게 통행을 허락받았다. 뱃사공의 암호까지 엿들은 건 들켜 매를 맞았지만, 그 말은 잊지 않았다."
-				return "밀서에 적힌 횡령 이야기를 꺼내자 간수가 목소리를 낮췄다. 새벽에 길을 열어 주는 대신 언젠가 부탁 하나를 들어 달란다."
+					return "밀서를 내밀자 간수는 횡령을 눈감아 주면 새벽에 감방 문을 열어 주겠다고 했다. 돌아서다 그가 뱃사공에게 보낼 암호를 말하는 걸 들었다. 엿듣다 들켜 매를 맞았지만 암호는 기억해 뒀다."
+				return "간수가 돈을 빼돌린 증거가 담긴 밀서를 찾았다. 내가 입을 다무는 대신 간수는 새벽에 감방 문을 열어 주기로 했다. 첫 순찰이 끝나면 빠져나갈 생각이다."
 	var setback: String = MISSED[s.route]
 	if s.route == "key" and "dropped_key" in events:
 		setback = "열쇠에 손을 뻗다 들켰다. 주먹은 피했지만 문은 여전히 잠겨 있다." if s.get("protected_slot","") == "dropped_key" else "떨어진 열쇠에 손을 뻗다 간수에게 얻어맞았다."

@@ -22,7 +22,7 @@ const EXTRA := {
 	"bars":["느슨한 창살","녹슨 쇠톱","잘린 쇠창살",16,17,"맨손으론 창살이 꿈쩍도 않는다.","침대 밑에서 쇠톱을 찾았다.","창살을 잘랐다. 소리에 경비가 깨어났다."],
 	"help":["죄수의 부탁","배식 시간","탈옥의 약속",4,19,"굶주린 죄수가 등을 돌린다.","빵 한 조각을 남겼다.","빵을 나눈 죄수가 쪽문을 열어 준다."],
 	"riot":["감옥 폭동","교대의 종","열린 감방",18,8,"경비가 폭동을 진압했다.","교대 종에 경비가 흩어진다.","소란 속에 빠져나왔다. 경계가 높아졌다."],
-	"deal":["간수의 거래","밀서 발견","비밀 거래",20,21,"간수가 콧방귀를 뀐다.","간수의 횡령 기록을 찾았다.","통행을 허락받았다. 간수에게 빚이 남았다."],
+	"deal":["간수의 거래","밀서 발견","비밀 거래",20,21,"문을 열어 달라고 했지만 간수가 거절했다.","간수가 돈을 빼돌린 증거가 담긴 밀서를 찾았다.","내가 횡령을 눈감아 주는 대신 간수가 새벽에 문을 열어 주기로 했다."],
 	"store":["잠긴 보급창","창고지기","여행자의 외투",22,4,"창고 문이 잠겨 있다.","옛 죄수가 샛길을 알려 준다.","외투로 얼굴을 가렸다. 검문을 피했다."],
 	"square":["선원 모집","광장 게시판","선원의 증표",28,23,"모집 시간을 놓쳤다.","게시판에서 모집 시각을 봤다.","선원의 증표를 챙겼다."],
 	"alley":["뒷골목 접선","암호 쪽지","밀수꾼의 소개",24,21,"사내가 어둠 속으로 사라졌다.","항구의 암호를 읽었다.","밀수꾼에게 보낼 신호를 배웠다."],
@@ -73,7 +73,7 @@ func prepare() -> void:
 
 func event(id: String) -> Array:
 	if id == "escape":
-		return ["새벽 탈출",state.exit,ESCAPE_ART]
+		return ["새벽 탈출","간수가 약속대로 문을 열어 줘 감옥을 빠져나왔다." if state.get("debt",false) else state.exit,ESCAPE_ART]
 	if id in EVENTS:
 		return EVENTS[id]+[ART[id]]
 	var data: Array = EXTRA[state.route]
@@ -122,7 +122,7 @@ func resolve(slots: Array) -> Dictionary:
 	# Resolve ordinary events first, including fallback boats for missed meetings.
 	var result := super.resolve(base)
 	if slots[0] == "escape":
-		result.lines[0] = state.exit
+		result.lines[0] = event("escape")[1]
 		result.key = false
 	for i in result.lines.size():
 		if slots[i] == "empty":
@@ -189,10 +189,10 @@ func resolve_cost(result: Dictionary, slots: Array) -> void:
 		1:
 			if "deal_c" not in slots:
 				return
-			result.lines[slots.find("deal_c")] = "간수와 거래해 통행을 허락받았다. 뱃사공의 암호를 엿듣다 들켰다."
+			result.lines[slots.find("deal_c")] = "횡령을 눈감아 주면 간수가 새벽에 문을 열어 준다. 뱃사공의 암호도 엿들었다."
 			result.hp -= 2
 			result.signal_code = true
-			result.tradeoff = "간수에게 맞아 생명력 2를 잃었다. 내일 뱃사공에게 신호를 보낼 때 필요한 주사위 숫자가 1 낮아진다."
+			result.tradeoff = "암호를 엿듣다 간수에게 맞았다. 생명력 −2. 내일 뱃사공에게 신호를 보낼 때 필요한 주사위 합이 1 낮아진다."
 			if result.hp <= 0:
 				result.failure = "암호를 알아냈지만 부상으로 쓰러졌다."
 				result.lines[-1] = result.failure

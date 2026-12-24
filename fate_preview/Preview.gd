@@ -284,7 +284,7 @@ func board(note: String = "") -> void:
 	rect(36,365,180,6,"35252a")
 	rect(36,365,9*s.hp,6,"ae4242")
 	var item := "만능열쇠" if s.get("master",false) else "출입증" if s.get("pass_token",false) else "갈고리" if s.get("hook",false) else ""
-	var stats := ["상태       "+("손목 골절" if s.get("fracture",false) else "경계 중" if s.get("watched",false) else "양호"),"무기       "+("왕국 검" if s.stolen else "없음"),"방어구    "+("외투" if s.get("coat",false) else "죄수복"),"지원       "+("뗏목" if s.friend else "없음"),"소지품    "+(item if item else "통행 약속" if s.get("debt",false) else "감방 열쇠" if s.key else "증표" if s.get("recruit",false) else "빵" if s.bread else "없음")]
+	var stats := ["상태       "+("손목 골절" if s.get("fracture",false) else "경계 중" if s.get("watched",false) else "양호"),"무기       "+("왕국 검" if s.stolen else "없음"),"방어구    "+("외투" if s.get("coat",false) else "죄수복"),"지원       "+("뗏목" if s.friend else "없음"),"소지품    "+(item if item else "감방 열쇠" if s.key else "증표" if s.get("recruit",false) else "빵" if s.bread else "없음")]
 	for j in stats.size():
 		txt(stats[j],37,390+j*45,190,40,18,PAPER)
 	txt("잉크    %d / 3"%s.ink,20,626,212,54,25,MINT,true)
@@ -629,7 +629,7 @@ func ending() -> void:
 		else:
 			var question := ("옆방의 죄수에게 빵을 나눠 줄까?" if s.day == 1 else "뱃사공에게 신호를 보낼까?   두 눈의 합 %d 이상 성공"%flow.threshold())
 			if s.day == 2 and s.get("signal_code",false):
-				question += "\n간수에게서 들은 암호 덕분에 성공 기준이 1 낮아졌다."
+				question += "\n암호를 알아서 필요한 합이 %d에서 %d로 낮아졌다."%[flow.threshold()+1,flow.threshold()]
 			prose(question,522,371,690,110,23,MINT)
 			btn("빵 나누기" if s.day == 1 else "신호 보내기",591,508,255,55,decide.bind(true),true)
 			btn("뗏목 확보" if s.day == 2 and s.bread else "지나가기",863,508,246,55,decide.bind(false))
