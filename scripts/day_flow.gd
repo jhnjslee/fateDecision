@@ -307,11 +307,16 @@ func finish(winner: int) -> void:
 	state.winner = winner
 	state.ending = Fate.ending(state,winner)
 	award("written" if winner == -1 else "wish")
-	if unlocked.size() < 4:
-		fresh.append(Fate.NAMES[unlocked.size()] + " 해금")
-		unlocked.append(unlocked.size())
+	if state.friend:
+		unlock_survivors([state.guest])
 	var cause := "\n".join(state.get("encounters",[])) + "\n"
 	records.append(Fate.NAMES[state.hero] + " · " + state.ship + "\n" + cause + state.ending)
+
+func unlock_survivors(survivors: Array) -> void:
+	for who in survivors:
+		if who not in unlocked:
+			unlocked.append(who)
+			fresh.append(Fate.NAMES[who]+" 해금")
 
 const SLOT_COUNT := 3
 var slot := 0
@@ -325,6 +330,7 @@ func save_run() -> Error:
 	file.set_value("editor", "records", records)
 	file.set_value("editor", "badges", badges)
 	file.set_value("editor", "unlocked", unlocked)
+	file.set_value("editor","survivor_unlocks",true)
 	var next := runs.duplicate()
 	next[slot] = {} if state.phase == "end" else state.duplicate(true)
 	if not next[slot].is_empty():
@@ -360,9 +366,24 @@ func restore() -> bool:
 	badges = file.get_value("editor", "badges", [])
 	unlocked = file.get_value("editor", "unlocked", [0])
 	records = file.get_value("editor", "records", [])
+	if not file.get_value("editor","survivor_unlocks",false):
+		restore_survivors()
 	runs = data
 	slot = clampi(file.get_value("editor", "slot", 0), 0, SLOT_COUNT - 1)
 	return resume_slot(slot)
+
+# Early five-day saves only recorded escaped names in the ending paragraph.
+func restore_survivors() -> void:
+	for record in records:
+		if not record is String or not record.begins_with("탈옥 일지 #"):
+			continue
+		for line in record.split("\n"):
+			if line.begins_with("탈출  "):
+				for survivor in line.trim_prefix("탈출  ").split(" · "):
+					var who := Fate.NAMES.find(survivor)
+					if who >= 0 and who not in unlocked:
+						unlocked.append(who)
+				break
 
 func resume_slot(index: int) -> bool:
 	slot = index

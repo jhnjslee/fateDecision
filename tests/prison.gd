@@ -8,6 +8,13 @@ func check() -> void:
 	var ui: Control = load("res://Main.tscn").instantiate()
 	ui.game.save_path = "user://prison_test_%s.cfg" % OS.get_process_id()
 	root.add_child(ui)
+	var save := ConfigFile.new()
+	save.set_value("editor","records",["탈옥 일지 #03  ·  닫힌 문 너머\n탈출  음유시인\n남은 사람  해적 검사 · 드루이드"])
+	assert(save.save(ui.game.save_path)==OK)
+	ui.game.restore()
+	assert(ui.game.unlocked==[0,2])
+	ui.game.records.clear()
+	ui.game.unlocked=[0]
 	ui.begin(false)
 	ui.plan(0)
 	ui._process(179.5)
@@ -38,10 +45,25 @@ func check() -> void:
 	ui.commit_prison(true)
 	ui.prison_next()
 	ui.open_prison_day()
-	ui.choose_route(1)
-	ui.commit_prison(true)
+	ui.choose_route(2)
+	ui.game.state.party = [0,2,1]
+	ui.game.state.facts = {"수레":1,"밧줄":1}
+	for who in ui.game.state.party:
+		ui.focus_actor(who)
+		ui.plan(1)
+		ui.plan(0 if who==2 else 1)
+	ui.commit_prison(false)
+	assert(ui.game.state.escaped==[2])
+	assert(ui.game.unlocked==[0,2])
 	assert(ui.game.records.size()==1 and ui.game.runs[0].is_empty())
 	assert(ui.game.restore()==false and ui.game.records[0].contains("제5일"))
+	assert(ui.game.unlocked==[0,2])
+	ui.turn_book(1)
+	var locked_page: Control = ui.page
+	ui.deck_page()
+	assert(ui.page==locked_page)
+	ui.turn_book(2)
+	ui.deck_page()
 	ui.show_log(true)
 	ui.main_menu()
 	for hero in 4:

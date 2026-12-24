@@ -1,8 +1,14 @@
 extends RefCounted
 
 const Fate = preload("res://scripts/fates.gd")
-const CARDS := ["도전", "조심", "포용", "배신", "타락", "정의"]
-const KIND := ["일반","일반","선","악","악","선"]
+const CARDS := ["돌파", "잠행", "연대", "배신", "매수", "수호"]
+const ALIGNMENT := [0,0,1,-1,-1,1]
+const CLUES := {
+	"귀띔":"오늘 저녁 조사 목표 -1", "교대":"간수 교대 시각", "수로":"배수관 입구", "물때":"물이 빠지는 시각",
+	"인장":"간수 인장", "수레":"세탁 수레 위치", "열쇠":"감옥 열쇠", "숟가락":"숟가락", "밧줄":"밧줄"
+}
+const NEEDS := [["수로","물때","숟가락","밧줄"],["열쇠","교대","인장"],["수레","밧줄","인장"]]
+const SPOON_CLUE := ["열쇠","수로","교대","수레"]
 const DAYS := ["벽 너머의 목소리","간수의 비밀","사라진 숟가락","폭우가 오기 전에","마지막 종"]
 const DAWN := ["검은 밀랍으로 봉한 사형장이 문틈으로 들어왔다. 집행까지 닷새.",
 	"낡은 열쇠 꾸러미가 간수의 허리에서 흔들린다.",
@@ -108,14 +114,37 @@ static func target(s: Dictionary, action: Array, actor: int) -> int:
 static func effect_text(effects: Dictionary) -> String:
 	var parts := []
 	for key in effects:
-		parts.append("%s%+d" % [key,effects[key]])
-	return "  ".join(parts)
+		if CLUES.has(key):
+			parts.append(CLUES[key])
+		elif key=="지원":
+			parts.append("부상자 이동 지원")
+		elif key=="엄호":
+			parts.append("동료 경계 -2")
+		else:
+			parts.append("%s %+d" % [key,effects[key]])
+	return "  ·  ".join(parts)
+
+static func missing(s: Dictionary, route: int) -> Array:
+	var need: Array = NEEDS[route]
+	var result := []
+	if value(s,need[0])==0:
+		result.append(CLUES[need[0]])
+	var options := []
+	for key in need.slice(1):
+		if value(s,key)>0:
+			return result
+		options.append(CLUES[key])
+	result.append(" / ".join(options)+" 중 하나")
+	return result
 
 static func route_ready(s: Dictionary, route: int) -> bool:
-	match route:
-		0: return value(s,"수로")>0 and (value(s,"숟가락")+value(s,"밧줄")+value(s,"물때")>0)
-		1: return value(s,"열쇠")>0 and value(s,"교대")+value(s,"인장")>0
-		_: return value(s,"수레")>0 and value(s,"밧줄")+value(s,"인장")>0
+	return missing(s,route).is_empty()
+
+static func action_effects(s: Dictionary, actor: int, hour: int, index: int) -> Dictionary:
+	var effects: Dictionary = event(s,hour)[2][index][2].duplicate()
+	if s.day==3 and hour==0 and index==0:
+		effects[SPOON_CLUE[actor]] = 1
+	return effects
 
 static func apply_action(s: Dictionary, actor: int, hour: int, preview: bool) -> String:
 	var index := order(s,actor,hour)
@@ -124,7 +153,7 @@ static func apply_action(s: Dictionary, actor: int, hour: int, preview: bool) ->
 	var action: Array = event(s,hour)[2][index]
 	var goal := target(s,action,actor)
 	var line := "%s · %s  " % [Fate.NAMES[actor],CARDS[action[0]]]
-	var effects: Dictionary = action[2].duplicate()
+	var effects := action_effects(s,actor,hour,index)
 	var story: String = action[1]
 	if s.day==1 and hour==0 and index==0:
 		story += " "+VOICES[s.others[0]][0]
@@ -134,7 +163,6 @@ static func apply_action(s: Dictionary, actor: int, hour: int, preview: bool) ->
 		story = "숟가락 자루에 침대보를 감아 갈고리 밧줄을 만들었다."
 	if s.day == 3 and hour == 0 and index == 0:
 		story = SPECIAL[actor]
-		effects[["열쇠","수로","교대","수레"][actor]] = 1
 	if goal > 0:
 		if preview:
 			return line+"합계 %d 이상  ·  실패 체력 -2" % goal
@@ -144,12 +172,12 @@ static func apply_action(s: Dictionary, actor: int, hour: int, preview: bool) ->
 		if pair[0]+pair[1]<goal:
 			story = "발소리에 놀라 돌아서다 손을 다쳤다."
 			effects = {"체력":-2}
-	s.moral += [0,0,1,-1,-1,1][action[0]]
+	s.moral += ALIGNMENT[action[0]]
 	for key in effects:
 		if key == "체력":
 			s.health[actor] = clampi(s.health[actor]+effects[key],0,6)
 		else:
-			s.facts[key] = value(s,key)+effects[key]
+			s.facts[key] = 1 if CLUES.has(key) else value(s,key)+effects[key]
 	s.facts["경계"] = maxi(0,value(s,"경계"))
 	return line+story+"  "+effect_text(effects)
 

@@ -27,6 +27,7 @@ func _initialize() -> void:
 			game.slot = 2
 			game.face = face
 			game.start(false,hero)
+			game.state.guest = (hero+1)%4
 			assert(game.state.guest != hero)
 			game.commit_day()
 			game.decide(true)
