@@ -37,7 +37,7 @@ godot --headless --path . -s tests/menu.gd
 | P22 | 19개 경로의 원본·교환·결합 비교 | 일반 판정 없이 시간표 결과와 일치. 무기고 교환은 절도, 결합은 검문 우회 |
 | P23 | 열쇠·비밀문에서 출발 → 신호 생략 → 3일 출항 | 주사위 없이 완료. 위험 감수 취소 시 잉크 복구 |
 
-2026-12-24 · 프리뷰는 F6으로 fate_preview/Preview.tscn을 실행한다. 자동 검사는 godot --headless --path . -s fate_preview/test_book.gd로 실행하고 EDIT ONLY PASS, INTERVENTIONS PASS, BOAT PASS, TRADEOFF PASS와 BOOK PASS 19 routes를 확인한다.
+2026-12-24 · F5로 프로젝트를 실행하면 fate_preview/Preview.tscn의 운명 편집자 메뉴가 열린다. 기존 Main.tscn은 해당 씬을 열고 F6으로 따로 확인한다. 자동 검사는 godot --headless --path . -s fate_preview/test_book.gd로 실행하고 EDIT ONLY PASS, INTERVENTIONS PASS, BOAT PASS, TRADEOFF PASS와 BOOK PASS 19 routes를 확인한다.
 
 2026-12-23 · Godot 4.5.1에서 tests/chapter.gd로 기본 경로, tests/voyage.gd로 뱃사공 신호 여섯 눈 및 구 저장 이전, tests/menu.gd로 시간 초과·일지 복원·교체 취소를 검사한다. P5는 직접 확인한다.
 
