@@ -3,6 +3,8 @@ extends Control
 const Flow = preload("res://scripts/day_flow.gd")
 const CELL = preload("res://assets/cell.jpg")
 const BOOK = preload("res://assets/book.jpg")
+const PRISON_BOOK = preload("res://fate_preview/art/intro.png")
+const PRISON_BOOK_SPREAD := Rect2(0, 0, 1, 0.5)
 const COAST = preload("res://assets/coast.jpg")
 const ART = preload("res://assets/cards.jpg")
 const TYPE = preload("res://assets/Journal.ttf")
@@ -337,19 +339,19 @@ func turn_book(index: int) -> void:
 		setup()
 
 func book_nav(left: String, back: Callable, right: String, forward: Callable, enabled := true) -> void:
-	button(left,Rect2(335,817,320,84),back,false,true,33)
-	button(right,Rect2(1260,817,320,84),forward,false,enabled,33)
+	button(left,Rect2(335,795,320,72),back,false,true,31)
+	button(right,Rect2(1260,795,320,72),forward,false,enabled,31)
 
 func show_prologue() -> void:
 	clear_page()
-	picture(BOOK,FULL)
+	picture(PRISON_BOOK,FULL,PRISON_BOOK_SPREAD)
 	label_at("제 1 장",Rect2(334,159,552,64),33,BROWN,true)
 	label_at(PROLOGUE_TITLE,Rect2(307,230,603,91),54,BROWN,true)
 	label_at(PROLOGUE_LEFT,Rect2(332,351,565,404),37,BROWN,true)
 	picture(ROSE,Rect2(1238,155,142,142))
 	label_at(PROLOGUE_RIGHT,Rect2(1021,310,583,393),38,BROWN,true)
-	prologue_status = label_at("",Rect2(1030,694,557,99),26,BROWN,true)
-	button("다시 듣기",Rect2(696,817,207,84),speak_prologue,false,true,29)
+	prologue_status = label_at("",Rect2(1030,698,557,58),26,BROWN,true)
+	button("다시 듣기",Rect2(680,795,207,72),speak_prologue,false,true,29)
 	book_nav("이전 페이지",slots_menu.bind(true),"스토리 건너뛰기",turn_book.bind(0))
 	fade(page)
 	speak_prologue()
@@ -411,7 +413,7 @@ func portrait(who: int, rect: Rect2) -> TextureRect:
 
 func setup() -> void:
 	clear_page()
-	picture(BOOK,FULL)
+	picture(PRISON_BOOK,FULL,PRISON_BOOK_SPREAD)
 	var allowed := hero in game.unlocked
 	panel(Rect2(329,194,558,573),BROWN,GOLD)
 	portrait(hero,Rect2(337,202,542,557))
@@ -423,7 +425,7 @@ func setup() -> void:
 	else:
 		label_at("아직 잠긴 인물\n일행으로 맞아 함께 탈옥하거나\n이 인물만이라도 탈출시키세요.",Rect2(1030,618,551,160),30,BROWN,true)
 	book_nav("이전 페이지",turn_book.bind(hero-1),"다음 페이지",turn_book.bind(hero+1),hero+1<Prison.NAMES.size())
-	label_at("%d / 4" % (hero+1),Rect2(743,822,141,70),28,BROWN,true)
+	label_at("%d / 4" % (hero+1),Rect2(743,795,141,72),28,BROWN,true)
 	fade(page)
 
 func ask_start() -> void:
@@ -1058,7 +1060,7 @@ func prison_next() -> void:
 		return
 	clear_page()
 	var s := game.state
-	picture(BOOK,FULL)
+	picture(PRISON_BOOK,FULL,PRISON_BOOK_SPREAD)
 	label_at("제%d일  ·  %s" % [s.day+1,Prison.DAYS[s.day]],Rect2(313,177,571,102),42,BROWN,true)
 	label_at(Prison.DAWN[s.day],Rect2(350,300,504,211),36,BROWN,true)
 	label_at("집행까지 %d일" % (5-s.day),Rect2(330,575,540,85),44,BROWN,true)
@@ -1067,7 +1069,7 @@ func prison_next() -> void:
 	for i in s.party.size():
 		var who: int = s.party[i]
 		label_at("%s    체력 %d / 6\n%s" % [Prison.NAMES[who],s.health[who],Prison.ROLES[who]],Rect2(1035,300+i*157,537,142),31,BROWN,true)
-	button("하루 시작   ·   3분",Rect2(1080,808,435,93),open_prison_day,true,true,32)
+	button("하루 시작   ·   3분",Rect2(1080,795,435,72),open_prison_day,true,true,32)
 	fade(page)
 
 func open_prison_day() -> void:
@@ -1088,7 +1090,7 @@ func archive(offset := 0) -> void:
 
 func morning() -> void:
 	var s := game.state
-	picture(BOOK,FULL)
+	picture(PRISON_BOOK,FULL,PRISON_BOOK_SPREAD)
 	label_at("제%d일  ·  %s" % [s.day,Prison.DAYS[s.day-1]],Rect2(307,156,590,100),43,BROWN,true)
 	picture(CELL,Rect2(348,273,510,241),Rect2(0,0,0.6,0.6))
 	for i in s.party.size():
