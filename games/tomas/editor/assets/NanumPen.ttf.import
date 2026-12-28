@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://41w0a1p0jufm"
-path="res://.godot/imported/Cinzel.ttf-563f167ea7aad4cb73351773e8534ec3.fontdata"
+uid="uid://dlp3vp7fqs1w2"
+path="res://.godot/imported/NanumPen.ttf-041e76387d3d9f9565125475274b8374.fontdata"
 
 [deps]
 
-source_file="res://assets/Cinzel.ttf"
-dest_files=["res://.godot/imported/Cinzel.ttf-563f167ea7aad4cb73351773e8534ec3.fontdata"]
+source_file="res://games/tomas/editor/assets/NanumPen.ttf"
+dest_files=["res://.godot/imported/NanumPen.ttf-041e76387d3d9f9565125475274b8374.fontdata"]
 
 [params]
 

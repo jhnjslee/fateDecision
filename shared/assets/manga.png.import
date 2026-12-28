@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bvysudn3dfp86"
-path="res://.godot/imported/title.png-62823ed12e266954e72740f876bc9b00.ctex"
+uid="uid://c3fapwxdaa6f8"
+path="res://.godot/imported/manga.png-47c4fd39d815860b25e9cd3ece11cb03.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://fate_preview/art/title.png"
-dest_files=["res://.godot/imported/title.png-62823ed12e266954e72740f876bc9b00.ctex"]
+source_file="res://shared/assets/manga.png"
+dest_files=["res://.godot/imported/manga.png-47c4fd39d815860b25e9cd3ece11cb03.ctex"]
 
 [params]
 

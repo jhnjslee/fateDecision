@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b50jay2b8xsg6"
-path="res://.godot/imported/events.png-4560f1a4088aac77ede1efc213fc9e05.ctex"
+uid="uid://cxydiaha405sk"
+path="res://.godot/imported/icon.png-6525d7dc2d6a45b015ba213a293328e7.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://fate_preview/art/events.png"
-dest_files=["res://.godot/imported/events.png-4560f1a4088aac77ede1efc213fc9e05.ctex"]
+source_file="res://library/icon.png"
+dest_files=["res://.godot/imported/icon.png-6525d7dc2d6a45b015ba213a293328e7.ctex"]
 
 [params]
 

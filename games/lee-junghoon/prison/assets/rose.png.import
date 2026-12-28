@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://r1chchnefxsp"
-path="res://.godot/imported/swordsman.png-eac85dc88acd787548106fe45b2cb7cb.ctex"
+uid="uid://eivgel3r4dks"
+path="res://.godot/imported/rose.png-28044f3a8d574de0d0a8ac18600485f7.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://fate_preview/art/swordsman.png"
-dest_files=["res://.godot/imported/swordsman.png-eac85dc88acd787548106fe45b2cb7cb.ctex"]
+source_file="res://games/lee-junghoon/prison/assets/rose.png"
+dest_files=["res://.godot/imported/rose.png-28044f3a8d574de0d0a8ac18600485f7.ctex"]
 
 [params]
 

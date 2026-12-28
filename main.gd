@@ -1,13 +1,13 @@
 extends Control
 
 const Flow = preload("res://scripts/day_flow.gd")
-const CELL = preload("res://assets/cell.jpg")
-const BOOK = preload("res://assets/book.jpg")
-const PRISON_BOOK = preload("res://fate_preview/art/intro.png")
+const CELL = preload("res://games/lee-junghoon/prison/assets/cell.jpg")
+const BOOK = preload("res://games/lee-junghoon/prison/assets/book.jpg")
+const PRISON_BOOK = preload("res://shared/assets/intro.png")
 const PRISON_BOOK_SPREAD := Rect2(0, 0, 1, 0.5)
-const COAST = preload("res://assets/coast.jpg")
-const ART = preload("res://assets/cards.jpg")
-const TYPE = preload("res://assets/Journal.ttf")
+const COAST = preload("res://games/lee-junghoon/prison/assets/coast.jpg")
+const ART = preload("res://games/lee-junghoon/prison/assets/cards.jpg")
+const TYPE = preload("res://shared/assets/Journal.ttf")
 const BROWN := Color("422510")
 const FULL := Rect2(0, 0, 1920, 1080)
 const ICONS := {
@@ -43,7 +43,7 @@ var game := Flow.new()
 var chosen := -1
 var picks := []
 var page: Control
-const ROSE = preload("res://assets/rose.png")
+const ROSE = preload("res://games/lee-junghoon/prison/assets/rose.png")
 const Sparks = preload("res://scripts/sparks.gd")
 const Fate = preload("res://scripts/fates.gd")
 var new_slot := 0
@@ -80,7 +80,7 @@ const PROLOGUE_RIGHT := """첫 순찰이 지나간 뒤,
 대답을 기다리는 사이,
 발밑에서 물소리가 났다."""
 const PROLOGUE_TEXT := PROLOGUE_LEFT + "\n" + PROLOGUE_RIGHT
-const LOCAL_PORTRAITS = preload("res://fate_preview/art/manga.png")
+const LOCAL_PORTRAITS = preload("res://shared/assets/manga.png")
 const BIOS := [
 	"스승의 칼을 되찾으려 왕궁에 숨어들었다. 빼앗긴 검이 걸린 곳은 간수들의 작업장이다.",
 	"감옥의 배수로를 만든 석공이다. 공사 대금을 요구하다 이곳에 갇혔다.",
@@ -93,8 +93,8 @@ var web_utterance: JavaScriptObject
 var web_narration_error: JavaScriptObject
 
 func _ready() -> void:
-	sound.stream = preload("res://assets/paper.wav")
-	bell.stream = preload("res://assets/chime.wav")
+	sound.stream = preload("res://games/lee-junghoon/prison/assets/paper.wav")
+	bell.stream = preload("res://games/lee-junghoon/prison/assets/chime.wav")
 	add_child(sound)
 	add_child(bell)
 	theme = Theme.new()
@@ -226,7 +226,7 @@ func sea() -> void:
 
 func title(value: String, y: int, px: int, color: Color) -> void:
 	var text := label_at(value,Rect2(28,y,900,px*1.45),px,color,true)
-	text.add_theme_font_override("font",preload("res://assets/Cinzel.ttf"))
+	text.add_theme_font_override("font",preload("res://games/lee-junghoon/prison/assets/Cinzel.ttf"))
 	text.add_theme_constant_override("outline_size",3)
 	text.add_theme_color_override("font_outline_color",Color("180a0b"))
 
@@ -404,7 +404,7 @@ func stop_prologue_narration() -> void:
 func portrait_texture(who: int) -> AtlasTexture:
 	var crop := AtlasTexture.new()
 	if who == 0:
-		crop.atlas = preload("res://fate_preview/art/swordsman.png")
+		crop.atlas = preload("res://shared/assets/swordsman.png")
 		crop.region = Rect2(Vector2.ZERO,crop.atlas.get_size())
 	else:
 		crop.atlas = LOCAL_PORTRAITS

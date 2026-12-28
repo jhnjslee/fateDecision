@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://nejaikti05t4"
-path="res://.godot/imported/empty_time.png-a7d37846be661927193883ed8a5910b8.ctex"
+uid="uid://bfpmilw8gtvrv"
+path="res://.godot/imported/events.png-7c4cbbcc57907ee836e7415b85faf30a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://fate_preview/art/empty_time.png"
-dest_files=["res://.godot/imported/empty_time.png-a7d37846be661927193883ed8a5910b8.ctex"]
+source_file="res://games/tomas/editor/assets/events.png"
+dest_files=["res://.godot/imported/events.png-7c4cbbcc57907ee836e7415b85faf30a.ctex"]
 
 [params]
 

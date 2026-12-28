@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ccl8vjo32wxpa"
-path="res://.godot/imported/cards.jpg-7b5a8276a23854db27a019dbd1f94a51.ctex"
+uid="uid://bdqf65f5tx1w1"
+path="res://.godot/imported/empty_time.png-1e537b7acaf42c9cd409cce16479914d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/cards.jpg"
-dest_files=["res://.godot/imported/cards.jpg-7b5a8276a23854db27a019dbd1f94a51.ctex"]
+source_file="res://games/tomas/editor/assets/empty_time.png"
+dest_files=["res://.godot/imported/empty_time.png-1e537b7acaf42c9cd409cce16479914d.ctex"]
 
 [params]
 

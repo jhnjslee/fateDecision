@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bxiuk7dmyx60x"
-path="res://.godot/imported/rose.png-4b3a33a1c0866c00410235597c14743f.ctex"
+uid="uid://dbheoq3nasm80"
+path="res://.godot/imported/prisoners.png-62884df03a699dd81247f276a3d0a77b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/rose.png"
-dest_files=["res://.godot/imported/rose.png-4b3a33a1c0866c00410235597c14743f.ctex"]
+source_file="res://games/lee-junghoon/prison/assets/prisoners.png"
+dest_files=["res://.godot/imported/prisoners.png-62884df03a699dd81247f276a3d0a77b.ctex"]
 
 [params]
 

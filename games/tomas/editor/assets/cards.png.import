@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dk73tp2btnm1n"
-path="res://.godot/imported/city.png-dc27e462474ba0c682388745d3dfa745.ctex"
+uid="uid://clpkx7gljhohf"
+path="res://.godot/imported/cards.png-eb3b50432360aa2861cb626947eff8fd.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://fate_preview/art/city.png"
-dest_files=["res://.godot/imported/city.png-dc27e462474ba0c682388745d3dfa745.ctex"]
+source_file="res://games/tomas/editor/assets/cards.png"
+dest_files=["res://.godot/imported/cards.png-eb3b50432360aa2861cb626947eff8fd.ctex"]
 
 [params]
 

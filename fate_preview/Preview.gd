@@ -1,6 +1,6 @@
 extends Control
-const CARDS = preload("res://fate_preview/art/cards.png")
-const COVER = preload("res://fate_preview/art/title.png")
+const CARDS = preload("res://games/tomas/editor/assets/cards.png")
+const COVER = preload("res://games/tomas/editor/assets/title.png")
 const GOLD = Color("efd198")
 const PAPER = Color("efe6d1")
 const MINT = Color("92dfcf")
@@ -14,10 +14,10 @@ var cfg = ConfigFile.new()
 var page = ""
 var speed = 1
 var turn = 0
-const INTRO = preload("res://fate_preview/art/intro.png")
-const PRISON = preload("res://fate_preview/art/events.png")
-const MANGA = preload("res://fate_preview/art/manga.png")
-const ROUTES = preload("res://fate_preview/art/routes.png")
+const INTRO = preload("res://shared/assets/intro.png")
+const PRISON = preload("res://games/tomas/editor/assets/events.png")
+const MANGA = preload("res://shared/assets/manga.png")
+const ROUTES = preload("res://games/tomas/editor/assets/routes.png")
 const Flow = preload("res://fate_preview/TrialFlow.gd")
 const Check = preload("res://scripts/fate_check.gd")
 const DAYS = ["처형 전날","왕국 내부","왕국 항구"]
@@ -30,7 +30,7 @@ func _ready() -> void:
 	fit_preview()
 	var body := SystemFont.new()
 	body.font_names = PackedStringArray(["Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR"])
-	body.fallbacks = [preload("res://assets/Journal.ttf")]
+	body.fallbacks = [preload("res://shared/assets/Journal.ttf")]
 	theme = Theme.new()
 	theme.default_font = body
 	cfg.load(save_path)
@@ -53,7 +53,7 @@ func txt(s,x,y,w,h,n=19,c=PAPER,center=false):
 	var l = Label.new()
 	l.text = s
 	if n >= 24:
-		l.add_theme_font_override("font",preload("res://assets/Journal.ttf"))
+		l.add_theme_font_override("font",preload("res://shared/assets/Journal.ttf"))
 	l.add_theme_font_size_override("font_size",maxi(15,n))
 	l.add_theme_color_override("font_color",c)
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -198,15 +198,15 @@ func story(editor: bool) -> void:
 
 func panel(index: int, x: int, y: int, w: int, h: int) -> void:
 	if index == Flow.PATCHED_BOAT_ART:
-		var boat := preload("res://fate_preview/art/patched_boat.png")
+		var boat := preload("res://games/tomas/editor/assets/patched_boat.png")
 		pic(boat,Rect2(Vector2.ZERO,boat.get_size()),x,y,w,h)
 		return
 	if index == Flow.EMPTY_ART:
-		var clock := preload("res://fate_preview/art/empty_time.png")
+		var clock := preload("res://games/tomas/editor/assets/empty_time.png")
 		pic(clock,Rect2(Vector2.ZERO,clock.get_size()),x,y,w,h)
 		return
 	if index >= Flow.ESCAPE_ART:
-		var city := preload("res://fate_preview/art/city.png")
+		var city := preload("res://games/tomas/editor/assets/city.png")
 		var tile := index - Flow.ESCAPE_ART
 		var extent := Vector2(city.get_size()) * 0.5
 		var corner := Vector2(tile%2,floori(tile/2.0))*extent
@@ -279,7 +279,7 @@ func board(note: String = "") -> void:
 	rect(0,70,1280,650,"141922")
 	rect(18,83,218,618,"0e1118")
 	rect(235,83,1,618,"897348")
-	var portrait := preload("res://fate_preview/art/swordsman.png")
+	var portrait := preload("res://shared/assets/swordsman.png")
 	rect(30,93,193,144,"94734a")
 	pic(portrait,Rect2(Vector2.ZERO,portrait.get_size()),31,94,191,142)
 	txt("해 적   검 사",20,240,212,43,26,PAPER,true)

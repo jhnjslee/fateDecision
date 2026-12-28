@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://nhy2o5m6xv3m"
-path="res://.godot/imported/coast.jpg-ef00f443c8186746a6a89b688aaa09bc.ctex"
+uid="uid://bq1870c4pipf0"
+path="res://.godot/imported/intro.png-e84d57f2971c6ec087b87db36b03bbed.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/coast.jpg"
-dest_files=["res://.godot/imported/coast.jpg-ef00f443c8186746a6a89b688aaa09bc.ctex"]
+source_file="res://shared/assets/intro.png"
+dest_files=["res://.godot/imported/intro.png-e84d57f2971c6ec087b87db36b03bbed.ctex"]
 
 [params]
 

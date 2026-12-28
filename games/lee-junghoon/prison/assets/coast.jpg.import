@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cv440nfrhneoi"
-path="res://.godot/imported/cell.jpg-6fac6b8c163df3de4e5b1797ae01273f.ctex"
+uid="uid://c3alr6puavqig"
+path="res://.godot/imported/coast.jpg-24e71e8f7ac699c8c6191123f2fa4b5f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/cell.jpg"
-dest_files=["res://.godot/imported/cell.jpg-6fac6b8c163df3de4e5b1797ae01273f.ctex"]
+source_file="res://games/lee-junghoon/prison/assets/coast.jpg"
+dest_files=["res://.godot/imported/coast.jpg-24e71e8f7ac699c8c6191123f2fa4b5f.ctex"]
 
 [params]
 

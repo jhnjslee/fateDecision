@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cb04ce82fwdsw"
-path="res://.godot/imported/manga.png-79321a985673d9a2857e021c26070fb2.ctex"
+uid="uid://b64b16lyvvmug"
+path="res://.godot/imported/patched_boat.png-fe8fd3df82e2d4e38b4f52a8aa9bea0b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://fate_preview/art/manga.png"
-dest_files=["res://.godot/imported/manga.png-79321a985673d9a2857e021c26070fb2.ctex"]
+source_file="res://games/tomas/editor/assets/patched_boat.png"
+dest_files=["res://.godot/imported/patched_boat.png-fe8fd3df82e2d4e38b4f52a8aa9bea0b.ctex"]
 
 [params]
 

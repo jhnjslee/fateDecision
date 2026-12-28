@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cd7kmrmxyvirt"
-path="res://.godot/imported/book.jpg-3bf8277aec3e1a554b0ee70711459945.ctex"
+uid="uid://di40e31htbn8c"
+path="res://.godot/imported/city.png-6549375d2f8e71bae735f0ac2d2adc83.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/book.jpg"
-dest_files=["res://.godot/imported/book.jpg-3bf8277aec3e1a554b0ee70711459945.ctex"]
+source_file="res://games/tomas/editor/assets/city.png"
+dest_files=["res://.godot/imported/city.png-6549375d2f8e71bae735f0ac2d2adc83.ctex"]
 
 [params]
 

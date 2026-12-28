@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bfxmf5mg26e2a"
-path="res://.godot/imported/routes.png-d40da9491a9aad4ee9e3062013e572f7.ctex"
+uid="uid://dbysca65w5j4i"
+path="res://.godot/imported/cards.jpg-abc519b5aceb1fc96ebb7124c8ab6bc8.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://fate_preview/art/routes.png"
-dest_files=["res://.godot/imported/routes.png-d40da9491a9aad4ee9e3062013e572f7.ctex"]
+source_file="res://games/lee-junghoon/prison/assets/cards.jpg"
+dest_files=["res://.godot/imported/cards.jpg-abc519b5aceb1fc96ebb7124c8ab6bc8.ctex"]
 
 [params]
 

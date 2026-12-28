@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://cjajb75so61k7"
-path="res://.godot/imported/NanumPen.ttf-c26afedd09aeb21fccf076903651ca6d.fontdata"
+uid="uid://crnw402y6bl8l"
+path="res://.godot/imported/Cinzel.ttf-4a4e8e7142540e314571edcdb52074ab.fontdata"
 
 [deps]
 
-source_file="res://fate_preview/art/NanumPen.ttf"
-dest_files=["res://.godot/imported/NanumPen.ttf-c26afedd09aeb21fccf076903651ca6d.fontdata"]
+source_file="res://games/lee-junghoon/prison/assets/Cinzel.ttf"
+dest_files=["res://.godot/imported/Cinzel.ttf-4a4e8e7142540e314571edcdb52074ab.fontdata"]
 
 [params]
 
@@ -22,7 +22,7 @@ msdf_size=48
 allow_system_fallback=true
 force_autohinter=false
 modulate_color_glyphs=false
-hinting=3
+hinting=1
 subpixel_positioning=4
 keep_rounding_remainders=true
 oversampling=0.0

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c5lcqd4wa7s37"
-path="res://.godot/imported/intro.png-092703a18a2804c10fdf930dcbdfa0cc.ctex"
+uid="uid://cdxe6h75rswre"
+path="res://.godot/imported/title.png-83abad2dfe9d5e1aeb92860c852dea97.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://fate_preview/art/intro.png"
-dest_files=["res://.godot/imported/intro.png-092703a18a2804c10fdf930dcbdfa0cc.ctex"]
+source_file="res://games/tomas/editor/assets/title.png"
+dest_files=["res://.godot/imported/title.png-83abad2dfe9d5e1aeb92860c852dea97.ctex"]
 
 [params]
 

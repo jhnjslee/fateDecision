@@ -45,8 +45,8 @@ jobs:
           test -s "$output/FateDecision.exe"
           test -s "$output/FateDecision.pck"
           cp OFL-NotoSansCJK.txt "$output/"
-          cp assets/OFL.txt "$output/OFL-Journal.txt"
-          cp assets/OFL-Cinzel.txt "$output/OFL-Cinzel.txt"
+          cp shared/assets/OFL.txt "$output/OFL-Journal.txt"
+          cp games/lee-junghoon/prison/assets/OFL-Cinzel.txt "$output/OFL-Cinzel.txt"
           printf '%s\n' "$GITHUB_SHA" > "$output/REVISION.txt"
       - uses: actions/upload-artifact@v4
         with:

@@ -54,9 +54,21 @@ func action(value: String, bounds: Rect2, callback: Callable) -> Button:
 	button.pressed.connect(callback)
 	return button
 
+func import_previous_saves() -> void:
+	if OS.has_feature("web"):
+		return
+	var previous := OS.get_data_dir().path_join("Godot/app_userdata/Crimson Rose Pirates - Fate")
+	for filename in ["preferences.cfg", "editor_v1.cfg", "fate_book_v2.cfg"]:
+		var source := previous.path_join(filename)
+		var target := ProjectSettings.globalize_path("user://" + filename)
+		if FileAccess.file_exists(source) and not FileAccess.file_exists(target):
+			if DirAccess.copy_absolute(source, target) != OK:
+				push_warning("기존 저장 가져오기 실패 " + filename)
+
 func _ready() -> void:
+	import_previous_saves()
 	theme = Theme.new()
-	theme.default_font = preload("res://assets/Journal.ttf")
+	theme.default_font = preload("res://shared/assets/Journal.ttf")
 	games = JSON.parse_string(FileAccess.get_file_as_string("res://library/catalog.json"))
 	var background := ColorRect.new()
 	background.color = Color("101722")
@@ -64,11 +76,11 @@ func _ready() -> void:
 	var rail := ColorRect.new()
 	rail.color = Color("141e2c")
 	put(self,rail,Rect2(0,0,378,1080))
-	var rose := TextureRect.new()
-	rose.texture = preload("res://assets/rose.png")
-	rose.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	put(self,rose,Rect2(28,41,86,86))
-	caption(self,"FateDecision",Rect2(124,40,249,88),34,TEXT)
+	var logo := TextureRect.new()
+	logo.texture = preload("res://library/icon.png")
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	put(self,logo,Rect2(28,41,86,86))
+	caption(self,"Game Library",Rect2(124,40,249,88),34,TEXT)
 	caption(self,"라이브러리",Rect2(43,205,280,47),24,MUTED)
 	filters.append(action("전체 게임",Rect2(30,270,318,80),select_author.bind("")))
 	caption(self,"개발자",Rect2(43,409,280,47),24,MUTED)
@@ -161,7 +173,9 @@ func add_game(game: Dictionary) -> void:
 	put(card,cover,Rect2(12,12,186,186) if list_mode else Rect2(12,12,650,548))
 	var x := 230 if list_mode else 32
 	var y := 17 if list_mode else 588
-	caption(card,game.developer,Rect2(x,y,430,38),26,GOLD)
+	caption(card,game.developer,Rect2(x,y,300,38),26,GOLD)
+	var updated := caption(card,"업데이트  "+game.updated_at,Rect2(x+310,y,300,38),23,MUTED)
+	updated.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	caption(card,game.title,Rect2(x,y+41,438,63),43,TEXT)
 	var description := caption(card,game.description,Rect2(x,y+112,610,65),24,MUTED)
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

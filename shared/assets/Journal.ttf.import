@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://d3wa8tgw4522k"
-path="res://.godot/imported/Journal.ttf-14190eaad4ea4d1f55dde46f82c52c30.fontdata"
+uid="uid://cyptvimbi2uqo"
+path="res://.godot/imported/Journal.ttf-4b9fc344756bec3f12bd60d6df1cc080.fontdata"
 
 [deps]
 
-source_file="res://assets/Journal.ttf"
-dest_files=["res://.godot/imported/Journal.ttf-14190eaad4ea4d1f55dde46f82c52c30.fontdata"]
+source_file="res://shared/assets/Journal.ttf"
+dest_files=["res://.godot/imported/Journal.ttf-4b9fc344756bec3f12bd60d6df1cc080.fontdata"]
 
 [params]
 
