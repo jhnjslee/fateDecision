@@ -230,8 +230,12 @@ func title(value: String, y: int, px: int, color: Color) -> void:
 	text.add_theme_constant_override("outline_size",3)
 	text.add_theme_color_override("font_outline_color",Color("180a0b"))
 
+func return_to_library() -> void:
+	get_tree().change_scene_to_file("res://library/Library.tscn")
+
 func main_menu() -> void:
 	sea()
+	button("라이브러리로",Rect2(1580,42,280,76),return_to_library)
 	picture(ROSE,Rect2(378,42,200,200))
 	title("Crimson Rose",224,96,PAPER)
 	title("P I R A T E S",352,40,GOLD)

@@ -1,0 +1,178 @@
+extends Control
+
+const GOLD := Color("f2c77e")
+const TEXT := Color("f6f2e9")
+const MUTED := Color("a5b4c4")
+const CARD := Color("1c2635")
+var games: Array
+var developer := ""
+var query := ""
+var list_mode := false
+var gallery: GridContainer
+var heading: Label
+var count: Label
+var filters: Array[Button] = []
+var modes: Array[Button] = []
+var opening := false
+
+func box(color: Color, edge := Color.TRANSPARENT) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.border_color = edge
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(14)
+	return style
+
+func put(parent: Control, node: Control, bounds: Rect2) -> void:
+	parent.add_child(node)
+	node.position = bounds.position
+	node.size = bounds.size
+	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+func caption(parent: Control, value: String, bounds: Rect2, px: int, tint: Color) -> Label:
+	var label := Label.new()
+	label.text = value
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	label.add_theme_color_override("font_color",tint)
+	label.add_theme_font_size_override("font_size",px)
+	put(parent,label,bounds)
+	return label
+
+func action(value: String, bounds: Rect2, callback: Callable) -> Button:
+	var button := Button.new()
+	put(self,button,bounds)
+	button.mouse_filter = Control.MOUSE_FILTER_STOP
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.text = value
+	button.add_theme_font_size_override("font_size",29)
+	button.add_theme_stylebox_override("normal",box(Color("192331")))
+	button.add_theme_stylebox_override("hover",box(Color("334258")))
+	button.add_theme_stylebox_override("pressed",box(GOLD))
+	button.add_theme_color_override("font_pressed_color",Color("101722"))
+	button.toggle_mode = true
+	button.pressed.connect(callback)
+	return button
+
+func _ready() -> void:
+	theme = Theme.new()
+	theme.default_font = preload("res://assets/Journal.ttf")
+	games = JSON.parse_string(FileAccess.get_file_as_string("res://library/catalog.json"))
+	var background := ColorRect.new()
+	background.color = Color("101722")
+	put(self,background,Rect2(0,0,1920,1080))
+	var rail := ColorRect.new()
+	rail.color = Color("141e2c")
+	put(self,rail,Rect2(0,0,378,1080))
+	var rose := TextureRect.new()
+	rose.texture = preload("res://assets/rose.png")
+	rose.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	put(self,rose,Rect2(28,41,86,86))
+	caption(self,"FateDecision",Rect2(124,40,249,88),34,TEXT)
+	caption(self,"라이브러리",Rect2(43,205,280,47),24,MUTED)
+	filters.append(action("전체 게임",Rect2(30,270,318,80),select_author.bind("")))
+	caption(self,"개발자",Rect2(43,409,280,47),24,MUTED)
+	var author_scroll := ScrollContainer.new()
+	put(self,author_scroll,Rect2(30,468,342,590))
+	author_scroll.mouse_filter = Control.MOUSE_FILTER_STOP
+	var author_list := VBoxContainer.new()
+	author_list.add_theme_constant_override("separation",14)
+	author_scroll.add_child(author_list)
+	var authors: Array[String] = []
+	for game in games:
+		if game.developer not in authors:
+			authors.append(game.developer)
+			var filter_button := action(game.developer,Rect2(0,0,318,80),select_author.bind(game.developer))
+			filter_button.custom_minimum_size = Vector2(318,80)
+			filter_button.reparent(author_list)
+			filters.append(filter_button)
+	heading = caption(self,"",Rect2(450,42,580,90),53,TEXT)
+	count = caption(self,"",Rect2(450,139,580,54),27,MUTED)
+	var search := LineEdit.new()
+	put(self,search,Rect2(1104,56,392,76))
+	search.mouse_filter = Control.MOUSE_FILTER_STOP
+	search.placeholder_text = "게임·개발자 검색"
+	search.clear_button_enabled = true
+	search.add_theme_font_size_override("font_size",27)
+	var search_box := box(CARD,Color("364457"))
+	search_box.content_margin_left = 20
+	search.add_theme_stylebox_override("normal",search_box)
+	search.text_changed.connect(search_games)
+	modes.append(action("표지",Rect2(1530,56,151,76),set_layout.bind(false)))
+	modes.append(action("목록",Rect2(1694,56,151,76),set_layout.bind(true)))
+	var scroll := ScrollContainer.new()
+	put(self,scroll,Rect2(440,213,1440,842))
+	scroll.mouse_filter = Control.MOUSE_FILTER_STOP
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	gallery = GridContainer.new()
+	gallery.add_theme_constant_override("h_separation",44)
+	gallery.add_theme_constant_override("v_separation",36)
+	scroll.add_child(gallery)
+	refresh()
+
+func select_author(name_filter: String) -> void:
+	developer = name_filter
+	refresh()
+
+func search_games(value: String) -> void:
+	query = value.strip_edges()
+	refresh()
+
+func set_layout(use_list: bool) -> void:
+	list_mode = use_list
+	refresh()
+
+func refresh() -> void:
+	for child in gallery.get_children():
+		gallery.remove_child(child)
+		child.queue_free()
+	for item in filters:
+		item.set_pressed_no_signal(item.text == developer if developer else item == filters[0])
+	modes[0].set_pressed_no_signal(not list_mode)
+	modes[1].set_pressed_no_signal(list_mode)
+	heading.text = developer if developer else "전체 게임"
+	gallery.columns = 1 if list_mode else 2
+	for game in games:
+		if developer and game.developer != developer:
+			continue
+		if query and (game.title+" "+game.developer).findn(query) < 0:
+			continue
+		add_game(game)
+	count.text = "게임 %d개" % gallery.get_child_count() if gallery.get_child_count() else "검색 결과가 없습니다."
+
+func add_game(game: Dictionary) -> void:
+	var card := Button.new()
+	card.custom_minimum_size = Vector2(1392,210) if list_mode else Vector2(674,788)
+	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	card.add_theme_stylebox_override("normal",box(CARD,Color("334157")))
+	card.add_theme_stylebox_override("hover",box(Color("263447"),GOLD))
+	card.add_theme_stylebox_override("focus",box(Color.TRANSPARENT,GOLD))
+	card.accessibility_name = game.title+" 실행"
+	card.pressed.connect(launch.bind(game.scene))
+	gallery.add_child(card)
+	var cover := TextureRect.new()
+	var art := AtlasTexture.new()
+	art.atlas = load(game.cover)
+	var crop: Array = game.get("crop",[0,0,1,1])
+	art.region = Rect2(Vector2(crop[0],crop[1])*art.atlas.get_size(),Vector2(crop[2],crop[3])*art.atlas.get_size())
+	cover.texture = art
+	cover.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	cover.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	put(card,cover,Rect2(12,12,186,186) if list_mode else Rect2(12,12,650,548))
+	var x := 230 if list_mode else 32
+	var y := 17 if list_mode else 588
+	caption(card,game.developer,Rect2(x,y,430,38),26,GOLD)
+	caption(card,game.title,Rect2(x,y+41,438,63),43,TEXT)
+	var description := caption(card,game.description,Rect2(x,y+112,610,65),24,MUTED)
+	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var play := caption(card,"실행",Rect2(1202 if list_mode else 497,y+29,144,64),29,Color("152132"))
+	play.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	play.add_theme_stylebox_override("normal",box(GOLD))
+
+func launch(scene: String) -> void:
+	if opening:
+		return
+	opening = true
+	if get_tree().change_scene_to_file(scene) != OK:
+		opening = false
+		count.text = "게임을 열 수 없습니다."

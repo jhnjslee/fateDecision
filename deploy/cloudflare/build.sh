@@ -26,7 +26,7 @@ curl -fsSL --retry 3 "$font_source/Sans/OTF/Korean/NotoSansCJKkr-Regular.otf" -o
 curl -fsSL --retry 3 "$font_source/LICENSE" -o "$assets_dir/OFL-NotoSansCJK.txt"
 python3 -m venv "$tools_dir/font-tools"
 "$tools_dir/font-tools/bin/pip" --quiet install fonttools==4.59.2
-cat main.gd scripts/*.gd > "$tools_dir/glyphs.txt"
+git ls-files -z -- '*.gd' 'library/catalog.json' | xargs -0 cat > "$tools_dir/glyphs.txt"
 "$tools_dir/font-tools/bin/pyftsubset" "$tools_dir/korean.otf" --text-file="$tools_dir/glyphs.txt" --output-file=web_korean.otf
 trap 'rm -f web_korean.otf web_korean.otf.import' EXIT
 
@@ -37,10 +37,12 @@ for extension in html js pck wasm; do
 done
 
 for asset in "$export_dir"/index.*; do
-  if [[ "$asset" != *.wasm ]]; then
+  if [[ "$asset" != *.wasm && "$asset" != *.pck ]]; then
     cp "$asset" "$assets_dir/"
   fi
 done
+# The shared game pack exceeds the Workers single-asset limit.
+split -n 2 --numeric-suffixes=0 --suffix-length=1 --additional-suffix=.bin "$export_dir/index.pck" "$assets_dir/pck-part-"
 # Split the compressed engine to fit even the temporary Workers asset limit.
 gzip -n -9 -c "$export_dir/index.wasm" > "$tools_dir/index.wasm.gz"
 split -n 2 --numeric-suffixes=0 --suffix-length=1 --additional-suffix=.bin "$tools_dir/index.wasm.gz" "$assets_dir/wasm-part-"

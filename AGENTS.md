@@ -1,17 +1,27 @@
 # FateDecision Codex 협업 지침
 
-FateDecision은 Godot 4.5.1과 GDScript로 개발하는 PC 카드 전략 로그라이트 **Crimson Rose Pirates - Fate**(가제)다. 프로젝트 루트에 이 파일과 `project.godot`이 있다. [원본 GDD v0.3](docs/FATE_EDITOR_GDD.md)은 보존하고 [주제별 기획](docs/design/README.md)에서 이후 결정을 관리한다.
+FateDecision은 Godot 4.5.1과 GDScript로 여러 개발자의 게임을 함께 실행하는 에뮬레이터식 라이브러리다. [원본 GDD v0.3](docs/FATE_EDITOR_GDD.md)은 보존한다.
+
+## 개발자별 게임과 공용 라이브러리
+
+- F5와 웹·Windows 기본 시작 씬은 항상 `res://library/Library.tscn`이다. 개발 중에는 담당 게임 씬을 F6으로 실행한다. 개별 게임의 메인 메뉴에는 ‘라이브러리로’ 버튼을 두고 `get_tree().change_scene_to_file("res://library/Library.tscn")`로 복귀한다.
+- 작업 전에 요청의 개발자와 게임을 확인한다. 모호하면 어느 게임인지 묻는다. 각 게임의 기획과 밸런스, UI, 해금 및 저장 상태는 독립적으로 관리한다. 한 게임의 요구를 다른 게임에 일괄 적용하지 않는다.
+- Tomas의 운명 편집자는 `fate_preview/Preview.tscn`, `fate_preview/`, [주제별 기획](docs/design/README.md), `user://fate_book_v2.cfg`를 쓴다.
+- 이정훈의 감옥의 닷새는 `Main.tscn`, `main.gd`, `scripts/prison.gd`, `scripts/quill.gd`, [단독 기획](docs/lee-junghoon/prison.md), `user://editor_v1.cfg`를 쓴다. 두 게임이 함께 쓰는 스크립트와 삽화는 수정 전 참조처를 확인한다.
+- 새 게임은 `games/<개발자ID>/<게임ID>/` 아래 씬·코드·에셋을 두고 기획은 `docs/<개발자ID>/<게임ID>/`, 저장과 설정은 `user://<개발자ID>/<게임ID>/`에 둔다. 저장 디렉터리는 첫 저장 전에 생성한다.
+- [게임 목록](library/catalog.json)에 title, developer, description, scene, cover를 등록한다. 경로는 res://로 시작한다. 선택 항목 crop은 표지 원본에서 왼쪽, 위쪽, 폭, 높이를 0~1 비율로 지정한다. 개발자 필터는 목록에서 자동 생성된다.
+- 등록 후 F5에서 표지·목록, 검색과 개발자 필터, 실행 → 복귀 → 다른 게임 실행, 기존 저장 불러오기를 확인한다. 공용 변경은 양쪽에서 검증한다.
 
 ## 작업 시작
 
 1. 작업을 시작할 때마다 `git status --short --branch`와 `git fetch origin main`으로 로컬 변경과 원격 최신 상태를 확인한다.
 2. 작업 트리가 깨끗하고 로컬 `main`이 원격과 같거나 뒤처져 있으면 `git switch main` 후 `git merge --ff-only origin/main`으로 최신 소스를 적용한다. 기존 작업이나 브랜치 분기가 있으면 내용을 확인한 뒤 변경을 보존하면서 최신 `origin/main`을 기준으로 작업한다. 기존 작업과 충돌하면 의도를 확인한 뒤 진행한다.
-3. [기획 문서 목록](docs/design/README.md)에서 해당 작업의 기준 문서를 읽고, 승인된 요구사항과 현재 구현을 함께 확인한다. 기획의 `초안`과 `미정` 항목은 결정이 필요한 사항으로 다룬다.
+3. 위에 연결된 담당 게임 문서에서 해당 작업의 기준 문서를 읽고, 승인된 요구사항과 현재 구현을 함께 확인한다. 기획의 `초안`과 `미정` 항목은 결정이 필요한 사항으로 다룬다.
 
 ## Codex와 한 기능씩 작업하기
 
 1. 요청에서 플레이어가 바꾸는 것, 그 결과, 예외를 추출한다. 해당 문서에서 확정 규칙과 현재 실험, 후속 후보를 확인한다. 새 제안은 실험으로 기록하고 기존 확정 규칙과 충돌하면 결정할 쟁점을 설명한다.
-2. 구현 전에 한 회차의 입력과 기대 결과를 정한다. 기획 변경은 담당 문서와 [플레이 검증](docs/design/playtest.md)에 함께 반영한다. 원본의 확장안을 한꺼번에 구현하지 않는다.
+2. 구현 전에 한 회차의 입력과 기대 결과를 정한다. 기획 변경은 해당 게임의 기획과 플레이 검증 문서에 함께 반영한다. 원본의 확장안을 한꺼번에 구현하지 않는다.
 3. 아래 표에서 담당 파일을 찾는다. 새 사건은 안정적인 ID를 쓰고 날짜, 경로, 선행 조건, 효과와 수명, 중복 보상, 실패 원인을 명시한다. 신청한 범위의 작은 단위로 구현해 직접 실행한다.
 4. 결과에는 변경한 규칙과 가정, 플레이 방법, 테스트 결과, 남은 검토 항목을 적는다. Git의 Markdown이 원본이다. Notion의 기존 매핑은 AGENTS.md, 기획 목록, 게임 구조 세 문서다.
 

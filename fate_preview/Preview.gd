@@ -109,13 +109,13 @@ func home():
 	txt("내일 아침, 한 남자가 처형된다.\n그의 오늘을 바꿀 잉크는 세 방울뿐이다.",93,245,620,72,21)
 	btn("새 게임",92,345,298,52,characters,true)
 	btn("이어하기",92,405,298,52,resume_game).disabled=not cfg.has_section("run")
-	btn("감옥의 닷새",92,465,298,52,open_prison_menu)
+	btn("라이브러리로",92,465,298,52,return_to_library)
 	btn("운명 카드 테스트",92,525,298,52,start.bind("edit"))
 	btn("네 컷부터 테스트",92,585,298,52,start.bind("watch"))
 	btn("설정 및 조작법",92,645,298,52,settings)
 
-func open_prison_menu() -> void:
-	get_tree().change_scene_to_file("res://Main.tscn")
+func return_to_library() -> void:
+	get_tree().change_scene_to_file("res://library/Library.tscn")
 
 func settings():
 	clear("설정 및 조작법")
