@@ -165,8 +165,8 @@ func add_game(game: Dictionary) -> void:
 		card.pressed.connect(launch.bind(game.scene))
 	else:
 		card.accessibility_name = game.title + " 브라우저에서 열기"
-		card.tooltip_text = "브라우저에서 엽니다. Cloudflare 로그인이 필요할 수 있습니다."
-		card.pressed.connect(launch_web.bind(web_url))
+		card.tooltip_text = "웹게임 열기"
+		card.pressed.connect(launch_web.bind(web_url, game.get("local_web_path", "")))
 	gallery.add_child(card)
 	var cover := TextureRect.new()
 	var art := AtlasTexture.new()
@@ -198,6 +198,51 @@ func launch(scene: String) -> void:
 		opening = false
 		count.text = "게임을 열 수 없습니다."
 
-func launch_web(web_url: String) -> void:
+func launch_web(web_url: String, local_web_path: String) -> void:
+	if OS.has_feature("web") and not local_web_path.is_empty():
+		var opened := bool(JavaScriptBridge.eval("""
+			(() => {
+				if (!["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)) return false;
+				if (document.getElementById("local-web-game")) return true;
+
+				const gameUrl = new URL(%s, location.href);
+				const gameView = document.createElement("dialog");
+				gameView.id = "local-web-game";
+				gameView.setAttribute("aria-label", "로컬 웹게임");
+				gameView.style.cssText = "position:fixed;inset:0;width:100%%;height:100%%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#101722;color:white;box-sizing:border-box";
+				const layout = document.createElement("div");
+				layout.style.cssText = "height:100%%;display:flex;flex-direction:column";
+				const back = document.createElement("button");
+				back.textContent = "라이브러리로";
+				back.style.cssText = "align-self:flex-start;margin:6px 12px;padding:8px 14px;border:1px solid #f2c77e;background:#1c2635;color:#fff;border-radius:6px;font:inherit;cursor:pointer";
+				back.addEventListener("click", () => gameView.close());
+				gameView.addEventListener("close", () => {
+					gameView.remove();
+					document.querySelector("canvas")?.focus();
+				});
+				layout.append(back);
+				gameView.append(layout);
+				document.body.append(gameView);
+				gameView.showModal();
+
+				fetch(gameUrl, { method: "HEAD" }).then(response => {
+					if (!response.ok) throw new Error("Missing local game");
+					if (!gameView.isConnected) return;
+					const frame = document.createElement("iframe");
+					frame.title = "로컬 웹게임";
+					frame.style.cssText = "border:0;width:100%%;flex:1;min-height:0";
+					frame.src = gameUrl.href;
+					layout.append(frame);
+					frame.focus();
+				}).catch(() => {
+					const status = document.createElement("p");
+					status.textContent = "로컬 웹게임 빌드를 찾을 수 없습니다.";
+					layout.append(status);
+				});
+				return true;
+			})()
+		""" % JSON.stringify(local_web_path), true))
+		if opened:
+			return
 	if not web_url.begins_with("https://") or OS.shell_open(web_url) != OK:
 		count.text = "웹게임을 열 수 없습니다."
