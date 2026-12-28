@@ -682,7 +682,7 @@ func _dialog(title_text: String, detail: String) -> void:
 	_label(overlay, detail, Rect2(520, 526, 880, 65), 37, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 
 func _exit_library() -> void:
-	get_tree().change_scene_to_file(LIBRARY_PATH)
+	get_tree().change_scene_to_file.call_deferred(LIBRARY_PATH)
 
 func _clear_overlay() -> void:
 	if is_instance_valid(overlay):

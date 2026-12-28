@@ -1,0 +1,47 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://games/pixel-atelier/belfry/game.gd" id="1_game"]
+[ext_resource type="Script" path="res://games/pixel-atelier/belfry/arena.gd" id="2_arena"]
+
+[node name="EclipseBlade" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+texture_filter = 1
+script = ExtResource("1_game")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+z_index = -2
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.071, 0.058, 0.106, 1)
+
+[node name="Map" type="SubViewportContainer" parent="."]
+z_index = -1
+layout_mode = 0
+offset_left = 40.0
+offset_top = 142.0
+offset_right = 1880.0
+offset_bottom = 942.0
+mouse_filter = 2
+stretch = true
+stretch_shrink = 4
+
+[node name="Pixels" type="SubViewport" parent="Map"]
+disable_3d = true
+handle_input_locally = false
+size = Vector2i(460, 200)
+render_target_update_mode = 4
+
+[node name="Arena" type="Node2D" parent="Map/Pixels"]
+texture_filter = 1
+script = ExtResource("2_arena")

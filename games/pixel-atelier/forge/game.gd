@@ -167,12 +167,12 @@ func _choose_route(route_id: String) -> void:
 
 
 func _leave() -> void:
-	get_tree().change_scene_to_file(LIBRARY)
+	get_tree().change_scene_to_file.call_deferred(LIBRARY)
 
 
 func _render() -> void:
 	if is_instance_valid(ui):
-		remove_child(ui)
+		ui.hide()
 		ui.queue_free()
 	ui = Control.new()
 	ui.name = "Interface"

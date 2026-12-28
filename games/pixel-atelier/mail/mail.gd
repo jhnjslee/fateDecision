@@ -127,12 +127,14 @@ func _button(title: String, bounds: Rect2, action: Callable, hot := false, paren
 	return item
 
 func _back() -> void:
-	get_tree().change_scene_to_file("res://library/Library.tscn")
+	get_tree().change_scene_to_file.call_deferred("res://library/Library.tscn")
 
 func _panel(title: String, body: String) -> void:
-	for child in buttons.get_children():
-		buttons.remove_child(child)
-		child.queue_free()
+	buttons.hide()
+	buttons.queue_free()
+	buttons = Control.new()
+	buttons.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(buttons)
 	speaker.text = title
 	line.text = body
 	var width := 1330 if phase not in ["decide", "ending", "stamp"] else 985
@@ -254,7 +256,7 @@ func _finish(board: bool) -> void:
 	_button("라이브러리로", Rect2(1482, 867, 348, 134), _back)
 
 func _restart() -> void:
-	get_tree().reload_current_scene()
+	get_tree().reload_current_scene.call_deferred()
 
 func _process(delta: float) -> void:
 	time += delta

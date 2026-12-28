@@ -9,6 +9,8 @@ var developer := ""
 var query := ""
 var list_mode := false
 var gallery: GridContainer
+var scroll: ScrollContainer
+var next_games: Button
 var heading: Label
 var count: Label
 var filters: Array[Button] = []
@@ -112,9 +114,12 @@ func _ready() -> void:
 	search.text_changed.connect(search_games)
 	modes.append(action("표지",Rect2(1530,56,151,76),set_layout.bind(false)))
 	modes.append(action("목록",Rect2(1694,56,151,76),set_layout.bind(true)))
-	var scroll := ScrollContainer.new()
+	next_games = action("다음 게임",Rect2(759,65,282,72),browse_page)
+	next_games.toggle_mode = false
+	scroll = ScrollContainer.new()
 	put(self,scroll,Rect2(440,213,1440,842))
 	scroll.mouse_filter = Control.MOUSE_FILTER_STOP
+	scroll.get_v_scroll_bar().value_changed.connect(_show_direction)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	gallery = GridContainer.new()
 	gallery.add_theme_constant_override("h_separation",44)
@@ -134,7 +139,19 @@ func set_layout(use_list: bool) -> void:
 	list_mode = use_list
 	refresh()
 
+func browse_page() -> void:
+	var bar := scroll.get_v_scroll_bar()
+	var last := int(bar.max_value - bar.page)
+	var step := 714 if list_mode else 848
+	scroll.scroll_vertical = 0 if scroll.scroll_vertical >= last - 1 else mini(last, scroll.scroll_vertical + step)
+
+func _show_direction(offset: float) -> void:
+	var bar := scroll.get_v_scroll_bar()
+	next_games.text = "처음으로" if offset > 0 and offset >= bar.max_value - bar.page - 1 else "다음 게임"
+
 func refresh() -> void:
+	scroll.scroll_vertical = 0
+	_show_direction(0)
 	for child in gallery.get_children():
 		gallery.remove_child(child)
 		child.queue_free()
@@ -151,9 +168,11 @@ func refresh() -> void:
 			continue
 		add_game(game)
 	count.text = "게임 %d개" % gallery.get_child_count() if gallery.get_child_count() else "검색 결과가 없습니다."
+	next_games.visible = gallery.get_child_count() > (3 if list_mode else 4)
 
 func add_game(game: Dictionary) -> void:
 	var card := Button.new()
+	card.mouse_filter = Control.MOUSE_FILTER_PASS
 	card.custom_minimum_size = Vector2(1392,210) if list_mode else Vector2(674,396)
 	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	card.add_theme_stylebox_override("normal",box(CARD,Color("334157")))
@@ -205,6 +224,10 @@ func launch(scene: String) -> void:
 	if opening:
 		return
 	opening = true
+	# Finish dispatching the touch release before detaching its button.
+	_open_scene.call_deferred(scene)
+
+func _open_scene(scene: String) -> void:
 	if get_tree().change_scene_to_file(scene) != OK:
 		opening = false
 		count.text = "게임을 열 수 없습니다."

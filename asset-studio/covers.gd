@@ -5,7 +5,9 @@ func _initialize() -> void:
 	_capture.call_deferred()
 
 func _capture() -> void:
-	for id in ["forge", "firefly", "snow"]:
+	for id in ["forge", "firefly", "snow", "belfry"]:
+		if not OS.get_cmdline_user_args().is_empty() and not id in OS.get_cmdline_user_args():
+			continue
 		var directory := "res://games/pixel-atelier/%s/" % id
 		change_scene_to_file(directory + "Game.tscn")
 		await scene_changed
@@ -13,6 +15,16 @@ func _capture() -> void:
 		var view: SubViewport
 		var crop: Rect2i
 		match id:
+			"belfry":
+				game.set_process(false)
+				game.room = 2
+				game.boons.assign([0, 2])
+				game.enter_room()
+				for frame in 62:
+					game.advance(1.0 / 60.0, Vector2.ZERO, frame >= 52, false)
+				game.arena.queue_redraw()
+				view = game.get_node("Map/Pixels")
+				crop = Rect2i(0, 0, 460, 200)
 			"forge":
 				game.ui.get_node("Start").pressed.emit()
 				game.artist.set_process(false)

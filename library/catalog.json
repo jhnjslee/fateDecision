@@ -48,6 +48,18 @@
     "cover": "res://games/pixel-atelier/snow/assets/cover.png"
   },
   {
+    "id": "pixel-atelier/belfry",
+    "title": "월식의 검",
+    "developer": "Pixel Atelier",
+    "updated_at": "2026-12-29",
+    "genre": "액션 로그라이크",
+    "duration": "3~5분",
+    "controls": "이동 · 베기 · 회피",
+    "description": "방마다 인장을 고르고 월식 아래 종지기의 공격을 돌파하세요.",
+    "scene": "res://games/pixel-atelier/belfry/Game.tscn",
+    "cover": "res://games/pixel-atelier/belfry/assets/cover.png"
+  },
+  {
     "title": "운명 편집자",
     "developer": "Tomas",
     "updated_at": "2026-12-28",
