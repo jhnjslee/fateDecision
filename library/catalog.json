@@ -16,5 +16,14 @@
     "scene": "res://Main.tscn",
     "cover": "res://games/lee-junghoon/prison/assets/prisoners.png",
     "crop": [0, 0, 0.5, 0.422]
+  },
+  {
+    "title": "붉은장미해적단",
+    "developer": "이정훈",
+    "updated_at": "2026-12-28",
+    "description": "해적선에서 출항해 생존 전투와 던전 오토배틀에 도전하세요.",
+    "web_url": "https://crimson-rose-playtest.pages.dev/",
+    "cover": "res://games/lee-junghoon/crimson-rose/assets/cover.webp",
+    "crop": [0.49, 0, 0.51, 0.83]
   }
 ]

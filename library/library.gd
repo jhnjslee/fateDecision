@@ -159,8 +159,14 @@ func add_game(game: Dictionary) -> void:
 	card.add_theme_stylebox_override("normal",box(CARD,Color("334157")))
 	card.add_theme_stylebox_override("hover",box(Color("263447"),GOLD))
 	card.add_theme_stylebox_override("focus",box(Color.TRANSPARENT,GOLD))
-	card.accessibility_name = game.title+" 실행"
-	card.pressed.connect(launch.bind(game.scene))
+	var web_url: String = game.get("web_url", "")
+	if web_url.is_empty():
+		card.accessibility_name = game.title + " 실행"
+		card.pressed.connect(launch.bind(game.scene))
+	else:
+		card.accessibility_name = game.title + " 브라우저에서 열기"
+		card.tooltip_text = "브라우저에서 엽니다. Cloudflare 로그인이 필요할 수 있습니다."
+		card.pressed.connect(launch_web.bind(web_url))
 	gallery.add_child(card)
 	var cover := TextureRect.new()
 	var art := AtlasTexture.new()
@@ -179,7 +185,8 @@ func add_game(game: Dictionary) -> void:
 	caption(card,game.title,Rect2(x,y+41,438,63),43,TEXT)
 	var description := caption(card,game.description,Rect2(x,y+112,610,65),24,MUTED)
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var play := caption(card,"실행",Rect2(1202 if list_mode else 497,y+29,144,64),29,Color("152132"))
+	var play_text := "실행" if web_url.is_empty() else "웹 실행"
+	var play := caption(card,play_text,Rect2(1202 if list_mode else 497,y+29,144,64),29,Color("152132"))
 	play.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	play.add_theme_stylebox_override("normal",box(GOLD))
 
@@ -190,3 +197,7 @@ func launch(scene: String) -> void:
 	if get_tree().change_scene_to_file(scene) != OK:
 		opening = false
 		count.text = "게임을 열 수 없습니다."
+
+func launch_web(web_url: String) -> void:
+	if not web_url.begins_with("https://") or OS.shell_open(web_url) != OK:
+		count.text = "웹게임을 열 수 없습니다."
