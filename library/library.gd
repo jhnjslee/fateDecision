@@ -103,7 +103,7 @@ func _ready() -> void:
 	var search := LineEdit.new()
 	put(self,search,Rect2(1104,56,392,76))
 	search.mouse_filter = Control.MOUSE_FILTER_STOP
-	search.placeholder_text = "게임·개발자 검색"
+	search.placeholder_text = "게임·개발자·장르 검색"
 	search.clear_button_enabled = true
 	search.add_theme_font_size_override("font_size",27)
 	var search_box := box(CARD,Color("364457"))
@@ -118,7 +118,7 @@ func _ready() -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	gallery = GridContainer.new()
 	gallery.add_theme_constant_override("h_separation",44)
-	gallery.add_theme_constant_override("v_separation",36)
+	gallery.add_theme_constant_override("v_separation",28)
 	scroll.add_child(gallery)
 	refresh()
 
@@ -147,14 +147,14 @@ func refresh() -> void:
 	for game in games:
 		if developer and game.developer != developer:
 			continue
-		if query and (game.title+" "+game.developer).findn(query) < 0:
+		if query and (game.title+" "+game.developer+" "+game.get("genre", "")).findn(query) < 0:
 			continue
 		add_game(game)
 	count.text = "게임 %d개" % gallery.get_child_count() if gallery.get_child_count() else "검색 결과가 없습니다."
 
 func add_game(game: Dictionary) -> void:
 	var card := Button.new()
-	card.custom_minimum_size = Vector2(1392,210) if list_mode else Vector2(674,788)
+	card.custom_minimum_size = Vector2(1392,210) if list_mode else Vector2(674,396)
 	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	card.add_theme_stylebox_override("normal",box(CARD,Color("334157")))
 	card.add_theme_stylebox_override("hover",box(Color("263447"),GOLD))
@@ -176,17 +176,28 @@ func add_game(game: Dictionary) -> void:
 	cover.texture = art
 	cover.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	cover.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	put(card,cover,Rect2(12,12,186,186) if list_mode else Rect2(12,12,650,548))
-	var x := 230 if list_mode else 32
-	var y := 17 if list_mode else 588
-	caption(card,game.developer,Rect2(x,y,300,38),26,GOLD)
-	var updated := caption(card,"업데이트  "+game.updated_at,Rect2(x+310,y,300,38),23,MUTED)
+	if game.has("genre"):
+		cover.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	put(card,cover,Rect2(12,12,290,186) if list_mode else Rect2(12,12,650,226))
+	var x := 336 if list_mode else 28
+	var y := 17 if list_mode else 246
+	var byline: String = game.developer
+	if game.has("genre"):
+		byline += "    /    " + game.genre
+	caption(card,byline,Rect2(x,y,393,34),24,GOLD)
+	var updated := caption(card,game.updated_at,Rect2(x+414,y,200,34),23,MUTED)
 	updated.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	caption(card,game.title,Rect2(x,y+41,438,63),43,TEXT)
-	var description := caption(card,game.description,Rect2(x,y+112,610,65),24,MUTED)
+	caption(card,game.title,Rect2(x,y+35,460,55),40,TEXT)
+	var info: String = game.description
+	if game.has("controls"):
+		info = game.duration + "    /    " + game.controls
+		if list_mode:
+			info += "    ·    " + game.description
+		card.tooltip_text = game.description
+	var description := caption(card,info,Rect2(x,y+88,824 if list_mode else 614,68 if list_mode else 58),24,MUTED)
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var play_text := "실행" if web_url.is_empty() else "웹 실행"
-	var play := caption(card,play_text,Rect2(1202 if list_mode else 497,y+29,144,64),29,Color("152132"))
+	var play := caption(card,play_text,Rect2(1202 if list_mode else 497,y+35,144,60),29,Color("152132"))
 	play.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	play.add_theme_stylebox_override("normal",box(GOLD))
 

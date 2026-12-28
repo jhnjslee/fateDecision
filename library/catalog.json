@@ -1,5 +1,53 @@
 [
   {
+    "id": "pixel-atelier/forge",
+    "title": "황혼의 대장간",
+    "developer": "Pixel Atelier",
+    "updated_at": "2026-12-29",
+    "genre": "카드 전략",
+    "duration": "3~5분",
+    "controls": "카드 클릭 · 턴 종료",
+    "description": "적의 예고를 읽고 방어를 벼려 반격하세요.",
+    "scene": "res://games/pixel-atelier/forge/Game.tscn",
+    "cover": "res://games/pixel-atelier/forge/assets/cover.png"
+  },
+  {
+    "id": "pixel-atelier/mail",
+    "title": "마지막 우편열차",
+    "developer": "Pixel Atelier",
+    "updated_at": "2026-12-29",
+    "genre": "스토리 어드벤처",
+    "duration": "3~5분",
+    "controls": "사물을 눌러 조사",
+    "description": "막차가 떠나기 전, 한 장뿐인 편지의 주인을 찾으세요.",
+    "scene": "res://games/pixel-atelier/mail/Game.tscn",
+    "cover": "res://games/pixel-atelier/mail/assets/cover.png"
+  },
+  {
+    "id": "pixel-atelier/firefly",
+    "title": "반딧불 순찰대",
+    "developer": "Pixel Atelier",
+    "updated_at": "2026-12-29",
+    "genre": "서바이버 액션",
+    "duration": "3~5분",
+    "controls": "방향키 · 드래그",
+    "description": "불빛을 모으고 숲의 거대한 나방에 맞서세요.",
+    "scene": "res://games/pixel-atelier/firefly/Game.tscn",
+    "cover": "res://games/pixel-atelier/firefly/assets/cover.png"
+  },
+  {
+    "id": "pixel-atelier/snow",
+    "title": "설원 신호소",
+    "developer": "Pixel Atelier",
+    "updated_at": "2026-12-29",
+    "genre": "디펜스",
+    "duration": "3~5분",
+    "controls": "거점 선택 · 배치",
+    "description": "냉각기와 곡사포로 세 번의 습격에서 신호탑을 지키세요.",
+    "scene": "res://games/pixel-atelier/snow/Game.tscn",
+    "cover": "res://games/pixel-atelier/snow/assets/cover.png"
+  },
+  {
     "title": "운명 편집자",
     "developer": "Tomas",
     "updated_at": "2026-12-28",
