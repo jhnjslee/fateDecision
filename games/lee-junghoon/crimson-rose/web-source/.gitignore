@@ -1,0 +1,4 @@
+node_modules/
+dist/
+.lobby-backups/
+*.tsbuildinfo

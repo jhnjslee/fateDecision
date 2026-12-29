@@ -16,8 +16,8 @@ Game Library는 Godot 4.5.1과 GDScript로 여러 개발자의 게임을 함께 
 - 이정훈의 감옥의 닷새는 `Main.tscn`, `main.gd`, `scripts/prison.gd`, `scripts/quill.gd`, [단독 기획](docs/lee-junghoon/prison.md), `user://editor_v1.cfg`를 쓴다. 두 게임이 함께 쓰는 스크립트와 삽화는 수정 전 참조처를 확인한다.
 - 새 게임은 `games/<개발자ID>/<게임ID>/` 아래 씬·코드·에셋을 두고 기획은 `docs/<개발자ID>/<게임ID>/`, 저장과 설정은 `user://<개발자ID>/<게임ID>/`에 둔다. 저장 디렉터리는 첫 저장 전에 생성한다.
 - [게임 목록](library/catalog.json)에 title, developer, updated_at, description, cover와 실행 대상 하나를 등록한다. Godot 게임은 scene에 res:// 경로를 넣고, 별도 배포하는 웹게임은 web_url에 HTTPS 주소를 넣는다. cover는 res:// 경로를 사용한다. 선택 항목 crop은 표지 원본에서 왼쪽, 위쪽, 폭, 높이를 0~1 비율로 지정한다. 개발자 필터는 목록에서 자동 생성된다.
-- 이정훈의 붉은장미해적단 소스는 별도 저장소 `jhnjslee/myFirstWebGame`에 있다. 게임을 고칠 때는 해당 저장소의 AGENTS.md를 따른다. 라이브러리에서는 표지, 업데이트 날짜와 웹 실행 주소를 관리한다. 웹게임은 브라우저에서 열고 접근 권한과 저장 데이터는 그 게임의 배포 주소를 따른다.
-- 로컬 브라우저에서 웹게임을 같은 탭으로 열려면 카탈로그의 `local_web_path` 위치에 웹 빌드를 둔다. 붉은장미해적단은 myFirstWebGame에서 `npm run build -- --base /web-games/crimson-rose/ --outDir <로컬 라이브러리 서버 루트>/web-games/crimson-rose`로 빌드한다. 로컬 화면의 ‘라이브러리로’ 버튼과 웹게임의 첫 화면을 확인한다.
+- 이정훈의 붉은장미해적단 웹 소스는 `games/lee-junghoon/crimson-rose/web-source/`에 있다. 이 폴더의 AGENTS.md와 [가져온 소스 안내](games/lee-junghoon/crimson-rose/SOURCE.md)를 먼저 읽는다. 카탈로그에서 표지, 업데이트 날짜와 웹 실행 주소를 관리한다.
+- 로컬 브라우저에서 웹게임을 같은 탭으로 열려면 카탈로그의 `local_web_path` 위치에 웹 빌드를 둔다. 붉은장미해적단은 해당 `web-source/`에서 `npm run build -- --base /web-games/crimson-rose/ --outDir <로컬 라이브러리 서버 루트>/web-games/crimson-rose`로 빌드한다. 로컬 화면의 ‘라이브러리로’ 버튼과 웹게임의 첫 화면을 확인한다.
 - 등록 후 F5에서 표지·목록, 검색과 개발자 필터, 실행 → 복귀 → 다른 게임 실행, 기존 저장 불러오기를 확인한다. 공용 변경은 양쪽에서 검증한다.
 
 ## 게임별 업데이트 기록

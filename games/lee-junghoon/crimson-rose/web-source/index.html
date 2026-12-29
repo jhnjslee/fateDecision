@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="ko" data-galmuri-status="loading">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b1019" />
+    <meta name="description" content="붉은장미해적단의 선원이 초원을 탐험하며 몰려오는 적 사이에서 살아남는 탑다운 생존 액션." />
+    <title>붉은장미해적단</title>
+  </head>
+  <body data-page="title">
+    <header class="masthead" id="masthead">
+      <span class="wallet"><span class="gold" aria-hidden="true">◉</span> 보유 코인 <strong id="wallet">0</strong></span>
+    </header>
+
+    <main id="pages" class="page">
+      <section id="title" class="title-screen" aria-label="붉은장미해적단" data-screen="title">
+        <button type="button" class="title-start" data-page="home" aria-label="게임 시작">
+          <span class="title-art" aria-hidden="true">
+            <img src="/src/assets/arrival/title.webp" width="1672" height="941" alt="" fetchpriority="high" />
+            <span class="title-rain"></span>
+            <span class="title-light" data-light="bow" style="--x:953;--y:633;--w:58;--h:64;--low:.16;--high:.60;--cycle:3.2s;--lag:-.8s"></span>
+            <span class="title-light" data-light="port" style="--x:1071;--y:646;--w:48;--h:55;--low:.13;--high:.46;--cycle:4.3s;--lag:-2.1s"></span>
+            <span class="title-light" data-light="mast" style="--x:1177;--y:640;--w:50;--h:59;--low:.19;--high:.67;--cycle:5.1s;--lag:-.35s"></span>
+            <span class="title-light" data-light="stern" style="--x:1382;--y:562;--w:58;--h:70;--low:.23;--high:.73;--cycle:3.6s;--lag:-1.6s"></span>
+            <span class="title-light" data-light="stern-top" style="--x:1590;--y:425;--w:64;--h:72;--low:.20;--high:.76;--cycle:4.7s;--lag:-3.0s"></span>
+            <span class="title-light cabin-window" data-light="upper-left" style="--x:1531;--y:536;--w:41;--h:44;--low:.17;--high:.50;--cycle:5.6s;--lag:-1.15s"></span>
+            <span class="title-light cabin-window" data-light="upper-middle" style="--x:1564;--y:539;--w:40;--h:44;--low:.13;--high:.42;--cycle:6.3s;--lag:-2.7s"></span>
+            <span class="title-light cabin-window" data-light="upper-right" style="--x:1593;--y:543;--w:34;--h:41;--low:.18;--high:.54;--cycle:5.9s;--lag:-3.3s"></span>
+            <span class="title-light cabin-window" data-light="lower-left" style="--x:1510;--y:593;--w:52;--h:55;--low:.19;--high:.57;--cycle:6.7s;--lag:-.4s"></span>
+            <span class="title-light cabin-window" data-light="lower-middle" style="--x:1550;--y:597;--w:48;--h:57;--low:.24;--high:.62;--cycle:7.3s;--lag:-2.4s"></span>
+            <span class="title-light cabin-window" data-light="lower-right" style="--x:1582;--y:603;--w:43;--h:52;--low:.15;--high:.49;--cycle:6.9s;--lag:-4.1s"></span>
+            <span class="title-water-light" style="--x:1122;--y:806;--w:235;--h:18;--low:.08;--high:.39;--cycle:4.8s;--lag:-1.2s"></span>
+            <span class="title-water-light" style="--x:1125;--y:855;--w:211;--h:13;--low:.07;--high:.34;--cycle:6.2s;--lag:-2.2s"></span>
+            <span class="title-water-light" style="--x:1054;--y:897;--w:143;--h:11;--low:.06;--high:.29;--cycle:5.4s;--lag:-3.6s"></span>
+            <span class="title-prompt-light" style="--x:525;--y:675;--w:443;--h:57"></span>
+          </span>
+          <span class="title-touch touch-hint" aria-hidden="true">화면을 탭해 시작</span>
+        </button>
+        <button type="button" id="title-sound" class="secondary title-sound" aria-pressed="false">음악 재생</button>
+      </section>
+
+      <section id="home" class="ship-home" aria-label="붉은장미해적단 갑판" data-screen="home" hidden>
+
+        <div class="ship-stage">
+          <img id="ship-backdrop" loading="lazy" src="/src/assets/godot/backgrounds/lobby/pirate_ship_lobby.png" width="1671" height="941" alt="" draggable="false" />
+          <canvas id="ship-deck" width="1280" height="720" tabindex="0" aria-describedby="ship-guide" aria-label="갑판에서 고양이 이동"></canvas>
+          <div id="ship-stations" class="ship-stations" role="group" aria-label="갑판의 시설"></div>
+          <p id="ship-interaction" class="ship-interaction" hidden></p>
+        </div>
+        <p id="ship-guide" class="visually-hidden">방향키, WASD, 바닥을 누르거나 끌어서 이동합니다. 시설 이름표를 선택하면 그곳까지 걸어가 메뉴를 엽니다. 같은 이름표를 빠르게 두 번 누르면 바로 입장합니다. 직접 이동했다면 가까운 곳에서 E 또는 스페이스바로 들어갑니다.</p>
+        <canvas id="ship-minimap" width="196" height="112" role="img" aria-label="갑판 미니맵. 흰 점은 선장, 금색 표식은 시설을 나타냅니다."></canvas>
+        <button type="button" class="deck-back" data-page="title" aria-label="타이틀로" aria-keyshortcuts="Escape">‹</button>
+      </section>
+
+      <section id="shop" class="menu-page" aria-labelledby="shop-title" data-screen="shop" hidden>
+        <div class="menu-page-heading"><h1 id="shop-title" tabindex="-1">상점</h1><div class="menu-buttons"><button type="button" class="secondary" data-page="equipment">장비 보관함</button><button type="button" class="secondary" data-page="home" data-menu-back>홈으로</button></div></div>
+        <div class="shop-tabs" role="group" aria-label="상점 종류" data-menu-entry>
+          <button type="button" class="secondary" data-shop-view="equipment" aria-pressed="true">장비</button>
+          <button type="button" class="secondary" data-shop-view="training" aria-pressed="false">영구 강화</button>
+        </div>
+        <div id="equipment-shop">
+          <label class="equipment-filter" for="equipment-slot">장비 부위 <select id="equipment-slot"></select></label>
+          <div id="equipment-shop-list" class="shop-list"></div>
+        </div>
+        <div id="shop-list" class="shop-list" hidden></div>
+        <p id="shop-status" class="shop-status" role="status"></p>
+      </section>
+
+      <section id="equipment" class="menu-page" aria-labelledby="equipment-title" data-screen="equipment" hidden>
+        <div class="menu-page-heading"><h1 id="equipment-title" tabindex="-1">장비 보관함</h1><div class="menu-buttons"><button type="button" class="secondary" data-page="shop">상점</button><button type="button" class="secondary" data-page="home" data-menu-back>홈으로</button></div></div>
+        <p class="menu-copy">부위마다 장비 하나를 장착합니다. 장착 효과는 다음 전투부터 모든 선원에게 적용됩니다.</p>
+        <div id="equipped-slots" class="equipped-slots" aria-label="장착 중인 장비"></div>
+        <h2 id="equipment-sets-title">세트 효과</h2>
+        <ul id="equipment-sets" class="equipment-sets" aria-labelledby="equipment-sets-title"></ul>
+        <h2>보유 장비</h2>
+        <div id="equipment-list" class="shop-list" data-menu-entry></div>
+        <p id="equipment-status" class="shop-status" role="status"></p>
+      </section>
+
+      <section id="settings" class="menu-page" aria-labelledby="settings-title" data-screen="settings" hidden>
+        <div class="menu-page-heading"><h1 id="settings-title" tabindex="-1">설정</h1><button type="button" class="secondary" data-page="home" data-menu-back>홈으로</button></div>
+        <div class="settings-list" data-menu-entry>
+          <label class="setting" data-menu-row><strong>언어</strong><select id="setting-language"><option value="ko">한국어</option><option value="en">English</option></select></label>
+          <label class="setting" data-menu-row><strong>배경음악 재생</strong><input id="setting-bgm-enabled" type="checkbox" autocomplete="off" /></label>
+          <label class="setting" data-menu-row><span><strong>효과음</strong><small>조작과 전투 효과음을 켜거나 끕니다.</small></span><input id="setting-sound" type="checkbox" /></label>
+          <div class="setting" data-menu-row>
+            <span><label for="setting-bgm-volume"><strong>배경음악 음량</strong></label></span>
+            <span class="volume-control">
+              <input id="setting-bgm-volume" type="range" min="0" max="100" value="100" />
+              <span id="bgm-volume-value" class="volume-value" aria-hidden="true">100%</span>
+            </span>
+          </div>
+          <label class="setting" data-menu-row><span><strong>전투 효과 줄이기</strong><small>공격 범위는 표시하면서 화면에 겹치는 효과를 줄입니다.</small></span><input id="setting-effects" type="checkbox" /></label>
+        </div>
+        <p class="menu-copy">메뉴에서는 방향키 또는 WASD로 이동하고 스페이스바로 선택합니다. Tab과 Shift+Tab으로 조작 항목을 차례로 이동하고 Esc로 돌아갑니다.</p>
+        <p class="menu-copy">전투 중에는 WASD 또는 방향키로 이동하며 무기는 자동으로 공격합니다. AUTO AIM 버튼 또는 F로 자동 조준을 전환합니다. ON에서는 화면 안의 가장 가까운 적을 조준하고, OFF에서는 IJKL 또는 마우스로 방향을 정합니다. 터치 화면에서는 끌어서 이동하고 탭한 쪽을 조준할 수 있습니다. Esc는 일시정지입니다. 레벨업 때는 ← →로 카드 사이를 이동하고 스페이스바나 숫자 키 1–3으로 선택하세요.</p>
+      </section>
+
+      <section id="credits" class="menu-page" aria-labelledby="credits-title" data-screen="credits" hidden>
+        <div class="menu-page-heading"><h1 id="credits-title" tabindex="-1">제작자</h1><button type="button" class="secondary" data-page="home" data-menu-back>홈으로</button></div>
+        <div class="credits-panel">
+          <img loading="lazy" src="/CrimsonRose-Crew-logo.png" width="1254" height="1254" alt="붉은장미해적단 문장" />
+          <div><h2>붉은장미해적단 프로젝트</h2><dl><div><dt>세계관·캐릭터</dt><dd>붉은장미해적단 기획</dd></div><div><dt>게임 그래픽·효과음</dt><dd>코드로 만든 픽셀 그래픽과 합성 효과음</dd></div><div><dt>그래픽 리소스</dt><dd>프로젝트 로고, 타이틀·갑판·항해실 일러스트와 목재 질감</dd></div><div><dt>글꼴</dt><dd><a href="/licenses/galmuri.txt" target="_blank" rel="noopener">Galmuri11 · SIL OFL 1.1</a></dd></div></dl></div>
+        </div>
+      </section>
+
+      <section id="ending" class="menu-page ending" aria-labelledby="ending-title" data-screen="ending" hidden>
+        <span class="ending-icon" aria-hidden="true">✦</span>
+        <h1 id="ending-title" tabindex="-1"></h1>
+        <p id="ending-text"></p>
+        <div class="overlay-actions" data-menu-entry><button type="button" class="primary" data-page="home" data-menu-back>홈으로</button><button type="button" class="secondary" data-page="lobby">스테이지 선택</button></div>
+      </section>
+
+      <section id="lobby" class="voyage-room" aria-labelledby="lobby-title" data-screen="lobby" hidden>
+        <header class="voyage-header">
+          <h1 id="lobby-title" tabindex="-1">항해실</h1>
+          <div id="crew" class="voyage-crew" role="group" aria-label="선원 선택" data-menu-entry></div>
+          <button type="button" class="secondary voyage-back" data-page="home" data-menu-back>‹ 갑판으로</button>
+        </header>
+        <div class="voyage-table">
+          <section id="sailor-details" class="sailor-details" aria-label="선원 상세" aria-live="polite"></section>
+          <section class="voyage-main" aria-label="스테이지 선택">
+            <div class="route-chart">
+              <div id="stage-list" class="route-stops" role="group" aria-label="스테이지 목록"></div>
+            </div>
+            <div class="voyage-footer">
+              <div class="route-brief" aria-live="polite">
+                <p id="lobby-stage" class="lobby-stage"></p>
+                <p id="stage-objective"></p>
+                <button type="button" id="stage-ending" class="secondary" hidden>엔딩 다시 보기</button>
+              </div>
+              <button type="button" id="start" class="primary start-button"><span aria-hidden="true">⚓︎</span><span id="start-label">출항</span></button>
+            </div>
+            <p id="start-error" class="lobby-stage" role="alert" hidden></p>
+          </section>
+        </div>
+      </section>
+
+      <section id="expedition-hub" class="expedition-hub" aria-labelledby="voy-title" data-screen="expedition-hub" hidden></section>
+      <section id="dungeon" class="dungeon-screen" aria-labelledby="dungeon-title" data-screen="dungeon" hidden></section>
+
+      <section id="game" class="game" aria-label="생존 전투" data-screen="game" hidden>
+        <div id="arena" tabindex="0" role="region" aria-label="전장. 방향키 또는 WASD로 이동하고 IJKL이나 마우스로 조준하세요."></div>
+        <div id="combat-hud" class="combat-hud">
+          <header class="combat-header">
+            <button type="button" id="auto-aim" class="secondary auto-aim" aria-label="자동 조준" aria-pressed="true" aria-keyshortcuts="F"><span aria-hidden="true">AUTO AIM</span> <strong aria-hidden="true">ON</strong></button>
+            <strong id="hud-time" aria-label="남은 시간">01:30</strong>
+            <div class="combat-actions">
+              <button type="button" id="battle-map" class="secondary battle-map-button" aria-keyshortcuts="M" aria-haspopup="dialog">지도</button>
+              <button type="button" id="pause" class="secondary pause-button" aria-keyshortcuts="Escape" aria-label="일시정지"><span class="pause-mark" aria-hidden="true"></span></button>
+            </div>
+          </header>
+          <p id="stage-region" class="stage-region" hidden></p>
+          <pre id="stage-metrics" class="stage-metrics" aria-label="전장 성능 지표" hidden></pre>
+          <aside id="practice-panel" class="practice-panel" aria-label="훈련 도구" hidden>
+            <button type="button" id="practice-toggle" aria-expanded="true" aria-controls="practice-tools" aria-keyshortcuts="P">훈련 도구</button>
+            <div id="practice-tools">
+              <button type="button" data-practice="enemies">몬스터 추가</button>
+              <button type="button" data-practice="boss">보스 소환</button>
+              <button type="button" data-practice="mini-boss" hidden>광대 소환</button>
+              <button type="button" data-practice="heal">체력 회복</button>
+              <button type="button" data-practice="unlimited-health" aria-pressed="false">무한 체력 <strong aria-hidden="true">OFF</strong></button>
+              <button type="button" data-practice="treasure">상자 배치</button>
+              <button type="button" id="practice-metrics" data-practice="metrics" aria-controls="stage-metrics" aria-keyshortcuts="F3" aria-pressed="false">성능 지표</button>
+              <button type="button" id="practice-world" data-practice="world" aria-keyshortcuts="F4" aria-haspopup="dialog">월드 디버그 지도</button>
+              <button type="button" data-practice="vault">숨은 보스 전장</button>
+              <p id="practice-status" role="status"></p>
+            </div>
+          </aside>
+          <progress id="xp-meter" class="experience-meter" value="0" aria-label="레벨 1 경험치"></progress>
+          <div class="visually-hidden">
+            <progress id="health-meter" value="1" max="1" aria-label="체력"></progress>
+            <progress id="mana-meter" value="100" max="100" aria-label="기력"></progress>
+            <progress id="boss-health-meter" value="1" max="1" aria-label="보스 체력" hidden></progress>
+            <span id="boss-phase" role="status"></span>
+          </div>
+          <div id="hud-item" class="visually-hidden" role="status" aria-atomic="true"></div>
+        </div>
+        <div id="game-overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title" hidden></div>
+      </section>
+    </main>
+    <audio id="game-bgm" preload="none" loop hidden></audio>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
