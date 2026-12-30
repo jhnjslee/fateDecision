@@ -682,10 +682,6 @@ func detailed(p:Dictionary,x:int,y:int,w:int,hidden:bool) -> void:
 			else:
 				var rating=score(value)
 				label(rating,left+width-30,row,16,stat_color(rating),30)
-	if not hidden:
-		var band=int(w/4.0)
-		for j in 4:
-			label(["1–3","4–5","6–7","8–10"][j],x+band*j,y+252,14,STAT_COLORS[j],band)
 
 func standings() -> void:
 	box(27,145,740,512,PANEL)
