@@ -1,5 +1,17 @@
 [
   {
+    "id": "tomas/sky-league",
+    "title": "SKY LEAGUE",
+    "developer": "Tomas",
+    "updated_at": "2026-12-30",
+    "genre": "공중 스포츠 매니저",
+    "duration": "시즌제",
+    "controls": "클릭 · 선수 교체와 전술 지시",
+    "description": "10개 구단이 겨루는 하늘의 리그. 유망주를 발굴하고 7인 전술로 우승에 도전하세요.",
+    "scene": "res://games/tomas/sky-league/Game.tscn",
+    "cover": "res://games/tomas/sky-league/assets/sky.svg"
+  },
+  {
     "id": "pixel-atelier/forge",
     "title": "황혼의 대장간",
     "developer": "Pixel Atelier",
