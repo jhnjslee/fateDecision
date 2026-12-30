@@ -8,7 +8,7 @@ const vite = await createServer({
 });
 after(() => vite.close());
 const { cameraFrame, layoutFor, backdropFrame } = await vite.ssrLoadModule('/src/breakout/viewport.ts');
-const { formation, distribute } = await vite.ssrLoadModule('/src/breakout/formation.ts');
+const { formation, distribute, marchFraming } = await vite.ssrLoadModule('/src/breakout/formation.ts');
 const { actorMotion, hitStop, marchingActorMotion } = await vite.ssrLoadModule('/src/breakout/motion.ts');
 
 test('desktop composition and ground line survive pixel density and phone rotation', () => {
@@ -33,6 +33,27 @@ test('desktop composition and ground line survive pixel density and phone rotati
       assert.equal(new Set(anchors.map(({ x, y }) => x + '-' + y)).size, count);
       for (const p of anchors) assert.ok(p.x > 0 && p.x < frame.w * .46 && p.y > frame.h * .56 && p.y < frame.h);
     }
+  }
+});
+
+test('marching ranks stay on the ground above the HUD while the backdrop fills the screen', () => {
+  for (const [width, height, footer] of [[1280, 720, 620], [1920, 1080, 970], [2560, 1440, 1330],
+    [844, 302, 216], [568, 320, 238], [393, 680, 520]]) {
+    const view = cameraFrame(width, height, false);
+    const { horizon, bounds, size, project } = marchFraming(view, footer);
+    const rear = [.26, .495, .73].map(y => project(view, { x: .167, y }));
+    const front = [.26, .495, .73].map(y => project(view, { x: .318, y }));
+    assert.ok(size > 0 && bounds.top > view.h * horizon);
+    assert.ok(bounds.bottom * view.scale < footer);
+    for (const [row, point] of front.entries()) {
+      assert.equal(point.y, rear[row].y);
+      assert.ok(point.x > rear[row].x);
+      assert.ok(point.y >= bounds.top && point.y <= bounds.bottom);
+    }
+    assert.ok(front[0].y < front[1].y && front[1].y < front[2].y);
+    const art = backdropFrame(view.w, view.h, 1942, 809, 496 / 809, horizon);
+    assert.ok(Math.abs(art.width / art.height - 1942 / 809) < 1e-6);
+    assert.ok(art.y <= .01 && art.height + art.y >= view.h - .01);
   }
 });
 

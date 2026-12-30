@@ -52,14 +52,14 @@ export function createArt() {
 
   // Register the horizon and lights against each original panorama. No separate
   // vertical scaling of architecture, floor, or reflections at any aspect ratio.
-  function backdrop(ctx: Pen, area: Area, w: number, h: number, time: number, planning: boolean, reduced: boolean, wave: number) {
+  function backdrop(ctx: Pen, area: Area, w: number, h: number, time: number, planning: boolean, reduced: boolean, wave: number, horizon = planning ? .54 : .56) {
     const scene = scenery[area];
     const image = backdrops[area] ??= sprite(scene.url);
     const t = reduced ? 0 : time;
     ctx.fillStyle = '#0b1222';
     ctx.fillRect(0, 0, w, h);
     if (!image.naturalWidth) return;
-    const { width, height, x, y } = backdropFrame(w, h, image.naturalWidth, image.naturalHeight, scene.floor, planning ? .54 : .56);
+    const { width, height, x, y } = backdropFrame(w, h, image.naturalWidth, image.naturalHeight, scene.floor, horizon);
     const shift = Math.max(0, -x) * (wave === 2 ? .34 : wave === 4 ? -.16 : 0);
     const edge = Math.floor(x + shift);
     ctx.drawImage(image, edge, Math.floor(y), Math.ceil(width) + 1, Math.ceil(height) + 1);

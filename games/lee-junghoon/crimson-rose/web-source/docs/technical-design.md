@@ -6,6 +6,17 @@
 
 현재 진입점은 TypeScript와 Vite, DOM과 Canvas를 사용한다. `src/main.ts`가 타이틀·[감옥 탈출 v0.3](breakout-v03.md)·갑판·원정 기록을 전환한다. `src/grid-combat/index.ts`와 `view.ts`가 준비, 전투, 결과를 연결한다. `src/game/grid-combat/board.ts`는 조합과 시간표, `combat.ts`는 50ms 간격 전투, `campaign.ts`는 카드와 성장, `session.ts`는 미정산 결과 복구를 맡는다. `presentation.ts`가 전투 이벤트를 기존 `src/breakout/stage.ts`의 Canvas 규격으로 바꿔 캐릭터, 배경, PixelFX를 재사용한다. 이전 연쇄·공명 모듈은 개발용 비교와 회귀 테스트에서 사용한다.
 
+### 감옥 탈출 v0.3의 전투와 준비 화면
+
+- `grid-combat/index.ts`에서 HUD를 전장 위에 배치한다. `battle.css`는 브라우저의 안전 영역 안에서 전장을 화면 끝까지 펼치고, 상단 조작과 하단 선원 HUD를 고정한다.
+- `breakout/viewport.ts`의 CSS 크기, 카메라 좌표와 Canvas 픽셀 밀도를 분리한다. `formation.ts`는 2열 3행에서 출발하는 전투 좌표를 하단 HUD 위 지면에 투영한다. `stage-art.ts`는 벽과 바닥 경계에 원본 배경을 맞추고 같은 배율로 확대한다. `stage.ts`는 그림자와 스프라이트를 발에 맞추고 발의 Y 순으로 그린다. 겹친 적의 발 위치 보정은 렌더링에만 적용된다.
+- `grid-combat/feedback.ts`는 실제 시전 이벤트에서 선원별 일반 기술과 조합 표시를 만든다. 조합 안내, 위험 예고, 공격 차단은 각각 표시한다. 선원 HUD에서 카드판을 펼쳐 확인한다. 화면 표시는 전투의 발동 시간이나 판정을 바꾸지 않는다.
+- `prep-view.ts`와 `prep.css`는 같은 스테이지 배경에 진형과 3×3 보드를 배치한다. 각 슬롯의 발동 시간과 행별 장착 장수를 표시한다. 우측은 기본적으로 스테이지 정보를 표시하며, 선원이나 스킬을 선택하면 카드 목록과 스킬북을 열 수 있다. v0.3 카드판의 장착 조건은 보유 수량과 카드 사용 조건이다. 행별 SP는 기존 원정 편성에서 사용한다.
+
+### 감옥 입구 도입 장면
+
+`grid-combat/index.ts`의 첫 진입은 도입 장면을 거쳐 기존 준비 화면을 연다. `prison-intro-data.ts`는 장소, 배역과 대사, 경비병 합류, 준비 화면 전환을 정의한다. `prison-intro.ts`가 DOM을 갱신하고 `prison-intro.css`가 기존 감옥 배경과 인게임 스프라이트 위에 대사창을 배치한다. 대사 입력은 도입 장면에서 처리하고 준비 화면으로 전환한 직후 포커스를 화면 루트에 둔다. 완료와 건너뛰기는 `crimson-rose-crew.story.prison-entrance.v1`에 기록한다. 저장을 사용할 수 없는 경우 현재 세션에서 재생 여부를 기억한다.
+
 ### 기존 전장 렌더러와 비교 도구
 
 - 1920×1080 기준 상단 88, 전장 836, 하단 156이다. `viewport.ts`는 CSS 공간과 Canvas 내부 픽셀 수를 나눈다. 화면과 맞닿는 가장자리의 안전 여백은 먼저 빼고 계산한다. 세로 전투는 선원 상태를 아래로 쌓는다.

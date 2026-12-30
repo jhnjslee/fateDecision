@@ -31,14 +31,26 @@ export function projectField(view: Viewport, point: Point): Point {
   return { x: left + span * (.27 + .562 * point.x), y: h * (.585 + .346 * point.y) };
 }
 
-export function projectMarchField(view: Viewport, point: Point): Point {
-  return { x: view.left + view.span * (.04 + .89 * point.x), y: view.h * (.60 + .36 * point.y) };
+export function marchFraming(view: Viewport, footerTop: number) {
+  const { w, h, span, left, scale } = view;
+  const bottom = Math.min(h * .93, footerTop / scale - 15 / scale);
+  const horizon = Math.min(w < h ? .44 : .48, bottom / h - .24);
+  const top = h * (horizon + .065);
+  const size = Math.min(2.22, span / 810, (bottom - top) / 130);
+  return {
+    horizon, size,
+    bounds: { minX: left + span * .075, maxX: left + span * .965, top, bottom },
+    project: (_view: Viewport, point: Point): Point => ({
+      x: left + span * (.10 + .81 * point.x + .14 * (point.y - .5)),
+      y: top + (bottom - top) * point.y,
+    }),
+  };
 }
 
 type Placement = Point & { id: number; scale: number; kind: EnemyKind };
 // Overlapping hit circles are legal in the simulation. Separate feet in the
 // presentation only, then use those same anchors for bars, blades and effects.
-export function distribute(enemies: readonly EnemySnapshot[], view: Viewport, k: number, project = projectField) {
+export function distribute(enemies: readonly EnemySnapshot[], view: Viewport, k: number, project = projectField, bounds?: ReturnType<typeof marchFraming>['bounds']) {
   const { left, span, h } = view;
   const points: Placement[] = enemies.map(e => {
     const p = project(view, e);
@@ -62,8 +74,8 @@ export function distribute(enemies: readonly EnemySnapshot[], view: Viewport, k:
       }
     }
     for (const p of points) {
-      p.x = Math.max(left + span * .387, Math.min(left + span * .94 - p.scale * .19, p.x));
-      p.y = Math.max(h * .605, Math.min(h * .923, p.y));
+      p.x = Math.max(bounds?.minX ?? left + span * .387, Math.min((bounds?.maxX ?? left + span * .94) - p.scale * .19, p.x));
+      p.y = Math.max(bounds?.top ?? h * .605, Math.min(bounds?.bottom ?? h * .923, p.y));
     }
   }
   return new Map(points.map(p => [p.id, p]));

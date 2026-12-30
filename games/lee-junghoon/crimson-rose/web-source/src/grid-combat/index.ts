@@ -11,10 +11,13 @@ import {
 import { canEquip, cards, crewIds, isSkill, skillIds, stages, type Position, type SkillId } from '../game/grid-combat/catalog';
 import { fightFor, readSession, restoreResult, type PendingReward } from '../game/grid-combat/session';
 import { advance, attackNames, type Fight } from '../game/grid-combat/combat';
+import { actionAt, trackActions, type SkillEvent } from './feedback';
 import { displayTime, renderEvents, scene } from './presentation';
 import { battleLine, button, gridView, previewChange, resultView } from './view';
 import { prep, type PrepPanel } from './prep-view';
+import { introSaveKey, showPrisonIntro } from './prison-intro';
 import './grid.css';
+import './battle.css';
 
 interface Controls {
   exit(): void; sync(): void; sound(): boolean; reduced(): boolean;
@@ -24,7 +27,9 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
   const sound = createDungeonSound();
   const cue = (key: Parameters<typeof sound.play>[0]) => { if (controls.sound()) sound.play(key); };
   let campaign = newCampaign(), data = campaign, timing = { ...timingDefaults };
-  let phase: 'prep' | 'fight' | 'result' = 'prep';
+  let phase: 'intro' | 'prep' | 'fight' | 'result' = 'prep';
+  let intro: ReturnType<typeof showPrisonIntro> | undefined;
+  let introSeen = false;
   let active = false, trial = false, keepDrops = false, paused = false;
   let fight: Fight | undefined, renderer: ReturnType<typeof createStage> | undefined;
   let speed = 1, raf = 0, last = 0, stageIndex = 0;
@@ -33,7 +38,10 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
   let pendingReward: PendingReward | undefined;
   let search = '', onlyAvailable = false, shownAt = -1;
   let panel: PrepPanel = 'stage', targetSlot: number | null = null;
-  let comboText = '', dropText = '', comboUntil = -1, dropUntil = -1;
+  const skillActions = new Map<CrewId, SkillEvent>();
+  let combo: SkillEvent | undefined;
+  let interrupt: { text: string; until: number } | undefined;
+  let dropText = '', dropUntil = -1;
   root.innerHTML = `<div class="gp-content"></div><dialog class="pirate-dialog gp-dialog" aria-labelledby="gp-dialog-title"></dialog>`;
   const content = root.querySelector<HTMLElement>('.gp-content')!;
   const dialog = root.querySelector<HTMLDialogElement>('.gp-dialog')!;
@@ -138,15 +146,22 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
     fight = fightFor(data, stageIndex, timing);
     phase = 'fight'; root.dataset.phase = phase;
     paused = false; speed = 1; last = 0; shownAt = -1;
-    selectedReward = null; comboText = ''; comboUntil = dropUntil = -1;
+    selectedReward = null; skillActions.clear();
+    combo = interrupt = undefined; dropUntil = -1;
     content.innerHTML = `<section class="gp-fight">
       <header class="gp-header"><div><small id="gp-wave"></small><h1>${fight.stage.name}</h1></div>
-        <span id="gp-clock"></span><nav>${button('speed', '×1')}${button('pause', '일시정지')}</nav></header>
+        <span id="gp-clock"></span><nav aria-label="전투 조작">${button('speed', '×1', 'aria-label="배속 1배"')}
+          ${button('pause', 'Ⅱ', 'aria-label="일시정지" title="일시정지" aria-pressed="false"')}</nav></header>
       <div class="gp-arena"><canvas aria-label="자동 전투 전장"></canvas>
-        <div class="gp-signal" id="gp-warning"></div><div class="gp-signal" id="gp-combo"></div><div class="gp-signal" id="gp-drop"></div>
-        <div class="gp-signal" id="gp-boss"></div></div>
-      <footer class="gp-fighters">${fight.units.map(unit => `<button type="button" class="gp-fighter" data-gp="inspect" data-crew="${unit.id}"></button>`).join('')}</footer></section>`;
-    renderer = createStage(content.querySelector('canvas')!);
+        <div class="gp-notices">
+          <div class="gp-signal" id="gp-boss"></div>
+          <div class="gp-signal" id="gp-warning"></div>
+          <div class="gp-signal" id="gp-interrupt"></div>
+          <div class="gp-signal" id="gp-combo"></div>
+          <div class="gp-signal" id="gp-drop"></div>
+        </div></div>
+      <footer class="gp-fighters">${fight.units.map(unit => `<button type="button" class="gp-fighter" data-gp="inspect" data-crew="${unit.id}" aria-label="${CREW[unit.id].name} 카드판 보기"></button>`).join('')}</footer></section>`;
+    renderer = createStage(content.querySelector('canvas')!, content.querySelector<HTMLElement>('.gp-fighters')!);
     void renderer.ready(fight.stage.area).catch(() => {});
     root.scrollTop = 0; controls.sync(); cue('ready'); raf = requestAnimationFrame(frame);
   }
@@ -157,13 +172,18 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
     const warning = f.foes.filter(foe => foe.warning).sort((a, b) => a.warning!.until - b.warning!.until)[0];
     const tell = warning?.warning;
     content.querySelector('#gp-warning')!.textContent = tell ? `${attackNames[tell.pattern]} → ${CREW[tell.target].name} · ${(tell.until - f.time).toFixed(1)}초` : '';
-    content.querySelector('#gp-combo')!.textContent = f.time < comboUntil ? comboText : '';
+    const lastCombo = actionAt(combo, f.time);
+    content.querySelector('#gp-combo')!.textContent = lastCombo ? '조합 · ' + lastCombo.text : '';
+    content.querySelector('#gp-interrupt')!.textContent = interrupt && f.time < interrupt.until ? interrupt.text : '';
     content.querySelector('#gp-drop')!.textContent = f.time < dropUntil ? dropText : '';
     const boss = f.foes.find(foe => foe.kind === 'jailer');
     content.querySelector('#gp-boss')!.textContent = boss ? `간수장 ${boss.hp} / ${boss.maxHp}` : '';
     for (const unit of f.units) {
       const el = content.querySelector<HTMLElement>(`.gp-fighter[data-crew="${unit.id}"]`)!;
-      el.innerHTML = battleLine(unit, f);
+      const action = unit.hp ? actionAt(skillActions.get(unit.id), f.time) : undefined;
+      el.innerHTML = battleLine(unit, f, action);
+      el.dataset.action = action?.recipe ? 'combo' : action && action.id !== 'basic' ? 'skill' : '';
+      el.dataset.down = String(!unit.hp);
       el.dataset.slot = unit.slot === null ? '' : String(unit.slot + 1);
     }
   }
@@ -173,11 +193,12 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
     const dt = last ? Math.min(.12, (now - last) / 1000) : 0;
     last = now;
     const events = paused || document.hidden || dialog.open ? [] : advance(fight, dt * speed);
+    trackActions(skillActions, events);
     for (const event of events) {
       if (event.type === 'skill' && event.recipe) {
-        comboText = event.text; comboUntil = fight.time + 1.6; cue('fuse');
+        combo = event; cue('fuse');
       } else if (event.type === 'warning') cue('heavy');
-      else if (event.type === 'interrupt') { comboText = event.text; comboUntil = fight.time + 1.6; cue('fuse'); }
+      else if (event.type === 'interrupt') { interrupt = { text: event.text, until: event.time + 1.6 }; cue('fuse'); }
       else if (event.type === 'drop') { dropText = event.text; dropUntil = fight.time + 1.3; cue('treasure'); }
       else if (event.type === 'skill' && event.id !== 'basic' && event.hits.length) cue(event.id === 'slash' ? 'saberWind' : event.id === 'shot' ? 'pistol' : 'blast');
     }
@@ -212,9 +233,18 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
     if (name === 'close') { dialog.close(); controls.sync(); return; }
     if (name === 'title') { controls.exit(); return; }
     if (phase === 'fight') {
-      if (name === 'speed') { speed = speed === 1 ? 2 : 1; node.textContent = '×' + speed; }
+      if (name === 'speed') {
+        speed = speed === 1 ? 2 : 1;
+        node.textContent = '×' + speed;
+        node.setAttribute('aria-label', `배속 ${speed}배`);
+      }
       if (name === 'pause') {
-        paused = !paused; node.textContent = paused ? '전투 계속' : '일시정지'; controls.sync();
+        paused = !paused;
+        node.textContent = paused ? '▶' : 'Ⅱ';
+        node.title = paused ? '전투 계속' : '일시정지';
+        node.setAttribute('aria-label', node.title);
+        node.setAttribute('aria-pressed', String(paused));
+        controls.sync();
       }
       if (name === 'inspect' && fight) {
         const unit = fight.units.find(unit => unit.id === node.dataset.crew);
@@ -309,7 +339,7 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
 
   root.addEventListener('click', event => {
     const target = (event.target as Element).closest<HTMLButtonElement>('button[data-gp]');
-    if (!active || !target || target.disabled) return;
+    if (!active || phase === 'intro' || !target || target.disabled) return;
     const before = dialog.open;
     const selector = `[data-gp="${target.dataset.gp}"]` +
       Object.entries(target.dataset).filter(([key]) => ['crew', 'slot', 'position', 'card'].includes(key))
@@ -405,7 +435,10 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
       if (active) return;
       active = true;
       let raw: string | null = null;
-      try { raw = localStorage.getItem(saveKey); } catch { /* Play without persistence. */ }
+      try {
+        raw = localStorage.getItem(saveKey);
+        introSeen ||= localStorage.getItem(introSaveKey) === '1';
+      } catch { /* Play without persistence. */ }
       const saved = readSession(raw);
       campaign = saved.campaign;
       pendingReward = saved.pending;
@@ -421,9 +454,27 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
           pendingReward = undefined;
         }
       }
+      if (!introSeen && phase === 'prep' && campaign.cleared === 0) {
+        phase = 'intro';
+        root.dataset.phase = phase;
+        root.scrollTop = 0;
+        intro = showPrisonIntro(content, next => {
+          introSeen = true;
+          try { localStorage.setItem(introSaveKey, '1'); } catch { /* Keep the record for this session. */ }
+          intro = undefined;
+          phase = next;
+          refresh();
+          root.focus({ preventScroll: true });
+          controls.sync();
+        });
+        intro.focus();
+        controls.sync();
+        return;
+      }
       refresh(); root.focus({ preventScroll: true }); controls.sync();
     },
     hide() {
+      intro?.dispose(); intro = undefined;
       active = false; cancelAnimationFrame(raf); renderer?.dispose(); renderer = undefined; fight = undefined;
       dialog.close(); pick = focused = undefined;
     },
@@ -432,6 +483,13 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
         paused: paused || dialog.open };
     },
     handleKey(event: KeyboardEvent) {
+      if (phase === 'intro') {
+        if (event.key === 'Escape' && !event.repeat) {
+          event.preventDefault();
+          controls.exit();
+        } else intro?.handleKey(event);
+        return;
+      }
       if (event.key !== 'Escape' || dialog.open || event.repeat) return;
       event.preventDefault();
       if (phase === 'fight') {

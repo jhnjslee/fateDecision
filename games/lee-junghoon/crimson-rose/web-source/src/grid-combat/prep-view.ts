@@ -1,9 +1,10 @@
 import { CREW, type CrewId } from '../game/breakout';
 import { standingSprite } from '../breakout/actors';
 import { face, icon } from '../breakout/cards';
-import { combinations, recipes, skillName, type RecipeId, type TimingOptions } from '../game/grid-combat/board';
+import { combinations, recipes, skillName, slotTime, type RecipeId, type TimingOptions } from '../game/grid-combat/board';
 import { availableStages, crewLevel, spare, type Campaign } from '../game/grid-combat/campaign';
 import { canEquip, cards, crewIds, enemies, positions, rank, skillIds, stages, type SkillId } from '../game/grid-combat/catalog';
+import { displayTime } from './presentation';
 import { book, button, gridView, inventory, timeOf, warnings } from './view';
 import './prep.css';
 
@@ -96,7 +97,8 @@ export function prep(view: PrepView) {
   const stage = stages[stageIndex], party = Object.values(state.formation);
   const position = state.formation[crew], modifier = position ? rank(position) : null;
   const index = Math.max(0, crewIds.filter(id => state.formation[id]).indexOf(crew));
-  const active = combinations(state.boards[crew], timing.diagonal);
+  const board = state.boards[crew];
+  const active = combinations(board, timing.diagonal);
   return `<section class="gp-prep-scene" data-area="${stage.area}">
     <header class="gp-scene-header">
       <div><small>${stageIndex + 1}/${stages.length} · ${trial ? '모의 훈련' : '정비'}</small>
@@ -115,19 +117,31 @@ export function prep(view: PrepView) {
       <div class="gp-floorboards">
         <section class="gp-floor-formation" aria-label="선원 진형">
           <h2>선원 진형</h2>
-          <div class="gp-formation-labels"><span>후방</span><span>전방</span></div>
+          <div class="gp-formation-labels"><span>후열</span><span>전열</span></div>
           <div class="gp-positions">${positions.map(pos => {
             const member = crewIds.find(id => state.formation[id] === pos);
+            const label = `${rank(pos) === 'front' ? '전열' : '후열'} ${pos[1]}행 · ${member ? CREW[member].name : '빈 자리'}`;
             return `<button type="button" data-gp="position" data-position="${pos}" data-occupied="${!!member}" ${pressed(member === crew)}
-              aria-label="${pos} · ${member ? CREW[member].name : '빈 자리'}">
-              ${member ? `<span class="gp-standing" style="${standingSprite(member)}"></span>` : '<span class="gp-empty-mark">◇</span>'}
-              <small>${pos}</small></button>`;
+              aria-label="${label}" title="${label}">
+              ${member ? `<span class="gp-standing" style="${standingSprite(member)}"></span>` : '<span class="gp-empty-mark" aria-hidden="true">◇</span>'}
+              </button>`;
           }).join('')}</div>
         </section>
         <section class="gp-editor gp-floor-editor" aria-label="선택한 선원의 카드판">
           <div class="gp-board-header"><h2>${CREW[crew].name} <small>Lv.${crewLevel(state, crew)}</small></h2>
             <div class="gp-match-list"><b hidden>활성 조합 ${active.length}</b>${button('book', '조합 ' + active.length)}</div></div>
-          ${gridView(state.boards[crew], state, timing, index, focused, pick ?? (targetSlot !== null ? 'slot:' + targetSlot : undefined))}
+          <div class="gp-floor-card-layout">
+            ${gridView(board, state, timing, index, focused, pick ?? (targetSlot !== null ? 'slot:' + targetSlot : undefined))}
+            <ol class="gp-row-rail" aria-label="행별 장착 수">
+              ${[0, 3, 6].map((first, row) => {
+                const count = board.slice(first, first + 3).filter(Boolean).length;
+                const start = displayTime(slotTime(timing, index, first));
+                const end = displayTime(slotTime(timing, index, first + 2));
+                const detail = `${row + 1}행 · ${start}–${end}초 · ${count} / 3장`;
+                return `<li title="${detail}" aria-label="${detail}"><span>${count}/3</span></li>`;
+              }).join('')}
+            </ol>
+          </div>
           <p class="gp-slot-preview" role="status"></p>
         </section>
       </div>

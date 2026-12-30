@@ -4,6 +4,7 @@ import { bloomPeriod, combinations, recipeIds, recipes, skillName, slotTime, typ
 import { buyPrice, equipped, maxCardLevel, previewGrid, sellPrice, spare, upgradeCost, type Campaign } from '../game/grid-combat/campaign';
 import { cards, crewIds, enemies, rarityNames, skillIds, stages, type SkillId, type Stage } from '../game/grid-combat/catalog';
 import type { Fight, Unit } from '../game/grid-combat/combat';
+import type { SkillEvent } from './feedback';
 import { displayTime } from './presentation';
 
 export function button(action: string, label: string, attributes = '', primary = false) {
@@ -99,15 +100,23 @@ export function inventory(state: Campaign) {
     </article>`).join('')}`;
 }
 
-export function battleLine(unit: Unit, fight: Fight) {
+export function battleLine(unit: Unit, fight: Fight, action?: SkillEvent) {
   const grid = fight.boards[unit.id], nextSlot = unit.nextSlot % 9, skill = grid[nextSlot];
   const start = slotTime(fight.timing, unit.index, 0);
   const cycle = Math.max(0, fight.time - start) % fight.timing.cycle / fight.timing.cycle;
-  return `${face(unit.id)}<span><b>${CREW[unit.id].name} · ${unit.hp} / ${unit.maxHp}</b>
-    <small>${unit.hp ? unit.last || '발동 대기' : '전투 불능'}${unit.shield ? ` · 보호막 ${unit.shield}` : ''}</small>
-    ${unit.hp ? `<small>다음 ${nextSlot + 1}번 ${skill ? cards[skill].name : '빈칸'} · ${Math.max(0, unit.nextAt - fight.time).toFixed(1)}초</small>` : ''}
-    ${unit.bloomAt !== null && unit.hp ? `<small class="gp-bloom">피의꽃 ${Math.max(0, unit.bloomAt-fight.time).toFixed(1)}초</small>` : ''}
-    <progress value="${cycle}" max="1" aria-label="카드판 순환 진행률"></progress>
+  const remaining = Math.max(0, unit.nextAt - fight.time).toFixed(1);
+  const bloom = unit.bloomAt === null ? '' : Math.max(0, unit.bloomAt - fight.time).toFixed(1) + '초';
+  return `${face(unit.id)}<span class="gp-fighter-info">
+    <span class="gp-vitals"><b>${CREW[unit.id].name}</b><small title="체력 ${unit.hp}/${unit.maxHp}">${unit.hp}<span class="gp-max-hp">/${unit.maxHp}</span></small></span>
+    <progress class="gp-health" value="${unit.hp}" max="${unit.maxHp}" aria-label="체력"></progress>
+    <span class="gp-action">
+      <span>${action ? icon(action.effect) : ''}<b>${unit.hp ? action ? skillTitle(action.recipe ?? action.id) : '대기' : '전투 불능'}</b></span>
+      ${unit.hp && unit.shield ? `<small title="보호막">+${unit.shield}</small>` : ''}
+    </span>
+    <span class="gp-next">${unit.hp ? `
+      <small title="다음 ${nextSlot + 1}번 칸 · ${skill ? cards[skill].name : '빈칸'}">${nextSlot + 1} · ${remaining}초</small>
+      ${bloom ? `<small class="gp-bloom" title="피의꽃" aria-label="피의꽃 ${bloom}">${comboArt('bloom')} ${bloom}</small>` : `<small>${skill ? cards[skill].name : '빈칸'}</small>`}` : ''}</span>
+    <progress class="gp-cycle" value="${cycle}" max="1" aria-label="카드판 순환 진행률"></progress>
     </span>`;
 }
 

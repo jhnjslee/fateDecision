@@ -1,0 +1,72 @@
+#breakout[data-phase=intro]:has(.gp-intro) {
+  height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow:hidden;
+}
+#breakout[data-phase=intro] .gp-content { padding:0 }
+
+.gp-intro {
+  display:block; padding:0;
+  --intro-edge:clamp(10px,3vw,44px);
+  --intro-size:clamp(54px,22dvh,218px);
+  --dialog-height:clamp(74px,16dvh,132px);
+  color:#fff0d8;
+}
+.gp-intro:focus { outline:none }
+.gp-intro::before { --horizon:.48 }
+.gp-intro-location {
+  position:absolute; top:15%; left:50%; transform:translateX(-50%);
+  width:max-content; max-width:86%; text-align:center;
+  padding:9px 17px; background:#211721e8; border-block:1px solid #9b8061;
+  font-size:var(--type-stage-size,24px); color:#ffdfae;
+}
+.gp-intro button {
+  border:1px solid #917356; background:#271c27; color:#ffebcc; cursor:pointer;
+  font:inherit; min-height:38px; padding:4px 10px;
+}
+.gp-intro button:focus-visible { outline:2px solid #ffdfa8; outline-offset:2px }
+.gp-intro-skip { position:absolute; z-index:2; top:var(--intro-edge); right:var(--intro-edge) }
+.gp-intro-mark {
+  position:absolute; left:var(--x); bottom:var(--y);
+  width:var(--intro-size); height:var(--intro-size); transform:translateX(-50%);
+}
+.gp-intro-mark[data-actor=captain] { --x:34%; --y:34%; z-index:1 }
+.gp-intro-mark[data-actor=sailor] { --x:22%; --y:39% }
+.gp-intro-mark[data-actor=guard] { --x:74%; --y:36%; animation:gp-guard-enter 340ms ease-out }
+.gp-intro-mark::before {
+  content:''; position:absolute; bottom:-1%; left:15%; right:15%; height:11%;
+  border-radius:50%; background:#100b16bb;
+}
+.gp-intro[data-speaker=captain] [data-actor=captain]::before,
+.gp-intro[data-speaker=sailor] [data-actor=sailor]::before,
+.gp-intro[data-speaker=guard] [data-actor=guard]::before { box-shadow:inset 0 0 0 1px #f0c783 }
+.gp-intro-sprite {
+  height:100%; display:block; margin-inline:auto; position:relative;
+  background-repeat:no-repeat; image-rendering:pixelated;
+}
+.gp-intro-dialog {
+  position:absolute; z-index:2; bottom:var(--intro-edge);
+  left:50%; transform:translateX(-50%); width:min(1060px,calc(100% - 2 * var(--intro-edge)));
+  min-height:var(--dialog-height); display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px;
+  align-items:end; padding:clamp(10px,1.5vw,20px);
+  background:#1b1520ed; border:1px solid #a18569; cursor:pointer;
+}
+.gp-intro [hidden] { display:none }
+.gp-intro-name { color:#f1cd96; font-size:var(--type-item-size,16px) }
+.gp-intro-words p { margin:5px 0 0; font-size:clamp(15px,1.5vw,21px); line-height:1.45; word-break:keep-all }
+.gp-intro-next { align-self:end }
+@media (orientation:landscape) and (max-height:480px) {
+  .gp-intro { --intro-size:clamp(62px,30dvh,126px); --intro-edge:8px }
+  .gp-intro-location { top:11%; font-size:var(--type-section-size,21px) }
+}
+@media (orientation:portrait) {
+  .gp-intro { --intro-size:clamp(64px,19vw,117px); --intro-edge:10px }
+  .gp-intro-mark[data-actor=captain] { --x:39% }
+  .gp-intro-mark[data-actor=sailor] { --x:17% }
+}
+@keyframes gp-guard-enter {
+  from { transform:translateX(30%); opacity:0 }
+  to { transform:translateX(-50%); opacity:1 }
+}
+@media (prefers-reduced-motion:reduce) {
+  .gp-intro-mark[data-actor=guard] { animation:none }
+}

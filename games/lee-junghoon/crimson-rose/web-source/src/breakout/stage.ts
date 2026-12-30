@@ -1,4 +1,4 @@
-import { distribute, formation, heights, projectField, projectMarchField } from './formation';
+import { distribute, formation, heights, marchFraming, projectField } from './formation';
 import { cameraFrame } from './viewport';
 import { drawChain } from '../dungeon-prison';
 import { actorMotion, BASIC_CONTACT, foeMotion, marchingActorMotion } from './motion';
@@ -35,7 +35,7 @@ export interface StageParty {
   members: { hp: number; maxHp: number; shield: number; point: Point; walking: boolean }[];
 }
 
-export function createStage(canvas: HTMLCanvasElement) {
+export function createStage(canvas: HTMLCanvasElement, footer?: HTMLElement) {
   const ctx = canvas.getContext('2d', { alpha: false })!;
   const art = createArt();
   const effects = createEffects();
@@ -91,12 +91,13 @@ export function createStage(canvas: HTMLCanvasElement) {
     const camera = begin(planning);
     if (!camera) return;
     const { w, h, left, span } = camera;
-    const k = planning ? Math.min(1.75, Math.max(1.44, w / 1410)) : Math.min(2.52, Math.max(1.94, w / 1050));
+    const framing = party && marchFraming(camera, footer?.offsetTop ?? canvas.clientHeight);
+    const k = framing ? framing.size : planning ? Math.min(1.75, Math.max(1.44, w / 1410)) : Math.min(2.52, Math.max(1.94, w / 1050));
     const now = state.time + tail;
     const boss = state.enemies.find(e => e.kind === 'jailer');
     const muted = reduced || !!boss?.telegraph;
-    const projection = party ? projectMarchField : projectField;
-    const feet = distribute(state.enemies, camera, k, projection);
+    const projection = framing ? framing.project : projectField;
+    const feet = distribute(state.enemies, camera, k, projection, framing ? framing.bounds : undefined);
     for (const enemy of state.enemies) {
       const actor = actors.get(enemy.id);
       const point = feet.get(enemy.id)!;
@@ -158,7 +159,7 @@ export function createStage(canvas: HTMLCanvasElement) {
     const vibration = reduced ? 0 : Math.sin(time * 96) * tremor * k * 4;
     ctx.translate(-zoom * w * (.27 + focus * .45) + vibration, -zoom * h * .73 + vibration * .45);
     ctx.scale(1 + zoom, 1 + zoom);
-    art.backdrop(ctx, state.encounter.area, w, h, time, planning, reduced, state.wave);
+    art.backdrop(ctx, state.encounter.area, w, h, time, planning, reduced, state.wave, framing ? framing.horizon : undefined);
     const planes: { z: number; paint(): void }[] = [];
     const shadow = (p: Point, size: number) => ellipse(ctx, p.x, p.y, size * .42, size * .086, '#090a1aaa');
     if (planning) {
@@ -218,7 +219,8 @@ export function createStage(canvas: HTMLCanvasElement) {
     }
     state.crew.forEach((id, row) => {
       const m = motions[row], p = m.feet;
-      const size = heights[id] * (planning ? 1.07 : 1) * k;
+      const depth = framing ? .91 + .16 * party!.members[row].point.y : 1;
+      const size = heights[id] * (planning ? 1.07 : 1) * k * depth;
       const hurt = latest.find(e => e.type === 'harm' && e.hpLost && victim(e.to, e.targetRow) === p && now - e.time < .16);
       const pose = hurt && m.action === 'idle' ? 'hit' : m.action;
       planes.push({ z: p.y, paint() {

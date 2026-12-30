@@ -11,6 +11,22 @@ const { stages } = await vite.ssrLoadModule('/src/game/grid-combat/catalog.ts');
 const { availableStages, buy, collect, equipped, exchange, newCampaign, place, putCrew, quickGrid, readCampaign,
   replaceGrid, rollDrops, sell, spare, upgrade } = await vite.ssrLoadModule('/src/game/grid-combat/campaign.ts');
 
+const { actionAt, trackActions } = await vite.ssrLoadModule('/src/grid-combat/feedback.ts');
+
+test('a crew HUD shows the real combo through a simultaneous basic attack and then expires', () => {
+  const actions = new Map();
+  const slash = { type: 'skill', id: 'slash', crew: 'captain', time: 4 };
+  const combo = { ...slash, recipe: 'rush' };
+  const basic = { ...slash, id: 'basic' };
+  const otherCrew = { ...slash, crew: 'giant' };
+  trackActions(actions, [slash, combo, basic, otherCrew]);
+  assert.equal(actionAt(actions.get('captain'), 4.5), combo);
+  assert.equal(actionAt(actions.get('giant'), 4.5), otherCrew);
+  assert.equal(actionAt(actions.get('captain'), 5.6), undefined);
+  trackActions(actions, [{ ...basic, time: 5.65 }]);
+  assert.equal(actionAt(actions.get('captain'), 5.7).id, 'basic');
+});
+
 const rig = (board, options = {}) => createFight({
   stage: { ...stages[0], duration: 105, waves: [...stages[0].waves, { at: 99, groups: [['guard', 2]] }] },
   boards: { ...newCampaign().boards, captain: board }, formation: { captain: 'F2' },
