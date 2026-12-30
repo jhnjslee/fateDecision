@@ -1,5 +1,12 @@
 import './breakout.css';
-import { createBreakoutRun, restoreBreakoutRun, type BreakoutRun, type BreakoutSnapshot } from '../game/breakout';
+import './combat.css';
+import './board.css';
+import { detail } from './links';
+import { skillName } from './cards';
+import { enemyBrief } from './scout';
+import { hitStop } from './motion';
+import { bindViewport } from './viewport';
+import { createBreakoutRun, restoreBreakoutRun, STEP_SECONDS, type BreakoutRun, type BreakoutSnapshot } from '../game/breakout';
 import { createDungeonSound, type DungeonCue } from '../dungeon-sound';
 import { readDungeonFeel } from '../dungeon-feel';
 import { preparePirateSliders } from '../pirate-ui';
@@ -42,6 +49,7 @@ function loadRun(): { run: BreakoutRun; book: RecordBook } | undefined {
 }
 
 export function mountBreakout(root: HTMLElement, controls: Controls) {
+  const layout = bindViewport(root);
   const sound = createDungeonSound();
   const cue = (name: DungeonCue) => { if (controls.sound()) sound.play(name); };
   const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -52,7 +60,9 @@ export function mountBreakout(root: HTMLElement, controls: Controls) {
   let active = false, speed = 1, prize = 0, lastTime = 0, elapsed = 0, frame = 0;
   let stage: ReturnType<typeof createStage> | undefined;
   let tracker: ReturnType<typeof createBattleHud> | undefined;
-  let finishAfter = 0;
+  let finishAfter = 0, lastPaint = -1, freezeUntil = 0;
+  let held: ReturnType<BreakoutRun['advance']> = [];
+  let renderTime = 0;
   let saveAvailable = true;
   root.innerHTML = `<canvas class="rb-stage" aria-label="감옥 탈출 자동 전투"></canvas>
     <div class="rb-screen"></div><dialog class="pirate-dialog rb-menu" aria-labelledby="rb-dialog-title"></dialog>`;
@@ -78,6 +88,8 @@ export function mountBreakout(root: HTMLElement, controls: Controls) {
     const phaseBefore = root.dataset.phase;
     state = run.snapshot();
     const phase = state.phase;
+    lastPaint = -1;
+    layout(state.crew.length);
     root.dataset.phase = phase;
     root.dataset.wave = String(state.wave);
     root.dataset.reduced = String(reduced());
@@ -88,6 +100,8 @@ export function mountBreakout(root: HTMLElement, controls: Controls) {
     if (phase !== phaseBefore) {
       // DOM replacements should not retain a focused button from a previous scene.
       root.focus({ preventScroll: true });
+      board.resetPage();
+      held = []; freezeUntil = renderTime = 0;
       if (phase === 'planning' || phase === 'battle') stage?.clear();
     }
     tracker = phase === 'battle' ? createBattleHud(screen, state, cue) : undefined;
@@ -105,21 +119,38 @@ export function mountBreakout(root: HTMLElement, controls: Controls) {
     elapsed += dt;
     if (finishAfter) {
       if (elapsed >= finishAfter) { finishAfter = 0; render(); }
+      else stage!.draw(state, [], elapsed, dt, reduced(), elapsed - lastPaint);
       return;
     }
     if (state.phase === 'battle') {
       const events = run.advance(dt * speed);
       state = run.snapshot();
       tracker?.refresh(state, events);
-      stage!.draw(state, events, elapsed, dt, reduced());
+      // Fill the fractional 50 ms tick for motion only. Game time always belongs to the simulation.
+      renderTime = Math.max(state.time, Math.min(state.time + STEP_SECONDS, renderTime + dt * speed));
+      // Pause the painted frame only. Even at ×2 the simulation, event stream
+      // and boss clock keep advancing, and no impacts are lost during the hold.
+      if (elapsed < freezeUntil && state.phase === 'battle' && !events.some(e => e.type === 'telegraph')) {
+        held.push(...events);
+        return;
+      }
+      stage!.draw(state, held.length ? held.concat(events) : events, elapsed, dt, reduced(), renderTime - state.time);
+      held = [];
+      if (!reduced() && elapsed > freezeUntil + .42) {
+        const stop = hitStop(events);
+        if (stop) freezeUntil = elapsed + stop;
+      }
       if (state.phase !== 'battle') {
+        lastPaint = elapsed;
         book = tally(book, state);
         save();
         cue(state.phase === 'defeat' ? 'loss' : 'waveEnd');
         finishAfter = elapsed + (reduced() ? .18 : .58);
       }
-    } else if (state.phase === 'planning') {
-      stage!.draw(state, [], elapsed, dt, reduced());
+    } else if (elapsed - lastPaint >= 1 / (reduced() ? 10 : 28)) {
+      lastPaint = elapsed;
+      if (state.phase === 'planning') stage!.draw(state, [], elapsed, dt, reduced());
+      else stage!.tableau(state, elapsed, reduced());
     }
   }
 
@@ -132,10 +163,11 @@ export function mountBreakout(root: HTMLElement, controls: Controls) {
     }
   }
 
-  function menu(kind: 'menu' | 'guide' | 'restart') {
-    board.cancel();
+  function menu(kind: 'menu' | 'guide' | 'restart' | 'detail' | 'enemies') {
+    const card = board.selected()?.id;
+    if (kind !== 'detail') board.cancel();
     if (state.phase === 'planning' && !dialog.open) board.preview();
-    const title = kind === 'guide' ? '배치 안내' : kind === 'restart' ? '처음부터 다시 시작할까요?' : state.phase === 'battle' ? '일시정지' : '메뉴';
+    const title = kind === 'detail' && card ? skillName(state, card) : kind === 'enemies' ? state.encounter.name : kind === 'guide' ? '배치 안내' : kind === 'restart' ? '처음부터 다시 시작할까요?' : state.phase === 'battle' ? '일시정지' : '메뉴';
     const checked = (value: boolean) => value ? 'checked' : '';
     const settings = `<div class="pirate-parchment rb-settings">
       <label>효과음<input type="checkbox" data-pref="sound" class="pirate-checkbox" ${checked(controls.sound())}></label>
@@ -147,7 +179,7 @@ export function mountBreakout(root: HTMLElement, controls: Controls) {
       state.phase === 'battle' ? '나가면 전투 직전 배치부터 이어집니다.' : '배치와 보상은 자동 저장됩니다.'}</div>`;
     dialog.innerHTML = `<div class="rb-menu-head"><h2 class="pirate-title" id="rb-dialog-title">${title}</h2>
       <button type="button" class="pirate-button" data-pirate-button="close" data-rb="resume" aria-label="닫기"></button></div>
-      ${kind === 'guide' ? guide : kind === 'restart' ? '<div class="rb-save">이번 탈출의 동료와 카드가 초기화됩니다.</div>' : settings}
+      ${kind === 'enemies' ? enemyBrief(state) : kind === 'detail' && card ? detail(state, card) : kind === 'guide' ? guide : kind === 'restart' ? '<div class="rb-save">이번 탈출의 동료와 카드가 초기화됩니다.</div>' : settings}
       <div class="rb-actions">${kind === 'menu' ? '<button class="pirate-button" data-rb="title">타이틀로</button><button class="pirate-button" data-rb="restart">다시 시작</button>' : ''}
       ${kind === 'restart' ? '<button class="pirate-button" data-rb="menu">취소</button><button class="pirate-button" data-pirate-button="primary" data-rb="retry">다시 도전</button>'
       : `<button class="pirate-button" data-pirate-button="primary" data-rb="resume" autofocus>${kind === 'guide' ? '확인' : state.phase === 'battle' ? '전투 계속' : '돌아가기'}</button>`}
@@ -191,7 +223,7 @@ export function mountBreakout(root: HTMLElement, controls: Controls) {
         speed = speed === 1 ? 2 : 1;
         node.textContent = '×' + speed;
         cue('tap'); return;
-      case 'menu': case 'guide': case 'restart': menu(action); return;
+      case 'menu': case 'guide': case 'detail': case 'enemies': case 'restart': menu(action); return;
       case 'resume': closeMenu(); return;
       case 'retry': retry(); return;
       case 'title': closeMenu(); controls.exit(); return;
@@ -201,7 +233,10 @@ export function mountBreakout(root: HTMLElement, controls: Controls) {
         render(); save();
         cue(choice.kind === 'recruit' ? 'reveal' : 'treasure');
         if (choice.kind === 'recruit') {
-          screen.querySelector('#rb-quote')!.textContent = `${choice.title} 합류!　새 카드 세 장을 얻었다.`;
+          const quote = screen.querySelector<HTMLElement>('#rb-quote')!;
+          quote.hidden = false;
+          quote.textContent = `${choice.title} 합류`;
+          quote.animate([{ opacity: 1 }, { opacity: 0 }], { delay: 1600, duration: 300, fill: 'forwards' });
           screen.querySelector('.rb-row:last-child')?.classList.add('rb-joined');
         }
         return;
@@ -268,8 +303,10 @@ export function mountBreakout(root: HTMLElement, controls: Controls) {
       if (event.key === 'Escape') {
         event.preventDefault();
         if (board.selected()) { board.cancel(); board.preview(); }
-        else if (state.phase === 'planning' || state.phase === 'battle') menu('menu');
-        else if (state.phase !== 'reward') controls.exit();
+        else if (state.phase === 'planning' || state.phase === 'battle' || state.phase === 'reward') menu('menu');
+        else controls.exit();
+      } else if (state.phase === 'planning' && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+        if (state.hand.length > 4) { event.preventDefault(); board.turnPage(event.key === 'ArrowLeft' ? -1 : 1); }
       } else if (state.phase === 'planning' && (event.key === 'Delete' || event.key === 'Backspace')) {
         event.preventDefault(); board.take();
       } else if (state.phase === 'reward' && /^[1-3]$/.test(event.key)) {

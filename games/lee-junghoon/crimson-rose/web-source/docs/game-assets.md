@@ -2,6 +2,21 @@
 
 [프로젝트 README](../README.md) · [게임 기획](game-design.md)
 
+## 감옥 탈출 전장과 동작
+
+2026-12-30 개편 전용 원화다. 아래 여섯 PNG는 이 프로젝트를 위해 OpenAI 이미지 생성 도구로 새로 제작했다. 기존 원정 에셋을 덮어쓰지 않는다. 별도의 외부 IP 캐릭터나 배경을 가져오지 않았다.
+
+| 종류 | 원본과 규격 | 배치 기준 |
+| --- | --- | --- |
+| 감옥 입구·수감자 통로 | [tidegate.png](../src/assets/breakout/tidegate.png) 1942×809 | 바닥 시작 496px, 철창·횃불·붉은 장미 깃발 |
+| 안뜰 | [bastion.png](../src/assets/breakout/bastion.png) 1942×809 | 바닥 시작 452px, 항구를 향한 포대 |
+| 성문 경비대·간수장 | [sunrise.png](../src/assets/breakout/sunrise.png) 1942×809 | 바닥 시작 477px, 일출과 출항하는 배 |
+| 동료 | [crew.png](../src/assets/breakout/crew.png) 1254×1254 RGBA | 네 행, 대기·달리기·준비·공격. 손패와 HUD는 같은 원화의 얼굴을 사용 |
+| 경비 | [guards.png](../src/assets/breakout/guards.png) 1254×1254 RGBA | 검사·방패병·궁수·돌격병의 이동·공격·피격 |
+| 간수장과 탈옥수 | [warden.png](../src/assets/breakout/warden.png) 1774×887 RGBA | 첫 행의 철구 준비·강타·기절과 둘째 행의 격투 동작 |
+
+각 동작의 실제 경계와 발 좌표는 [actors.ts](../src/breakout/actors.ts)에 기록한다. 픽셀 격자에 한 번 표본화한 뒤 카메라 확대와 축소에는 최근접 필터를 쓴다. 투명 여백과 무기 길이는 키에 포함하지 않는다.
+
 ## 감옥 탈출 카드와 스킬
 
 - [카드 도감](../src/assets/breakout/cards.png)은 이 프로젝트를 위해 OpenAI 이미지 생성 도구로 제작한 원본 일러스트다. 4×4 셀에 스킬 13종과 장미 문장·회복약·보물 상자를 그렸다. 프로젝트 게임 클라이언트에 사용하며 별도 외부 이미지 파일을 전재하지 않았다.

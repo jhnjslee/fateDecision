@@ -1,12 +1,13 @@
+import { distribute, formation, heights, projectField } from './formation';
+import { cameraFrame } from './viewport';
 import { drawChain } from '../dungeon-prison';
-import { drawCanvasLabel } from '../typography';
+import { actorMotion, BASIC_CONTACT, foeMotion } from './motion';
 import type { BreakoutEvent, BreakoutSnapshot, EnemyKind, EnemySnapshot, Point } from '../game/breakout';
 import { createEffects, type Projection } from './effects';
 import { createArt, ellipse, light } from './stage-art';
 
-const sizes: Record<EnemyKind, number> = { guard: 64, archer: 57, charger: 70, shield: 72, prisoner: 62, jailer: 143 };
 type Threat = Extract<BreakoutEvent, { type: 'telegraph' }>;
-type Pose = { enemy: EnemySnapshot; born: number; hit: number; fallen: number };
+type Pose = { enemy: EnemySnapshot; born: number; hit: number; fallen: number; point: Point };
 type Damage = Point & { at: number; value: string; color: string; high: boolean; lane: number };
 const patrols: EnemyKind[][] = [
   ['guard', 'prisoner', 'guard', 'archer'], ['shield', 'guard', 'archer', 'archer'],
@@ -20,7 +21,14 @@ function warning(g: Projection, tell: Threat, boss: EnemySnapshot, t: number) {
   const progress = Math.min(1, (t - tell.time) / (tell.endsAt - tell.time));
   ellipse(ctx, foot.x, foot.y, k * 99, k * 23, '#db102d57', '#ff8260', 3 * k);
   ellipse(ctx, foot.x, foot.y, k * 99 * (1 - progress), k * 23 * (1 - progress), '#ee573433', '#ffcf86', 2 * k);
-  drawChain(ctx, { x: hand.x - k * 23, y: hand.y - k * 78 }, foot, .2 + progress * .6, true, k, 0, 0, hand);
+  if (progress > .78) {
+    drawChain(ctx, { x: hand.x - k * 23, y: hand.y - k * 116 }, foot, .4 + (progress - .78) / .22 * .4, true, k, 0, 0, hand);
+  } else {
+    ctx.save();
+    ctx.setLineDash([k * 5, k * 6]); ctx.lineWidth = 1.4 * k; ctx.strokeStyle = '#ff885fba';
+    ctx.beginPath(); ctx.moveTo(hand.x - 23 * k, hand.y - k * 116); ctx.lineTo(foot.x, foot.y);
+    ctx.stroke(); ctx.restore();
+  }
 }
 
 export function createStage(canvas: HTMLCanvasElement) {
@@ -32,56 +40,85 @@ export function createStage(canvas: HTMLCanvasElement) {
   let numbers: Damage[] = [];
   let danger: Threat | undefined;
   let zoom = 0, focus = .5, tremor = 0;
-  let width = 0, height = 0;
-  let damageSize = 20, criticalSize = 28;
-  function resize() {
-    width = canvas.clientWidth; height = canvas.clientHeight;
-    const ratio = Math.min(1.5, window.devicePixelRatio || 1, 2100 / width);
-    canvas.width = Math.max(1, Math.round(width * ratio));
-    canvas.height = Math.max(1, Math.round(height * ratio));
-    const css = getComputedStyle(canvas);
-    const size = (role: string) => parseFloat(css.getPropertyValue('--type-' + role + (height < 375 ? '-compact' : '-size')));
-    damageSize = size('damage') || 18;
-    criticalSize = size('critical') || 24;
-  }
-  const observer = new ResizeObserver(resize);
+  let frame: ReturnType<typeof cameraFrame> | undefined;
+  let damageSize = 20, criticalSize = 28, font = 'Galmuri11';
+  let baseColor = '#fff9f0', highColor = '#ffe079';
+  const observer = new ResizeObserver(() => { frame = undefined; });
   observer.observe(canvas);
 
+  function begin(planning: boolean) {
+    if (!frame) {
+      const width = canvas.clientWidth, height = canvas.clientHeight;
+      if (!width || !height) return;
+      frame = cameraFrame(width, height, planning, window.devicePixelRatio);
+      canvas.width = frame.pixelWidth;
+      canvas.height = frame.pixelHeight;
+      const css = getComputedStyle(canvas);
+      const size = (role: string) => parseFloat(css.getPropertyValue('--type-' + role + (height < 375 ? '-compact' : '-size')));
+      damageSize = (size('damage') || 18) / frame.scale;
+      criticalSize = (size('critical') || 24) / frame.scale;
+      font = css.fontFamily;
+      baseColor = css.getPropertyValue('--type-color-damage').trim() || '#fff9f0';
+      highColor = css.getPropertyValue('--type-color-critical').trim() || '#ffe079';
+      numbers = [];
+    }
+    ctx.setTransform(canvas.width / frame.w, 0, 0, canvas.height / frame.h, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    return frame;
+  }
+
+  function tableau(state: BreakoutSnapshot, time: number, reduced: boolean) {
+    const camera = begin(false);
+    if (!camera) return;
+    const { w, h } = camera;
+    art.backdrop(ctx, state.encounter.area, w, h, time, false, reduced, state.wave);
+    art.foreground(ctx, state.encounter.area, w, h, reduced ? 0 : time);
+  }
+
   function clear() {
+    frame = undefined;
     actors.clear(); recent = []; numbers = []; danger = undefined;
     zoom = tremor = 0; focus = .5;
   }
 
-  function draw(state: BreakoutSnapshot, events: BreakoutEvent[], time: number, dt: number, reduced: boolean) {
-    if (!width || !height) resize();
-    if (!width || !height) return;
-    const w = width, h = height;
+  function draw(state: BreakoutSnapshot, events: BreakoutEvent[], time: number, dt: number, reduced: boolean, tail = 0) {
     const planning = state.phase === 'planning';
-    const k = Math.max(.49, Math.min(w / (planning ? 955 : 1090), h / (planning ? 284 : 436)));
-    const now = state.time;
+    const resized = !frame;
+    const camera = begin(planning);
+    if (!camera) return;
+    const { w, h, left, span } = camera;
+    const k = planning ? Math.min(1.75, Math.max(1.44, w / 1410)) : Math.min(2.52, Math.max(1.94, w / 1050));
+    const now = state.time + tail;
     const boss = state.enemies.find(e => e.kind === 'jailer');
     const muted = reduced || !!boss?.telegraph;
-    const project = (p: Point, id?: number) => {
-      const actor = id ? actors.get(id) : undefined;
-      const offset = actor && actor.enemy.kind !== 'jailer' ? ((actor.enemy.id % 5) - 2) * k * 3.5 : 0;
-      return { x: Math.round(w * (.067 + p.x * .89) + offset), y: Math.round(h * (.571 + p.y * .364)) };
-    };
-    const crew = (row: number) => {
-      const extra = state.crew.length > 1;
-      const posX = [extra ? .21 : .188, .112, .109];
-      const posY = [extra ? .768 : .775, .644, .902];
-      return { x: Math.round(w * (posX[row] ?? .17)), y: Math.round(h * (planning ? .785 + (posY[row] - .76) * .66 : posY[row])) };
-    };
-    const victim = (point: Point) => crew(state.rows.findIndex(r => Math.abs(r.position.y - point.y) < .03));
-    const g: Projection = { ctx, k, muted, project, crew, victim };
+    const feet = distribute(state.enemies, camera, k);
     for (const enemy of state.enemies) {
       const actor = actors.get(enemy.id);
-      if (actor) actor.enemy = enemy;
-      else actors.set(enemy.id, { enemy, hit: -1, born: now, fallen: Infinity });
+      const point = feet.get(enemy.id)!;
+      if (actor) {
+        actor.enemy = enemy;
+        const factor = Math.min(1, 1 - Math.exp(-dt * 23));
+        if (resized || Math.abs(actor.point.x - point.x) + Math.abs(actor.point.y - point.y) > k * 260) actor.point = point;
+        else {
+          actor.point.x += (point.x - actor.point.x) * factor;
+          actor.point.y += (point.y - actor.point.y) * factor;
+        }
+      } else actors.set(enemy.id, { enemy, point, hit: -1, born: now, fallen: Infinity });
     }
+    const anchors = formation(state.crew, camera, planning);
+    const project = (p: Point, id?: number) => {
+      const foot = id ? actors.get(id)?.point : undefined;
+      return foot ? { x: Math.round(foot.x), y: Math.round(foot.y) } : projectField(camera, p);
+    };
+    recent = [...recent.filter(e => now - e.time < 1.12), ...events];
+    const latest = [...recent].reverse();
+    const motions = state.crew.map((id, row) => actorMotion(row, id, anchors[row], latest,
+      project, now, k, reduced, state.team.hp <= 0));
+    const crew = (row: number) => motions[row]?.feet ?? anchors[0];
+    const victim = (point: Point) => crew(state.rows.findIndex(r => Math.abs(r.position.y - point.y) < .03));
+    const g: Projection = { ctx, k, muted, project, crew, victim };
     for (const event of events) {
-      recent.push(event);
-      const at = event.time;
+      const at = event.time + (event.type === 'basic' ? BASIC_CONTACT : 0);
       if (event.type === 'telegraph') danger = event;
       if (event.type === 'break') { danger = undefined; tremor = 1; }
       if ('hits' in event) {
@@ -89,9 +126,9 @@ export function createStage(canvas: HTMLCanvasElement) {
         for (const [n, hit] of event.hits.entries()) {
           const actor = actors.get(hit.enemyId);
           if (actor) { actor.hit = at; if (hit.defeated) actor.fallen = at; }
-          if (n < (muted ? 1 : high ? 4 : 2) && event.type !== 'ailment') {
+          if (n < (muted ? 1 : high ? 3 : 2) && event.type !== 'ailment') {
             numbers.push({ ...project(hit, hit.enemyId), at, value: String(hit.damage),
-              color: high ? '#ffe17b' : '#fff9f0', high, lane: (hit.enemyId + n) % 4 });
+              color: high ? highColor : baseColor, high, lane: (hit.enemyId + n) % 4 });
           }
         }
         if (event.type === 'impact' && (event.healed || event.shield)) {
@@ -103,15 +140,12 @@ export function createStage(canvas: HTMLCanvasElement) {
         if (event.damage >= 25) tremor = 1;
       }
     }
-    recent = recent.filter(e => now - e.time < 1.12);
     numbers = numbers.filter(p => now - p.at < .71).slice(-9);
-    const impactful = recent.find(e => e.type === 'impact' && e.chain === 3 && (e.damage > 90 || !!e.synergy) && now - e.time < .43);
-    const target = danger && boss?.telegraph ? .075 : impactful ? .045 : 0;
+    const impactful = recent.find(e => e.type === 'impact' && e.chain === 3 && e.damage > 120 && now - e.time < .43);
+    const target = danger && boss?.telegraph ? .038 : impactful ? .042 : tremor ? .06 : 0;
     zoom += ((reduced ? 0 : target) - zoom) * (1 - Math.exp(-dt * 9));
     if (impactful?.type === 'impact') focus += (impactful.to.x - focus) * Math.min(1, dt * 6);
     tremor = Math.max(0, tremor - dt * 4);
-    ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
-    ctx.imageSmoothingEnabled = false;
     ctx.save();
     const vibration = reduced ? 0 : Math.sin(time * 96) * tremor * k * 4;
     ctx.translate(-zoom * w * (.27 + focus * .45) + vibration, -zoom * h * .73 + vibration * .45);
@@ -121,8 +155,8 @@ export function createStage(canvas: HTMLCanvasElement) {
     const shadow = (p: Point, size: number) => ellipse(ctx, p.x, p.y, size * .42, size * .086, '#090a1aaa');
     if (planning) {
       patrols[state.wave - 1].forEach((kind, i) => {
-        const p = { x: w * [.69, .775, .81, .881][i], y: h * [.825, .753, .87, .793][i] };
-        const scale = k * (kind === 'jailer' ? 1.07 : 1.17) * sizes[kind];
+        const p = { x: left + span * [.644, .739, .81, .88][i], y: h * [.825, .702, .87, .738][i] };
+        const scale = k * (kind === 'jailer' ? 1.02 : 1.22) * heights[kind];
         planes.push({ z: p.y, paint() { shadow(p, scale); art.foe(ctx, kind, p, scale, 'idle', time + i); } });
       });
     }
@@ -130,25 +164,36 @@ export function createStage(canvas: HTMLCanvasElement) {
       const { enemy: e, hit, born, fallen } = actor;
       const dead = fallen <= now;
       if (now - fallen >= .38 || (!dead && state.phase === 'planning')) { actors.delete(id); continue; }
-      const p = project(e, id);
+      const closest = state.rows.reduce((nearest, r, index) => Math.abs(e.y - r.position.y)
+        < Math.abs(e.y - state.rows[nearest].position.y) ? index : nearest, 0);
+      const p = foeMotion(e, project(e, id), anchors[closest], now, k);
       const age = now - born;
       const boss = e.kind === 'jailer';
-      const size = sizes[e.kind] * k * (.86 + e.y * .26);
+      const size = heights[e.kind] * k * (.88 + e.y * .22);
       const knocked = e.action === 'stagger';
-      const hurt = now - hit < .135;
-      const striking = e.action === 'attack' || e.action === 'telegraph';
-      p.x += Math.round((reduced ? 0 : Math.max(0, 1 - age * 4) ** 2 * .085 * w) + (hurt && !boss ? 5 * k : 0));
-      planes.push({ z: p.y + (boss ? h * .12 : 0), paint() {
+      const ageHit = now - hit;
+      const hitEvent = latest.find(ev => ev.type === 'impact' && ev.hits.some(h => h.enemyId === id));
+      const impact = hitEvent?.type === 'impact' ? hitEvent : null;
+      const electric = impact?.cardId === 'lightning';
+      const hurt = ageHit >= 0 && ageHit < (electric ? .235 : .145);
+      if (ageHit >= 0 && ageHit < .29 && !boss && !reduced) {
+        const push = impact?.cardId === 'hook' ? -7 : impact?.cardId === 'water' ? 16 : impact?.chain === 3 ? 19 : 6;
+        p.x += Math.round(k * Math.sin(Math.PI * (ageHit / .29) ** .62) * push);
+        if (electric && hurt) p.x += Math.round(Math.cos(ageHit * 140) * k * 3);
+      }
+      const striking = e.action === 'attack';
+      p.x += Math.round((reduced ? 0 : Math.max(0, 1 - age * 4) ** 2 * .045 * span));
+      planes.push({ z: p.y, paint() {
         ctx.save();
         if (dead) ctx.globalAlpha = Math.max(.05, 1 - (now - fallen) / .38);
         shadow(p, size);
         if (!dead && e.action === 'charge') ellipse(ctx, p.x, p.y, size * .55, size * .11, '#ff44003c', '#ff5a44');
-        const pose = dead ? 'death' : knocked || hurt && !e.telegraph ? 'hurt' : striking ? 'slash'
-          : e.action === 'advance' || e.action === 'charge' ? 'walk' : 'idle';
+        const pose = dead ? 'death' : e.telegraph || (e.bossSkillAt !== null && e.bossSkillAt - now < 1.2 && !knocked && !striking) ? 'windup' : knocked || hurt && !boss ? 'hurt' : striking ? 'slash'
+          : e.action === 'advance' || e.action === 'charge' ? 'walk' : e.action === 'ready' && e.actionUntil > now ? 'windup' : 'idle';
         const timer = dead ? now - fallen : knocked ? .16 : hurt ? now - hit : e.telegraph && danger
           ? Math.min(.73, (now - danger.time) * .44) : striking ? Math.max(0, .48 + now - e.actionUntil) : time + e.id;
         art.foe(ctx, e.kind, p, size, pose, timer);
-        if (hurt) light(ctx, { x: p.x, y: p.y - size * .47 }, size * .56, '#ffae73', .56);
+        if (hurt && !muted) light(ctx, { x: p.x, y: p.y - size * .47 }, size * .52, electric ? '#8bdcff' : '#ffae73', electric ? .55 : .32);
         if (!dead && !boss && (e.hp < e.maxHp || e.kind === 'shield' || e.kind === 'charger')) {
           const x = Math.round(p.x - size * .27), y = Math.round(p.y + 1);
           ctx.fillStyle = '#111024'; ctx.fillRect(x - 1, y - 1, size * .54 + 2, 4 * k + 2);
@@ -163,39 +208,58 @@ export function createStage(canvas: HTMLCanvasElement) {
         ctx.restore();
       } });
     }
-    const latest = [...recent].reverse();
     state.crew.forEach((id, row) => {
-      const p = crew(row);
-      const size = (id === 'captain' ? 92 : id === 'giant' ? 87 : 77) * (planning ? 1.1 : 1) * k;
-      const trigger = latest.find(e => (e.type === 'cast' || e.type === 'basic') && e.row === row && now - e.time <= .38);
-      const hurt = recent.find(e => e.type === 'harm' && e.hpLost && victim(e.to).y === p.y && now - e.time < .15);
-      const attacking = trigger?.type === 'basic' || trigger?.type === 'cast' && ['slash', 'shot', 'hook', 'anchor'].includes(trigger.cardId);
-      const pose = state.team.hp <= 0 ? 'down' : trigger ? attacking ? 'attack' : 'cast' : hurt ? 'hit' : 'idle';
+      const m = motions[row], p = m.feet;
+      const size = heights[id] * (planning ? 1.07 : 1) * k;
+      const hurt = latest.find(e => e.type === 'harm' && e.hpLost && victim(e.to) === p && now - e.time < .16);
+      const pose = hurt && m.action === 'idle' ? 'hit' : m.action;
       planes.push({ z: p.y, paint() {
         shadow(p, size);
-        light(ctx, p, size * .78, '#86e9ff', trigger ? .4 : .16, .31);
-        const age = trigger ? now - trigger.time : hurt ? now - hurt.time : time;
-        art.ally(ctx, id, p, size, pose, age, trigger?.type === 'cast' ? trigger.chain : 1);
+        const pos = { x: p.x - (hurt && !reduced ? k * 8 : 0), y: p.y - m.lift };
+        if (pose === 'run' && !muted) {
+          const sign = pos.x > anchors[row].x ? -1 : 1;
+          for (let i = 0; i < 4; i++) {
+            ctx.fillStyle = i % 2 ? '#d3efffaa' : '#e6506499';
+            ctx.fillRect(pos.x + sign * k * (18 + i * 6), pos.y - size * (.13 + i * .15), sign * k * (26 + i * 5), 2 * k);
+          }
+        }
+        if (m.strong && pose === 'windup' && !muted) light(ctx, p, size * .76, '#ffbd76', .33, .32);
+        art.ally(ctx, id, pos, size, pose, planning ? time : m.age);
         if (state.team.shield > 0) ellipse(ctx, p.x, p.y - size * .45, size * .42, size * .55, '#3995ea0d', '#6feaff91', k * 1.5);
       } });
     });
     planes.sort((a, b) => a.z - b.z).forEach(item => item.paint());
     for (const event of recent) effects.draw(g, event, now - event.time);
     art.foreground(ctx, state.encounter.area, w, h, reduced ? 0 : time);
-    for (const pop of numbers) {
+    // New hits take precedence. Reuse a free space above the target rather
+    // than covering another number or the jailer's warning with a minor hit.
+    const labels: Point[] = [];
+    ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+    for (const pop of [...numbers].reverse()) {
       const lift = (now - pop.at) / .71;
+      if (lift < 0) continue;
+      const min = 12 / camera.scale;
+      const size = Math.round(Math.max(min, Math.min(pop.high ? criticalSize : damageSize, (pop.high ? 24 : 18) * k)));
+      const atBoss = boss && Math.abs(pop.x - project(boss, boss.id).x) < k * 72;
+      const x = Math.max(50, Math.min(w - 50, pop.x + (atBoss ? 83 : 0) * k + (pop.lane - 1.5) * k * 8));
+      let y = pop.y - k * ((atBoss ? 97 : 69) + lift * 42);
+      for (let attempt = 0; attempt < 3; attempt++) {
+        if (!labels.some(p => Math.abs(x - p.x) < size * 2.4 && Math.abs(y - p.y) < size * 1.1)) break;
+        y -= size * 1.15;
+      }
+      if ((boss?.telegraph && atBoss && labels.length >= 1) || y < h * .28 || labels.some(p => Math.abs(x - p.x) < size * 2 && Math.abs(y - p.y) < size)) continue;
+      labels.push({ x, y });
       ctx.globalAlpha = Math.max(0, Math.min(1, 3 - lift * 3));
-      ctx.textAlign = 'center';
-      drawCanvasLabel(ctx, 'stage', pop.value, Math.min(w - 24, pop.x + (pop.lane - 1.5) * k * 14),
-        Math.max(45, pop.y - k * (64 + pop.lane * 15 + lift * 41)), {
-          size: Math.min(pop.high ? criticalSize : damageSize, Math.max(13, (pop.high ? 26 : 19) * k)),
-          color: pop.color, stroke: '#170b17', width: Math.max(2, 4 * k),
-        });
+      ctx.font = '700 ' + size + 'px ' + font;
+      ctx.strokeStyle = '#0c091a'; ctx.lineWidth = Math.max(3, size * .17);
+      ctx.fillStyle = pop.color;
+      ctx.strokeText(pop.value, x, y); ctx.fillText(pop.value, x, y);
     }
     ctx.globalAlpha = 1;
     if (boss?.telegraph && danger) warning(g, danger, boss, now);
     ctx.restore();
   }
 
-  return { clear, draw };
+  const ready = (area: BreakoutSnapshot['encounter']['area']) => Promise.all([art.ready(area), effects.ready()]);
+  return { clear, draw, tableau, ready };
 }

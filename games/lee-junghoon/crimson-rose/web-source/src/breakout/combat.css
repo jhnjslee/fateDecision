@@ -1,0 +1,89 @@
+
+/* Each crew member owns one bounded track. The only field calls are threats,
+   a broken chain, and the last reinforcement. */
+.rb-face-icon {
+  display:block; aspect-ratio:1; flex:none; overflow:hidden; image-rendering:pixelated;
+  background:#1c283a url('../assets/breakout/crew.png') var(--cx) var(--cy) / var(--crop) auto no-repeat;
+}
+.rb-face-icon[data-crew=captain] { background-color:#462131 }
+.rb-face-icon[data-crew=wanderer] { background-color:#0d4348 }
+.rb-face-icon[data-crew=diva] { background-color:#392348 }
+.rb-face-icon[data-crew=giant] { background-color:#4e3426 }
+.rb-sequence {
+  top:1.8dvh; left:50%; transform:translateX(-50%); white-space:nowrap; color:var(--cream);
+  padding:.5em 1.1em; font-size:var(--body); background:#0e182ee0; border-bottom:2px solid var(--brass);
+}
+.rb-sequence[data-tone=break] { color:var(--aqua); border-color:currentColor }
+.rb-danger[data-kind=raise] { background:#622326f2 }
+.rb-tracks {
+  position:absolute; inset:auto 0 0; height:var(--tracks); display:flex; justify-content:center;
+  gap:clamp(6px,1.1vw,24px); background:linear-gradient(#131c2a,#080e19); padding:clamp(6px,1.2dvh,16px) 2vw;
+}
+.rb-tracks::before { height:2px; background:#73593b; box-shadow:none }
+.rb-track {
+  position:relative; min-width:0; display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center;
+  gap:clamp(7px,1.2vw,20px); flex:1 1 0; max-width:min(calc(var(--tracks) * 3.85),33vw);
+  border-left:2px solid #445061; background:linear-gradient(90deg,#1d293a,#151e2e);
+  padding:clamp(3px,.4vh,8px) clamp(9px,1vw,24px);
+}
+.rb-track.rb-firing { border-color:#8cdfe9; background:linear-gradient(90deg,#163c51,#162333) }
+.rb-track.rb-firing[data-step='3'] { border-color:#ffcb71; background:linear-gradient(90deg,#4d2b26,#202336) }
+.rb-player { display:grid; align-items:center; justify-items:center; gap:3px; line-height:1.1 }
+.rb-player .rb-face-icon { width:min(calc(var(--tracks) * .49),5.5vw); box-shadow:0 0 0 1px #967758 }
+.rb-player b { font-size:var(--cap); color:var(--cream); white-space:nowrap }
+.rb-track-combo { height:100%; min-height:0; display:grid; grid-template-rows:minmax(0,1fr) 4px auto; gap:5px }
+.rb-play-cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-items:center; min-height:0 }
+.rb-play-card { position:relative; min-height:0; display:grid; place-items:center; height:100% }
+.rb-play-card .rb-icon {
+  width:auto; height:100%; max-height:calc(var(--tracks) * .45); aspect-ratio:1;
+  box-shadow:0 0 0 1px #748092; transition:transform .14s ease; opacity:.84;
+}
+.rb-play-card:not(:last-child)::after { content:'›'; position:absolute; left:100%; top:50%; transform:translate(-50%,-50%); color:#7c90a7; font-size:var(--heading) }
+.rb-play-card[data-silent] { opacity:.37 }
+.rb-played .rb-icon { box-shadow:0 0 0 1px var(--glint); opacity:1 }
+.rb-played::after { color:var(--aqua) !important }
+.rb-casting .rb-icon { transform:translateY(-2px); box-shadow:0 0 0 2px white,0 0 9px var(--glint); opacity:1 }
+[data-step='3'] .rb-casting .rb-icon { box-shadow:0 0 0 2px #ffda7b,0 0 13px #ffac47; transform:translateY(-2px) scale(1.06) }
+.rb-track .rb-meter { margin:0; height:100%; box-shadow:none; background:#485267 }
+.rb-track .rb-meter i { background:var(--aqua) }
+.rb-chain-report { display:flex; align-items:center; gap:4px; justify-content:space-between; color:#e5edf5; font-size:var(--cap); line-height:1.2; white-space:nowrap }
+.rb-chain-report b { overflow:hidden; text-overflow:ellipsis }
+.rb-chain-report small { font-size:var(--cap); color:#a5bfd0 }
+[data-step='3'] .rb-chain-report b { color:#ffdc90 }
+@media (max-height:540px) and (orientation:landscape) {
+  .rb-tracks { padding:5px 8px 4px; gap:6px }
+  .rb-track { max-width:285px; gap:6px; padding:2px 7px }
+  .rb-track-combo { gap:3px; grid-template-rows:minmax(0,1fr) 3px auto }
+  .rb-player .rb-face-icon { width:min(calc(var(--tracks) * .48),6vw) }
+  .rb-player b { font-size:var(--cap) }
+  .rb-sequence { top:7px; font-size:var(--cap) }
+  .rb-tracks[data-count='4'] .rb-chain-report small { display:none }
+  .rb-boss .rb-meter { margin-block:2px; height:4px }
+}
+@media (max-width:750px) and (orientation:landscape) {
+  .rb-track { max-width:245px }
+  .rb-chain-report small,.rb-tracks[data-count='4'] .rb-player b { display:none }
+  .rb-tracks[data-count='4'] .rb-play-card .rb-icon { max-height:3.7vw }
+  .rb-tracks[data-count='4'] .rb-player .rb-face-icon { width:4.5vw }
+  #breakout[data-wave='5'] .rb-sequence { left:9px; top:44px; transform:none }
+}
+@media (orientation:portrait) {
+  .rb-tracks { flex-direction:column; align-items:center; padding:7px 9px; gap:5px }
+  .rb-track { max-width:540px; flex:1 1 0; width:100%; min-height:0; gap:14px; padding:3px 12px }
+  .rb-player .rb-face-icon { width:min(4.9dvh,11vw) }
+  .rb-track-combo { grid-template-rows:minmax(0,1fr) 3px auto; gap:2px }
+  .rb-play-card .rb-icon { max-height:6dvh }
+  .rb-sequence { top:52px; left:10px; transform:none; font-size:var(--cap); padding:4px 8px }
+  #breakout[data-wave='5'] .rb-sequence { top:105px }
+  .rb-tracks[data-count='4'] .rb-player b { display:none }
+}
+
+@media (max-height:540px) and (orientation:landscape) {
+  .rb-boss,.rb-danger { width:31%; min-width:215px; right:1vw; gap:2px; padding:4px 7px }
+  .rb-boss { top:5px }
+  .rb-danger { top:45px }
+  .rb-boss-name,.rb-boss-name span:last-child,.rb-danger,.rb-danger b { font-size:var(--cap); line-height:1.12 }
+  .rb-boss .rb-meter,.rb-danger .rb-meter { height:3px; margin:2px 0 }
+  #breakout .rb-boss .raid-pixel { --icon-size:16px }
+  .rb-boss-name b { white-space:nowrap }
+}

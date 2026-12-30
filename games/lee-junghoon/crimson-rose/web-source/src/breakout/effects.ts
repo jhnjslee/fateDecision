@@ -1,3 +1,4 @@
+import { BASIC_CONTACT } from './motion';
 import { drawChain } from '../dungeon-prison';
 import type { BreakoutEvent, CardId, Point } from '../game/breakout';
 import { ellipse, light, sprite } from './stage-art';
@@ -83,8 +84,10 @@ export function createEffects() {
     if (!image?.naturalWidth || phase < 0 || phase >= 1) return;
     const [w, h, columns, count, x, y] = atlas[name];
     const index = Math.floor(phase * count);
+    if (name === 'lightning') { ctx.save(); ctx.globalCompositeOperation = 'screen'; }
     ctx.drawImage(image, index % columns * w, Math.floor(index / columns) * h, w, h,
       Math.round(p.x - x * k), Math.round(p.y - y * k), Math.round(w * k), Math.round(h * k));
+    if (name === 'lightning') ctx.restore();
   }
 
   function windup(g: Projection, cast: Cast, age: number) {
@@ -92,7 +95,7 @@ export function createEffects() {
     const id = cast.cardId, color = colors[id], elapsed = age / (cast.endsAt - cast.time);
     if (elapsed < 0 || elapsed > 1) return;
     const strong = cast.chain === 3;
-    const from = above(g.crew(cast.row), k * 45);
+    const from = above(g.crew(cast.row), k * 56);
     const local = id === 'ward' || id === 'remedy';
     const to = local ? g.crew(cast.row) : g.project(cast.to, cast.targetIds[0]);
     const chest = above(to, k * 30);
@@ -124,9 +127,12 @@ export function createEffects() {
       ctx.strokeStyle = '#bed7ee'; ctx.lineWidth = size * 7; ctx.stroke();
     } else if (id === 'lightning') {
       fx(ctx, 'lightning', elapsed * .28, to, size * 1.45);
-    } else if (!local) {
-      const origin = cast.chain === 1 ? from : above(g.project(cast.from), 30 * k);
-      const pos = path(origin, chest, elapsed, id === 'slash' ? 36 * k : 0);
+    } else if (id === 'water' || id === 'mist') {
+      const wave = path(g.crew(cast.row), to, elapsed);
+      fx(ctx, id, .08 + elapsed * .27, wave, size * .9);
+    } else if (!local && id !== 'slash') {
+      const origin = from;
+      const pos = path(origin, chest, elapsed);
       streak(ctx, path(origin, chest, Math.max(0, elapsed - .18)), pos, color, k * 2);
     }
   }
@@ -134,16 +140,16 @@ export function createEffects() {
   function impact(g: Projection, event: Impact, age: number) {
     const { ctx, k, muted, project, crew } = g;
     const id = event.cardId;
-    const from = above(crew(event.row), k * 44);
-    const to = id === 'ward' || id === 'remedy' ? crew(event.row) : project(event.to);
+    const from = above(crew(event.row), k * 54);
+    const to = id === 'ward' || id === 'remedy' ? crew(event.row) : project(event.to, id === 'shot' ? undefined : event.targetIds[0]);
     const chest = above(to, k * 32);
     const strong = event.chain === 3;
     const amp = strong ? 1.33 : event.synergy ? 1.12 : .91;
     const scale = k * amp * (muted ? .83 : 1);
     const color = colors[id];
     ctx.save();
-    if (muted) ctx.globalAlpha *= .7;
-    if (!muted) light(ctx, chest, scale * 115, color, .4 - age * 1.5);
+    if (muted) ctx.globalAlpha *= .52;
+    if (!muted && (strong || event.synergy)) light(ctx, chest, scale * 95, color, .32 - age * 1.3);
     if (strong && age < .36) {
       const radius = k * (28 + age * 315);
       ctx.save();
@@ -178,12 +184,12 @@ export function createEffects() {
           if (id === 'shot') {
             streak(ctx, from, above(project(event.handoff), 32 * k), '#ffd279', 5 * scale);
           } else {
-            for (const hit of event.hits.slice(0, 7)) streak(ctx, from, above(project(hit, hit.enemyId), 31 * k), '#ff9a5a', 2.4 * scale);
+            for (const hit of event.hits.slice(0, muted ? 3 : 6)) streak(ctx, from, above(project(hit, hit.enemyId), 31 * k), '#ff9a5a', 2.4 * scale);
           }
         }
         break;
       case 'water':
-        fx(ctx, 'water', .14 + age / .72, { x: to.x + (age - .15) * 90 * k, y: to.y }, scale * 1.4);
+        fx(ctx, 'water', .31 + age / .77, { x: to.x + (age - .15) * 90 * k, y: to.y }, scale * 1.4);
         break;
       case 'mist': fx(ctx, 'mist', age / .68, to, scale * 1.66); break;
       case 'poison': fx(ctx, 'poison', .06 + age / .72, to, scale * 1.46); break;
@@ -214,17 +220,35 @@ export function createEffects() {
       case 'cast': windup(g, event, age); break;
       case 'impact': impact(g, event, age); break;
       case 'basic': {
-        if (age > .19) break;
+        if (age > BASIC_CONTACT + .19) break;
         const point = project(event.to, event.hits[0]?.enemyId);
-        fx(ctx, 'spark', age / .19, above(point, k * 13), k * .58);
-        if (event.style === 'projectile' && age < .07) {
-          line(ctx, above(g.crew(event.row), k * 43), above(point, 29 * k), '#ffe1aa', 1.5 * k);
+        const flight = age / BASIC_CONTACT;
+        if (event.style === 'projectile' && flight < 1) {
+          const from = above(g.crew(event.row), k * 48), to = above(point, k * 28);
+          const color = event.crewId === 'diva' ? '#ffafc5' : '#84e6ff';
+          streak(ctx, path(from, to, Math.max(0, flight - .14)), path(from, to, flight), color, k * 1.7);
+        }
+        fx(ctx, 'spark', (age - BASIC_CONTACT) / .19, above(point, k * 13), k * .58);
+        break;
+      }
+      case 'break': {
+        const pos = project(event.position, event.enemyId);
+        fx(ctx, 'ground', age / .66, pos, k * 1.4);
+        if (!g.muted && age < .58) {
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, 2 - age * 3.45);
+          for (let n = -3; n <= 3; ++n) {
+            ctx.save();
+            ctx.translate(pos.x + n * age * k * 88, pos.y - k * (70 + age * (220 + n * 18) - 645 * age * age));
+            ctx.rotate(n * .57 + 9 * age);
+            ctx.lineWidth = 3 * k; ctx.strokeStyle = '#c2f6ff';
+            ctx.strokeRect(-4 * k, -8 * k, 8 * k, 16 * k);
+            ctx.restore();
+          }
+          ctx.restore();
         }
         break;
       }
-      case 'break':
-        fx(ctx, 'ground', age / .66, project(event.position, event.enemyId), k * 1.41);
-        break;
       case 'harm': {
         if (age > .34) break;
         const dest = g.victim(event.to);
@@ -242,5 +266,5 @@ export function createEffects() {
       }
     }
   }
-  return { draw };
+  return { draw, ready: () => Promise.all([...images.values()].map(image => image.decode())) };
 }

@@ -1,0 +1,66 @@
+import type { CrewId, EnemyKind, EnemySnapshot, Point } from '../game/breakout';
+import type { cameraFrame } from './viewport';
+
+type Viewport = ReturnType<typeof cameraFrame>;
+export const heights: Record<EnemyKind | CrewId, number> = {
+  captain: 103, giant: 112, wanderer: 95, diva: 93, guard: 58, archer: 56, charger: 63,
+  shield: 69, prisoner: 61, jailer: 145,
+};
+
+// These slots are visual only. Card row indices and the targeting routines in
+// the simulation always refer to the same crew, even when facing is reordered.
+export function formation(crew: readonly CrewId[], camera: Viewport, planning: boolean): Point[] {
+  const { w, h, span, left } = camera;
+  const close = crew.filter(id => id === 'captain' || id === 'giant');
+  const far = crew.filter(id => !close.includes(id as 'captain' | 'giant'));
+  const narrow = w < 1500;
+  return crew.map(id => {
+    const front = id === 'captain' || id === 'giant';
+    const rank = front ? close : far;
+    const i = rank.indexOf(id);
+    const y = rank.length === 1 ? (crew.length === 2 && far.length ? (front ? .812 : .682) : .762)
+      : rank.length === 2 ? (i === 0 ? .655 : .888) : [.647, .764, .895][i];
+    const lateral = crew.length === 1 ? .32 : front ? .337 : .188;
+    const x = lateral - (planning ? .046 : 0) - (narrow ? .041 : 0) + (i % 2 ? -.016 : .014);
+    return { x: Math.round(left + span * x), y: Math.round(h * y) };
+  });
+}
+
+export function projectField(view: Viewport, point: Point): Point {
+  const { left, span, h } = view;
+  return { x: left + span * (.27 + .562 * point.x), y: h * (.585 + .346 * point.y) };
+}
+
+type Placement = Point & { id: number; scale: number; kind: EnemyKind };
+// Overlapping hit circles are legal in the simulation. Separate feet in the
+// presentation only, then use those same anchors for bars, blades and effects.
+export function distribute(enemies: readonly EnemySnapshot[], view: Viewport, k: number) {
+  const { left, span, h } = view;
+  const points: Placement[] = enemies.map(e => {
+    const p = projectField(view, e);
+    const scale = heights[e.kind] * k * (.88 + e.y * .22);
+    return { id: e.id, kind: e.kind, x: p.x, y: p.y, scale };
+  });
+  for (let round = 0; round < 9; ++round) {
+    for (let i = 0; i < points.length; i++) {
+      const a = points[i];
+      for (let j = 0; j < i; j++) {
+        const b = points[j];
+        const dx = a.x - b.x || (a.id % 2 ? 1 : -1);
+        const dy = (a.y - b.y) * 1.35 || ((a.id + b.id) % 2 ? 1 : -1);
+        const gap = (a.scale + b.scale) * (span < 1500 ? .32 : .416);
+        const distance = Math.hypot(dx, dy);
+        if (distance >= gap) continue;
+        const push = (gap - distance) * .53 / distance;
+        const wa = a.kind === 'jailer' ? .14 : b.kind === 'jailer' ? 1.86 : 1;
+        a.x += dx * push * wa; b.x -= dx * push * (2 - wa);
+        a.y += dy / 1.35 * push * wa; b.y -= dy / 1.35 * push * (2 - wa);
+      }
+    }
+    for (const p of points) {
+      p.x = Math.max(left + span * .387, Math.min(left + span * .94 - p.scale * .19, p.x));
+      p.y = Math.max(h * .605, Math.min(h * .923, p.y));
+    }
+  }
+  return new Map(points.map(p => [p.id, p]));
+}

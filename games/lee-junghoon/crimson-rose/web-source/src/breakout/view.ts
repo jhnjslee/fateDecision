@@ -1,8 +1,9 @@
+import { survivors } from './scout';
 import { heroPortrait } from '../dungeon-hero-art';
 import { pixelIcon } from '../dungeon-icons';
 import { CARDS, CREW, ENCOUNTERS, previewBoard } from '../game/breakout';
 import type { BreakoutSnapshot, CardId, CrewId, RecruitId, Reward } from '../game/breakout';
-import { cardText, crewRole, icon, skillName, tabletop, tint } from './cards';
+import { face, cardText, crewRole, icon, skillName, tabletop, tint } from './cards';
 
 export interface RecordBook {
   defeated: number;
@@ -29,12 +30,9 @@ export function clock(seconds: number): string {
   return [Math.floor(seconds / 60), Math.floor(seconds % 60)].map(value => String(value).padStart(2, '0')).join(':');
 }
 
-const orders = [
-  ['간수들이 눈치챘어. 문을 뚫자!', '감옥의 경비병과 탈옥수'],
-  ['방패 뒤를 노려. 궁수부터 잡는다!', '방패병 뒤에 숨은 궁수'],
-  ['기병이 몰려온다. 발을 묶어!', '돌격병의 전열 돌파'],
-  ['성문만 열면 바다가 보여.', '방패병과 궁수의 협공'],
-  ['저 쇠사슬을 끊으면 빈틈이 생겨.', '쇠갈고리 · 관통탄 · 닻으로 사슬 파괴'],
+const threats = [
+  '감옥의 경비병과 탈옥수', '방패병 뒤에 숨은 궁수', '돌격병의 전열 돌파',
+  '방패병과 궁수의 협공', '쇠갈고리 · 관통탄 · 닻으로 사슬 파괴',
 ];
 
 export function hud(state: BreakoutSnapshot, speed: number): string {
@@ -62,24 +60,24 @@ export function hud(state: BreakoutSnapshot, speed: number): string {
 }
 
 export function planning(state: BreakoutSnapshot): string {
-  const [quote, threat] = orders[state.wave - 1];
+  const threat = threats[state.wave - 1];
   return `<div class="rb-brief">
-    <div class="rb-speech"><span id="rb-quote">${quote}</span></div>
-    <div class="rb-threat">${pixelIcon(state.wave === 5 ? 'boss' : 'sword')}<span>${threat}</span></div>
+    <div class="rb-speech" id="rb-quote" hidden></div>
+    <button type="button" class="rb-threat" data-rb="enemies">${pixelIcon(state.wave === 5 ? 'boss' : 'sword')}<span>${threat}</span> ›</button>
   </div>${tabletop(state)}`;
 }
 
 function tracker(state: BreakoutSnapshot, id: CrewId, row: number): string {
   const live = previewBoard(state.board).rows[row].chain;
   return `<div class="rb-track" data-track="${row}">
-    <div class="rb-player">${heroPortrait(id, true)}<b>${CREW[id].name}</b></div>
+    <div class="rb-player">${face(id)}<b>${CREW[id].name}</b></div>
     <div class="rb-track-combo">
       <div class="rb-play-cards">
         ${state.board[row].slots.map((item, c) => `<span class="rb-play-card" data-pulse="${row}-${c}" ${live.includes(c) ? '' : 'data-silent'}
-          style="${item ? tint(item) : ''}">${item ? `${icon(item)}<b>${skillName(state, item)}</b>` : '─'}</span>`).join('')}
+          aria-label="${item ? skillName(state, item) : ''}" style="${item ? tint(item) : ''}">${item ? icon(item) : '─'}</span>`).join('')}
       </div>
       <div class="rb-meter"><i data-charge="${row}"></i></div>
-      <div class="rb-chain-report" data-chain="${row}">${live.length ? '연쇄 준비' : '기본 공격'}</div>
+      <div class="rb-chain-report"><b data-chain="${row}">${live.length ? '연쇄 준비' : '기본 공격'}</b><small data-combo-total="${row}"></small></div>
     </div>
   </div>`;
 }
@@ -94,7 +92,7 @@ export function battleView(state: BreakoutSnapshot): string {
       </div>
       <div class="rb-danger" role="status" hidden><b id="rb-danger-title"></b><span id="rb-danger-sub"></span>
         <div class="rb-meter"><i id="rb-chain-hp"></i></div></div>
-      <div class="rb-sequence" id="rb-sequence" aria-live="off"></div>
+      <div class="rb-sequence" id="rb-sequence" hidden aria-live="off"></div>
     </div><div class="rb-tracks" data-count="${state.crew.length}">${state.crew.map((id, i) => tracker(state, id, i)).join('')}</div>`;
 }
 
@@ -145,7 +143,8 @@ export function rewards(state: BreakoutSnapshot): string {
 export function result(state: BreakoutSnapshot, record: RecordBook): string {
   const victory = state.phase === 'victory';
   const timedOut = state.lastBattle?.reason === 'timeout';
-  const advice = state.wave === 5 ? '쇠갈고리와 관통탄을 엇갈려 발동해 철구를 끊어 보세요.'
+  const advice = timedOut && state.enemies.length && !state.enemies.some(e => e.kind === 'jailer') ? survivors(state)
+    : state.wave === 5 ? '쇠갈고리와 관통탄을 엇갈려 발동해 철구를 끊어 보세요.'
     : state.wave === 1 ? '쇠갈고리로 모은 뒤 화약통으로 한꺼번에 태워 보세요.'
       : '동료의 줄을 채우고 같은 속성끼리 세로로 맞춰 보세요.';
   return `<section class="rb-overlay rb-result" aria-labelledby="rb-result-title">
@@ -178,7 +177,7 @@ export const guide = `<div class="rb-guide">
   <b>표적 물려주기</b>
   <span>관통탄이 후열까지 닿으면 다음 공격도 그곳에서 시작합니다. 화약통 앞에 강철을 놓아 폭발을 넓히세요.</span>
   <b>세로로 공명하기</b>
-  <span>동료의 카드도 서로 바꿀 수 있습니다. 같은 열에 같은 속성을 두 장 맞추면 +18%, 세 장이면 +30%입니다.</span>
+  <span>동료의 카드도 서로 바꿀 수 있습니다. 같은 열에 같은 속성이 두 장이면 +18%, 세 장이면 +30%입니다. 끊긴 카드는 제외됩니다.</span>
   <b>카드 옮기기</b>
   <span>카드를 고른 뒤 칸을 누르거나 끌어 놓으세요. 두 칸을 차례로 누르면 교환합니다. ‘손패로’는 한 장, ‘회수’는 전부 돌려놓습니다.</span>
 </div>`;

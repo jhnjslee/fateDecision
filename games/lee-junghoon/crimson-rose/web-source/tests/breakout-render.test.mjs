@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict';
+import { after, test } from 'node:test';
+import { createServer } from 'vite';
+
+const vite = await createServer({
+  configFile: false, optimizeDeps: { noDiscovery: true, include: [] },
+  server: { middlewareMode: true, hmr: false, ws: false },
+});
+after(() => vite.close());
+const { cameraFrame, layoutFor, backdropFrame } = await vite.ssrLoadModule('/src/breakout/viewport.ts');
+const { formation, distribute } = await vite.ssrLoadModule('/src/breakout/formation.ts');
+const { actorMotion, hitStop } = await vite.ssrLoadModule('/src/breakout/motion.ts');
+
+test('desktop composition and ground line survive pixel density and phone rotation', () => {
+  for (const [width, height] of [[1280, 720], [1920, 1080], [2560, 1440], [844, 302], [393, 680], [568, 320]]) {
+    const { tracks, top } = layoutFor(width, height, 3);
+    const space = height - tracks - top;
+    const frame = cameraFrame(width, space, false, 1);
+    const dense = cameraFrame(width, space, false, 3);
+    assert.equal(dense.w, frame.w);
+    assert.equal(dense.h, frame.h);
+    assert.equal(frame.pixelWidth, width);
+    if (width >= 1280) assert.ok(Math.abs(frame.w - 1920) < .001);
+    for (const line of [496, 452, 477]) {
+      const rect = backdropFrame(frame.w, frame.h, 1942, 809, line / 809, .56);
+      assert.ok(Math.abs(rect.width / rect.height - 1942 / 809) < 1e-6);
+      assert.ok(Math.abs(rect.y + rect.height * line / 809 - frame.h * .56) < .01);
+      assert.ok(rect.x <= .01 && rect.y <= .01 && rect.height + rect.y >= frame.h - .01);
+    }
+    for (let count = 1; count <= 4; count++) {
+      const crew = ['captain', 'wanderer', 'diva', 'giant'].slice(0, count);
+      const anchors = formation(crew, frame, false);
+      assert.equal(new Set(anchors.map(({ x, y }) => x + '-' + y)).size, count);
+      for (const p of anchors) assert.ok(p.x > 0 && p.x < frame.w * .46 && p.y > frame.h * .56 && p.y < frame.h);
+    }
+  }
+});
+
+test('overlapping feet separate in the view and never change combat coordinates', () => {
+  const enemies = Array.from({ length: 9 }, (_, id) => Object.freeze({ id, kind: 'guard', x: .68, y: .5 }));
+  const positions = distribute(enemies, cameraFrame(1280, 557, false), 1.94);
+  assert.equal(positions.size, 9);
+  assert.equal(new Set([...positions.values()].map(p => Math.round(p.x) + '/' + Math.round(p.y))).size, 9);
+});
+
+test('melee moves to contact and recovers, ranged stays behind, basic hits never shake the camera', () => {
+  const home = { x: 550, y: 650 };
+  const target = { x: 1250, y: 590 };
+  const cast = { type: 'cast', row: 0, column: 2, chain: 3, time: 1, endsAt: 1.3, cardId: 'slash', to: target, targetIds: [1] };
+  const motion = (at, cardId = 'slash') => actorMotion(0, 'captain', home, [{ ...cast, cardId }], () => target, at, 2, false, false);
+  assert.ok(motion(1.1).feet.x > home.x);
+  assert.equal(motion(1.3).action, 'attack');
+  assert.ok(Math.abs(motion(1.3).feet.x - target.x) < 145);
+  assert.deepEqual(motion(1.68).feet, home);
+  assert.ok(Math.abs(motion(1.3, 'shot').feet.x - home.x) < 50);
+  assert.equal(hitStop([{ type: 'basic' }]), 0);
+  assert.ok(hitStop([{ type: 'break' }]) > 0);
+});

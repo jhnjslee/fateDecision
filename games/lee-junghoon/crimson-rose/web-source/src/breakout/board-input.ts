@@ -1,5 +1,6 @@
+import { compare, rails, reading } from './links';
 import { CARDS, CREW, ELEMENT_NAMES, previewBoard, type BreakoutRun, type BreakoutSnapshot } from '../game/breakout';
-import { HAND_SIZE, cardText, icon, linkContent, projectedBoard, sameSlot, slotContent, slotOf, tips, type Pick, type Slot } from './cards';
+import { HAND_SIZE, cardText, icon, linkContent, projectedBoard, sameSlot, skillName, slotContent, slotOf, tips, type Pick, type Slot } from './cards';
 import type { DungeonCue } from '../dungeon-sound';
 
 interface Options {
@@ -14,6 +15,14 @@ export function bindBoard(root: HTMLElement, options: Options) {
   let drag: { id: number; x: number; y: number; item: Pick; ghost?: HTMLElement } | undefined;
   let suppressClick = false;
   let page = 0;
+  let redraw = 0;
+  const scheduleRails = (view: ReturnType<typeof previewBoard>) => {
+    cancelAnimationFrame(redraw);
+    redraw = requestAnimationFrame(() => { if (inPlan()) rails(root, view); });
+  };
+  new ResizeObserver(() => {
+    if (inPlan()) scheduleRails(previewBoard(options.run().snapshot().board));
+  }).observe(root);
   let hovered: HTMLElement | null = null;
   const inPlan = () => root.dataset.phase === 'planning' && !root.hidden && !root.querySelector('dialog[open]');
   const button = (e: EventTarget | null) => e instanceof Element ? e.closest<HTMLElement>('[data-card], [data-slot]') : null;
@@ -47,6 +56,9 @@ export function bindBoard(root: HTMLElement, options: Options) {
     const projected = pick && over && !sameSlot(over, pick.origin) ? projectedBoard(state.board, pick, over) : state.board;
     const info = previewBoard(projected);
     const links = info.rows.flatMap(row => row.links.map(edge => edge.synergy).filter(s => s !== null));
+    scheduleRails(info);
+    get('#rb-reading').innerHTML = reading(state, info, active, over);
+    get('[data-rb=detail]').hidden = !pick;
     const hand = get('.rb-hand');
     hand.dataset.return = String(!!pick?.origin);
     get('[data-rb=take]').hidden = !pick?.origin;
@@ -58,15 +70,15 @@ export function bindBoard(root: HTMLElement, options: Options) {
       card.setAttribute('aria-pressed', String(pick?.hand === Number(card.dataset.hand)));
     });
     let advice = tips(state, info);
-    let forecast = links.length ? [...new Set(links.map(link => link.name))].join('　✦　')
-      : state.canStart ? '연쇄 준비 완료' : '빈칸을 만나면 발동이 멈춥니다';
+    let forecast = links.length ? [...new Set(links.map(link => link.name))].join(' · ')
+      : state.canStart ? '연쇄 준비 완료' : '';
     if (active) {
       const card = CARDS[active.id];
-      advice = card.description;
+      advice = cardText[active.id][1] + ' · ' + cardText[active.id][2];
       const place = active.origin;
       const step = place ? info.rows[place.row].chain.indexOf(place.column) : -1;
-      const status = pick ? '놓을 칸을 선택하세요' : place ? ['시작', '연계', '마무리'][step] ?? '끊김' : cardText[active.id][0];
-      forecast = `${card.name} · ${ELEMENT_NAMES[card.element]} · ${status}`;
+      const status = pick ? '모든 선원 사용' : place ? ['시작', '연계', '마무리'][step] ?? '끊김' : cardText[active.id][0];
+      forecast = `${CREW[card.crewId].name} · ${card.name} · ${ELEMENT_NAMES[card.element]} · ${status}`;
     }
     const hits = new Set<string>();
     if (pick && over && projected !== state.board) {
@@ -78,13 +90,11 @@ export function bindBoard(root: HTMLElement, options: Options) {
       const resonance = info.resonances.find(entry => entry.column === c && entry.rows.includes(r));
       resonance?.rows.forEach(index => hits.add(`${index}-${c}`));
       const match = near.find(edge => edge.synergy)?.synergy;
-      const old = state.board[r].slots[c];
-      const details = [old ? pick.origin ? '맞교환' : `${CARDS[old].name} 회수` : CREW[row.crewId].name,
-        chain.includes(c) ? chain.length === 3 ? '3연쇄 마무리' : `${chain.length}장 발동` : '발동 끊김',
-        ...near.map(edge => edge.synergy?.name), resonance ? '세로 공명' : ''];
-      forecast = details.filter(Boolean).join(' · ');
-      if (!chain.includes(c)) advice = '앞 카드와 빈칸을 남기면 발동하지 않아요.';
-      else if (match || resonance) advice = match?.description ?? resonance!.description;
+      const diff = compare(state, info, over, pick.id);
+      forecast = diff.change;
+      const step = chain.indexOf(c);
+      advice = !chain.includes(c) ? '빈칸 뒤는 발동하지 않아요.'
+        : diff.delta || match?.name || resonance?.description || ['시작', '연계', '마무리'][step];
     }
     for (const node of root.querySelectorAll<HTMLElement>('[data-slot]')) {
       const slot = slotOf(node);
@@ -96,18 +106,22 @@ export function bindBoard(root: HTMLElement, options: Options) {
       const origin = sameSlot(slot, pick?.origin);
       const possible = !!pick && !origin;
       const bonus = info.resonances.find(entry => entry.column === column && entry.rows.includes(row));
-      const suggest = !over && active && !original && (() => {
-        const potential = previewBoard(projectedBoard(state.board, active, slot));
-        return potential.rows[row].links.some(edge => (edge.from === column || edge.to === column) && edge.synergy)
-          || potential.resonances.some(entry => entry.column === column && entry.rows.includes(row));
-      })();
+      const potential = !over && active && !origin ? previewBoard(projectedBoard(state.board, active, slot)) : null;
+      const vertical = potential?.resonances.some(entry => entry.column === column && entry.rows.includes(row));
+      const suggest = potential?.rows[row].links.some(edge => (edge.from === column || edge.to === column) && edge.synergy);
+      node.classList.toggle('rb-can-resonate', !!vertical);
       node.classList.toggle('rb-origin', origin);
       node.classList.toggle('rb-valid', possible);
       node.classList.toggle('rb-target', possible && sameSlot(over, slot));
       node.classList.toggle('rb-lit', hits.has(node.dataset.slot!) || !!suggest);
       node.classList.toggle('rb-prompt', !active && !original && !info.rows[row].chain.length && column === 0);
       node.dataset.muted = String(idle);
+      node.dataset.resonance = String(!!bonus);
+      node.setAttribute('aria-pressed', String(origin));
       node.dataset.filled = String(!!id);
+      const step = info.rows[row].chain.indexOf(column);
+      const label = id ? `${skillName(state, id)} · ${['시작', '연계', '마무리'][step] ?? '끊김'}` : '비어 있음';
+      node.setAttribute('aria-label', `${CREW[info.rows[row].crewId].name} ${column + 1}번 칸 ${label}`);
       const stamp = [id, idle, ghost].join('.');
       if (node.dataset.view !== stamp) {
         node.querySelector('.rb-socket')!.innerHTML = slotContent(state, id, column, idle);
@@ -236,10 +250,11 @@ export function bindBoard(root: HTMLElement, options: Options) {
   for (const event of ['pointermove', 'focusin']) root.addEventListener(event, e => {
     if (drag || !inPlan() || (e instanceof PointerEvent && e.pointerType === 'touch')) return;
     const target = button(e.target);
+    if (!target && e instanceof FocusEvent) { preview(); return; }
     if (!target || (e instanceof FocusEvent && !target.matches(':focus-visible'))) return;
     if (e instanceof PointerEvent && hovered === target) return;
     hovered = target;
-    if (pick && target.dataset.slot) preview(slotOf(target));
+    if (pick) preview(target.dataset.slot ? slotOf(target) : undefined);
     else if (!pick) preview(undefined, itemOf(target, options.run().snapshot()));
   });
   root.addEventListener('pointerout', e => {

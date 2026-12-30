@@ -44,6 +44,10 @@ const PACKS: readonly (readonly Pack[])[] = [
     { at: 25.1, groups: [['prisoner', 3], ['guard', 4], ['shield', 3], ['archer', 3], ['charger', 3]] }],
 ];
 
+export function reinforcements(wave: number) {
+  return PACKS[wave - 1].map(pack => ({ at: pack.at, groups: pack.groups.map(([kind, count]) => ({ kind, count })) }));
+}
+
 interface BasicAttack {
   style: 'strike' | 'projectile';
   power: number;

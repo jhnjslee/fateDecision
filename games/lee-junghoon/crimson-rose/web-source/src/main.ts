@@ -222,7 +222,7 @@ window.addEventListener('keydown', (event) => {
   if (page === 'breakout') { breakout.handleKey(event); return; }
   if (page === 'title') {
     if (document.activeElement instanceof HTMLButtonElement && (event.key === ' ' || event.key === 'Enter')) return;
-    if (event.repeat || ['Tab', 'Escape', 'Shift', 'Control', 'Meta', 'Alt'].includes(event.key)) return;
+    if (/^F\d+$/.test(event.key) || event.repeat || ['Tab', 'Escape', 'Shift', 'Control', 'Meta', 'Alt'].includes(event.key)) return;
     event.preventDefault();
     showPage('breakout');
     return;
