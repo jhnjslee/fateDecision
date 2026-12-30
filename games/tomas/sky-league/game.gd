@@ -24,7 +24,23 @@ var save_path="user://tomas/sky-league/season.cfg"
 var l=League.new()
 var font=SystemFont.new()
 var page=-1
+const CRESTS=preload("assets/crests.svg")
+const CITIES=["왕도 아르덴","장미 평원 로제아","푸른 항구 마레아","은빛 산맥 노르딘","고대 숲 엘도르","태양 사막 솔라크","검은 언덕 코르빈","안개 호수 루미아","구항구 브릭스","설원 도시 프리엔"]
+const TRAITS=[
+	"검증된 주전과 장기 계약을 맺고\n첫 시즌부터 우승에 도전합니다.",
+	"주전과 유스에 고르게 투자해\n꾸준히 상위권을 노립니다.",
+	"패스와 마무리가 좋은 공격수로\n상대 골문을 끊임없이 두드립니다.",
+	"골키퍼와 타격수를 중심으로\n상대의 득점 기회를 차단합니다.",
+	"아카데미와 코치에 투자해\n유스 선수를 주전으로 키웁니다.",
+	"빠른 가속과 날렵한 방향 전환으로\n상대 수비의 뒷공간을 파고듭니다.",
+	"판단력과 팀워크를 바탕으로\n상대 전술의 빈틈을 공략합니다.",
+	"스카우트 보고서를 활용해\n저평가된 선수를 찾아냅니다.",
+	"자유 계약 선수와 베테랑을 영입해\n한정된 예산을 효율적으로 씁니다.",
+	"신인을 저렴하게 영입하고 키워\n이적료로 다음 세대에 투자합니다."
+]
 var chosen=0
+var draft_seed=-1
+var forecast_order=[]
 var select=0
 var pick=0
 var offset=0
@@ -61,6 +77,11 @@ func load_game() -> void:
 	open(0)
 
 func open(id:int) -> void:
+	if id==-2 and page!=-3:
+		draft_seed=randi()%10000000
+		var preview=League.new()
+		preview.start(0,draft_seed)
+		forecast_order=preview.forecast_order()
 	page=id
 	detail_group=-1
 	note=""
@@ -98,7 +119,7 @@ func act(action:String,i:int) -> void:
 		"resume":load_game()
 		"club":chosen=i
 		"start":
-			l.start(chosen,randi()%10000000)
+			l.start(chosen,draft_seed if draft_seed>=0 else randi()%10000000)
 			open(0)
 			save_game()
 		"detail":detail_group=i
@@ -196,9 +217,8 @@ func button(title:String,x:int,y:int,w:int,h:int,action:String,i:int=0,hot:bool=
 	buttons.append([r,action,i])
 
 func badge(id:int,x:int,y:int,r:int) -> void:
-	var c=Color(COLORS[id])
-	draw_colored_polygon(PackedVector2Array([Vector2(x-r,y-r),Vector2(x+r,y-r),Vector2(x+r,y+3),Vector2(x,y+r+4),Vector2(x-r,y+3)]),c)
-	label("ABCDEFGHIJ"[id],x-r,y-r+1,r+2,BG,2*r)
+	var region=Rect2((id%5)*240,int(id/5.0)*240,240,240)
+	draw_texture_rect_region(CRESTS,Rect2(x-r,y-r,2*r,2*r),region)
 
 func _draw() -> void:
 	buttons=[]
@@ -265,15 +285,26 @@ func welcome() -> void:
 			var x=55+(i%2)*391
 			var y=137+int(i/2.0)*92
 			button("",x,y,376,79,"club",i,chosen==i)
-			badge(i,x+43,y+38,22)
-			label(League.CLUBS[i],x+86,y+11,21,BG if chosen==i else TEXT)
-			label(League.STYLE[i],x+86,y+43,16,BG if chosen==i else DIM)
+			badge(i,x+44,y+39,32)
+			label(League.CLUBS[i],x+91,y+9,22,BG if chosen==i else TEXT)
+			label(CITIES[i],x+91,y+43,16,BG if chosen==i else DIM)
+			if chosen==i:
+				draw_polyline(PackedVector2Array([Vector2(x+342,y+31),Vector2(x+350,y+39),Vector2(x+342,y+47)]),BG,3)
+		var accent=Color(COLORS[chosen])
 		box(853,137,370,447,PANEL)
-		badge(chosen,1038,232,50)
-		label(League.CLUBS[chosen],853,310,29,TEXT,370)
-		label("정규팀 15명   /   유스 10명",853,371,18,DIM,370)
-		label("자체 육성 4명   ·   첫 시즌",853,405,18,MINT,370)
-		button("계약하고 시작",878,490,320,65,"open" if backup else "start",-3,true)
+		box(853,137,370,4,accent)
+		draw_circle(Vector2(1038,212),64,Color(accent,.10))
+		badge(chosen,1038,212,61)
+		label(League.CLUBS[chosen],853,274,28,TEXT,370)
+		label(CITIES[chosen],853,314,17,DIM,370)
+		box(876,351,324,49,BG)
+		label("시즌 예상 순위",895,364,16,DIM)
+		label("%d위  /  10팀"%(forecast_order.find(chosen)+1),1061,361,19,GOLD,132)
+		label(League.STYLE[chosen],853,410,19,accent,370)
+		var lines=TRAITS[chosen].split("\n")
+		for j in 2:label(lines[j],853,443+j*23,16,TEXT,370)
+		button("계약하고 시작",878,509,320,55,"open" if backup else "start",-3,true)
+		label("예상 순위는 개막 전 선발 7명의 포지션별 능력으로 계산합니다.",423,641,16,DIM,800)
 		button("뒤로",55,628,170,46,"open",-1)
 		if page==-3:
 			buttons.clear()

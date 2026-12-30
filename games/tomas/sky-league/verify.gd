@@ -81,7 +81,25 @@ func run() -> void:
 	await process_frame
 	await process_frame
 	shot("welcome")
+	p.open(-2)
+	var predicted=p.forecast_order.duplicate()
+	for i in 10:
+		p.act("club",i)
+		assert(i in predicted and p.forecast_order==predicted)
+		var test=League.new()
+		test.start(i,p.draft_seed)
+		assert(test.forecast_order()==predicted)
+	p.act("club",3)
+	await process_frame
+	await process_frame
+	shot("clubs")
+	p.open(-3)
+	p.open(-2)
+	assert(p.forecast_order==predicted)
+	p.act("club",0)
 	p.act("start",0)
+	assert(p.l.forecast_order()==predicted)
+	print("CRESTS PASS")
 	for i in 6:
 		p.open(i)
 		await process_frame

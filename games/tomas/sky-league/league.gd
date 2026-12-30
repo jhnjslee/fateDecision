@@ -347,3 +347,14 @@ func offseason() -> void:
 
 func staff_pay() -> int:
 	return 600*(s.staff[0]+s.staff[1])
+
+func forecast_order() -> Array:
+	var power=[]
+	for roster in s.teams:
+		var score=0
+		for i in 7:
+			score+=Season.skill(roster[i],SLOT[i])*4+Season.skill(roster[i],5)
+		power.append(score)
+	var ids=range(CLUBS.size())
+	ids.sort_custom(func(a:int,b:int) -> bool:return power[a]>power[b] if power[a]!=power[b] else a<b)
+	return ids
