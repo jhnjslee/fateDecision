@@ -80,8 +80,8 @@
   {
     "title": "붉은장미해적단",
     "developer": "이정훈",
-    "updated_at": "2026-12-28",
-    "description": "해적선에서 출항해 생존 전투와 던전 오토배틀에 도전하세요.",
+    "updated_at": "2026-12-30",
+    "description": "감옥에서 동료를 모으고 카드를 배치해 연쇄 공격으로 길을 여는 던전 오토배틀.",
     "web_url": "https://crimson-rose-playtest.pages.dev/",
     "local_web_path": "web-games/crimson-rose/index.html",
     "cover": "res://games/lee-junghoon/crimson-rose/assets/cover.webp",

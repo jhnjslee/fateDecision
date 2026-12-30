@@ -2,6 +2,12 @@
 
 [프로젝트 README](../README.md) · [게임 기획](game-design.md)
 
+## 감옥 탈출 카드와 스킬
+
+- [카드 도감](../src/assets/breakout/cards.png)은 이 프로젝트를 위해 OpenAI 이미지 생성 도구로 제작한 원본 일러스트다. 4×4 셀에 스킬 13종과 장미 문장·회복약·보물 상자를 그렸다. 프로젝트 게임 클라이언트에 사용하며 별도 외부 이미지 파일을 전재하지 않았다.
+- [전투 효과 시트](../src/assets/breakout/fx)는 로컬 PixelFX의 `tools/lib/fxlib.mjs`로 투명 배경에 렌더링한 11종이다. [MIT 허가와 고지](../public/licenses/pixelfx.txt)를 웹 빌드에 포함한다. Patch Pixel 글꼴은 배포하지 않는다.
+- 원본 효과는 `melee/sword-slash`, `explosions/small-explosion`, `impacts/ground-slam`, `impacts/hit-spark`, `impacts/shield-block`, `water/wave-crash`, `lightning/lightning-strike`, `nature/acid-splash`, `ice/snowflake-burst`, `holy/heal-aoe`, `projectiles/muzzle-shotgun`이다. 장미빛 검격·자주색 독·녹색 치유로 팔레트를 조정하고 동작 구간별로 프레임을 추렸다.
+
 ## 해적선 로비
 
 [기존 해적선 로비 PNG](../src/assets/godot/backgrounds/lobby/pirate_ship_lobby.png), [배경 레이어 6장](../public/assets/backgrounds/lobby/layers)과 [캐릭터 활동 PNG 4장](../public/assets/characters/lobby)은 사용자가 제공했다. 별도 라이선스 정보는 전달받지 않았다. 원본은 비교용으로 유지한다. 실제 로비는 1280×720을 기준으로 별도 레이어를 그리고, 시설 이름표는 화면 위에 올린다. [로비 편집기 사용법](lobby-editor.md)을 참고한다.
