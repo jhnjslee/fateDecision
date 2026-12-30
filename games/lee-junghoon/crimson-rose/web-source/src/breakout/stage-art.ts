@@ -99,8 +99,8 @@ export function createArt() {
   }
 
   function ally(ctx: Pen, crew: CrewId, p: Point, size: number,
-    motion: 'idle' | 'run' | 'windup' | 'attack' | 'cast' | 'hit' | 'down', age: number) {
-    const index = motion === 'idle' ? 0 : motion === 'run' || motion === 'down' ? 1
+    motion: 'idle' | 'run' | 'windup' | 'attack' | 'cast' | 'hit' | 'down', age: number, stride = false) {
+    const index = motion === 'idle' || stride && Math.floor(age * 8) % 2 === 0 ? 0 : motion === 'run' || motion === 'down' ? 1
       : motion === 'windup' || motion === 'hit' ? 2 : 3;
     const breath = motion === 'idle' ? Math.sin(age * 3 + size) * .009 : 0;
     paint(ctx, crew, index, p, size * (1 + breath));

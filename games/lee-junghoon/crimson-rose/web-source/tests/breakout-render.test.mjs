@@ -9,7 +9,7 @@ const vite = await createServer({
 after(() => vite.close());
 const { cameraFrame, layoutFor, backdropFrame } = await vite.ssrLoadModule('/src/breakout/viewport.ts');
 const { formation, distribute } = await vite.ssrLoadModule('/src/breakout/formation.ts');
-const { actorMotion, hitStop } = await vite.ssrLoadModule('/src/breakout/motion.ts');
+const { actorMotion, hitStop, marchingActorMotion } = await vite.ssrLoadModule('/src/breakout/motion.ts');
 
 test('desktop composition and ground line survive pixel density and phone rotation', () => {
   for (const [width, height] of [[1280, 720], [1920, 1080], [2560, 1440], [844, 302], [393, 680], [568, 320]]) {
@@ -55,4 +55,12 @@ test('melee moves to contact and recovers, ranged stays behind, basic hits never
   assert.ok(Math.abs(motion(1.3, 'shot').feet.x - home.x) < 50);
   assert.equal(hitStop([{ type: 'basic' }]), 0);
   assert.ok(hitStop([{ type: 'break' }]) > 0);
+});
+
+test('marching swings keep the actor’s current feet after recovery', () => {
+  const start = { x: 322, y: 625 }, advanced = { x: 594, y: 629 };
+  const cast = { type:'cast', row: 0, column:0, chain: 1, time: 1, endsAt: 1.13, cardId:'slash' };
+  assert.equal(marchingActorMotion(0, start, [], .9, true, false).action, 'run');
+  assert.deepEqual(marchingActorMotion(0, start, [cast], 1.14, false, false).feet, start);
+  assert.deepEqual(marchingActorMotion(0, advanced, [cast], 1.5, true, false).feet, advanced);
 });

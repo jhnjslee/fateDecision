@@ -1,7 +1,7 @@
-import { distribute, formation, heights, projectField } from './formation';
+import { distribute, formation, heights, projectField, projectMarchField } from './formation';
 import { cameraFrame } from './viewport';
 import { drawChain } from '../dungeon-prison';
-import { actorMotion, BASIC_CONTACT, foeMotion } from './motion';
+import { actorMotion, BASIC_CONTACT, foeMotion, marchingActorMotion } from './motion';
 import type { BreakoutEvent, BreakoutSnapshot, EnemyKind, EnemySnapshot, Point } from '../game/breakout';
 import { createEffects, type Projection } from './effects';
 import { createArt, ellipse, light } from './stage-art';
@@ -17,7 +17,7 @@ const patrols: EnemyKind[][] = [
 function warning(g: Projection, tell: Threat, boss: EnemySnapshot, t: number) {
   const { ctx, k } = g;
   const hand = g.project(boss, boss.id);
-  const foot = g.victim(tell.to);
+  const foot = g.victim(tell.to, tell.targetRow);
   const progress = Math.min(1, (t - tell.time) / (tell.endsAt - tell.time));
   ellipse(ctx, foot.x, foot.y, k * 99, k * 23, '#db102d57', '#ff8260', 3 * k);
   ellipse(ctx, foot.x, foot.y, k * 99 * (1 - progress), k * 23 * (1 - progress), '#ee573433', '#ffcf86', 2 * k);
@@ -32,7 +32,7 @@ function warning(g: Projection, tell: Threat, boss: EnemySnapshot, t: number) {
 }
 
 export interface StageParty {
-  members: { hp: number; maxHp: number; shield: number; point: Point }[];
+  members: { hp: number; maxHp: number; shield: number; point: Point; walking: boolean }[];
 }
 
 export function createStage(canvas: HTMLCanvasElement) {
@@ -95,7 +95,8 @@ export function createStage(canvas: HTMLCanvasElement) {
     const now = state.time + tail;
     const boss = state.enemies.find(e => e.kind === 'jailer');
     const muted = reduced || !!boss?.telegraph;
-    const feet = distribute(state.enemies, camera, k);
+    const projection = party ? projectMarchField : projectField;
+    const feet = distribute(state.enemies, camera, k, projection);
     for (const enemy of state.enemies) {
       const actor = actors.get(enemy.id);
       const point = feet.get(enemy.id)!;
@@ -109,19 +110,20 @@ export function createStage(canvas: HTMLCanvasElement) {
         }
       } else actors.set(enemy.id, { enemy, point, hit: -1, born: now, fallen: Infinity });
     }
-    const anchors = party ? party.members.map(({ point }) => ({
-      x: left + span * point.x, y: h * (.63 + point.y * .34),
-    })) : formation(state.crew, camera, planning);
+    const anchors = party ? party.members.map(({ point }) => projection(camera, point)) : formation(state.crew, camera, planning);
     const project = (p: Point, id?: number) => {
       const foot = id ? actors.get(id)?.point : undefined;
-      return foot ? { x: Math.round(foot.x), y: Math.round(foot.y) } : projectField(camera, p);
+      return foot ? { x: Math.round(foot.x), y: Math.round(foot.y) } : projection(camera, p);
     };
     recent = [...recent.filter(e => now - e.time < (party && e.type === 'telegraph' ? 3 : 1.12)), ...events];
     const latest = [...recent].reverse();
-    const motions = state.crew.map((id, row) => actorMotion(row, id, anchors[row], latest,
-      project, now, k, reduced, (party?.members[row].hp ?? state.team.hp) <= 0));
+    const motions = state.crew.map((id, row) => {
+      const member = party?.members[row];
+      return member ? marchingActorMotion(row, anchors[row], latest, now, member.walking, !member.hp)
+        : actorMotion(row, id, anchors[row], latest, project, now, k, reduced, state.team.hp <= 0);
+    });
     const crew = (row: number) => motions[row]?.feet ?? anchors[0];
-    const victim = (point: Point) => crew(state.rows.findIndex(r => Math.abs(r.position.y - point.y) < .03 && (!party || Math.abs(r.position.x - point.x) < .03)));
+    const victim = (point: Point, row?: number) => crew(row ?? state.rows.findIndex(r => Math.abs(r.position.y - point.y) < .03));
     const g: Projection = { ctx, k, muted, project, crew, victim };
     for (const event of events) {
       const at = event.time + (event.type === 'basic' ? BASIC_CONTACT : 0);
@@ -142,7 +144,7 @@ export function createStage(canvas: HTMLCanvasElement) {
         }
       }
       if (event.type === 'harm') {
-        if (event.hpLost > 0) numbers.push({ ...victim(event.to), at, value: '−' + event.hpLost, color: '#ff7864', high: true, lane: event.enemyId % 3 });
+        if (event.hpLost > 0) numbers.push({ ...victim(event.to, event.targetRow), at, value: '−' + event.hpLost, color: '#ff7864', high: true, lane: event.enemyId % 3 });
         if (event.damage >= 25) tremor = 1;
       }
     }
@@ -217,12 +219,12 @@ export function createStage(canvas: HTMLCanvasElement) {
     state.crew.forEach((id, row) => {
       const m = motions[row], p = m.feet;
       const size = heights[id] * (planning ? 1.07 : 1) * k;
-      const hurt = latest.find(e => e.type === 'harm' && e.hpLost && victim(e.to) === p && now - e.time < .16);
+      const hurt = latest.find(e => e.type === 'harm' && e.hpLost && victim(e.to, e.targetRow) === p && now - e.time < .16);
       const pose = hurt && m.action === 'idle' ? 'hit' : m.action;
       planes.push({ z: p.y, paint() {
         shadow(p, size);
         const pos = { x: p.x - (hurt && !reduced ? k * 8 : 0), y: p.y - m.lift };
-        if (pose === 'run' && !muted) {
+        if (pose === 'run' && !party && !muted) {
           const sign = pos.x > anchors[row].x ? -1 : 1;
           for (let i = 0; i < 4; i++) {
             ctx.fillStyle = i % 2 ? '#d3efffaa' : '#e6506499';
@@ -233,7 +235,7 @@ export function createStage(canvas: HTMLCanvasElement) {
         const member = party?.members[row];
         const down = member?.hp === 0;
         if (down) ctx.globalAlpha = .38;
-        art.ally(ctx, id, pos, size, pose, planning ? time : m.age);
+        art.ally(ctx, id, pos, size, pose, planning ? time : m.age, !!party && pose === 'run' && !reduced);
         ctx.globalAlpha = 1;
         if (member && !down) {
           const width = size * .63, x = p.x - width * .5;
@@ -252,7 +254,7 @@ export function createStage(canvas: HTMLCanvasElement) {
         if (!foe.telegraph || foe.kind === 'jailer') continue;
         const tell = latest.find((event): event is Threat => event.type === 'telegraph' && event.enemyId === foe.id);
         if (!tell) continue;
-        const from = project(foe, foe.id), to = victim(tell.to);
+        const from = project(foe, foe.id), to = victim(tell.to, tell.targetRow);
         ellipse(ctx, to.x, to.y, 62 * k, 15 * k, '#b61a3044', '#ff966d', 2 * k);
         ctx.save();
         ctx.strokeStyle = '#ffa78c'; ctx.lineWidth = k; ctx.setLineDash([5 * k, 4 * k]);

@@ -72,7 +72,7 @@ export interface Projection {
   muted: boolean;
   project(p: Point, enemyId?: number): Point;
   crew(row: number): Point;
-  victim(point: Point): Point;
+  victim(point: Point, row?: number): Point;
 }
 
 export function createEffects() {
@@ -267,7 +267,7 @@ export function createEffects() {
       }
       case 'harm': {
         if (age > .34) break;
-        const dest = g.victim(event.to);
+        const dest = g.victim(event.to, event.targetRow);
         const p = project(event.from, event.enemyId);
         const end = above(dest, 38 * k);
         if (age < .11) {

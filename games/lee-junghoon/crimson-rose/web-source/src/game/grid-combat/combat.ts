@@ -1,6 +1,7 @@
 import type { CrewId, EnemyKind, Point } from '../breakout';
 import { CREW } from '../breakout';
 import { rollCard } from './loot';
+import { inBasicReach, marchParty } from './march';
 import { bloomPeriod, combinations, recipes, skillName, slotTime, type Boards, type Formation, type Match, type RecipeId, type TimingOptions } from './board';
 import { cards, crewIds, crewStats, enemies, positionStats, rank, type Position, type SkillId, type Stage } from './catalog';
 
@@ -10,7 +11,8 @@ export const attackNames: Record<AttackPattern, string> = {
   charge: '돌진 예고', aim: '저격 조준', slam: '철구 강타', sweep: '쇠사슬 휩쓸기',
 };
 export interface SkillStats { uses: number; damage: number; healing: number; shield: number }
-export interface Unit {
+export interface Unit extends Point {
+  lane: number; previous: Point; walking: boolean;
   id: CrewId; index: number; position: Position; hp: number; maxHp: number; armor: number;
   power: number; damage: number; healing: number; received: number; blocked: number;
   shield: number; shieldUntil: number; downAt: number | null;
@@ -37,7 +39,7 @@ export type CombatEvent = EventBase & (
   | { type: 'tick'; status: 'bleed' | 'burn'; hits: Hit[] }
 );
 export interface FightInput {
-  stage: Stage; lootSeed?: number; boards: Boards; formation: Formation; timing: TimingOptions;
+  stage: Stage; lootSeed?: number; marching?: boolean; boards: Boards; formation: Formation; timing: TimingOptions;
   levels: Partial<Record<SkillId, number>>; ranks: Partial<Record<CrewId, number>>;
   mastery: Partial<Record<RecipeId, number>>;
 }
@@ -69,7 +71,9 @@ export function createFight(input: FightInput): Fight {
     const level = setup.ranks[id] ?? 1;
     const maxHp = whole(stats.hp * (1 + (level - 1) * GROWTH.crewHp) * bonus.hp);
     const active = combinations(setup.boards[id], setup.timing.diagonal);
+    const point = unitPoint(position);
     return {
+      ...point, lane: point.y, previous: point, walking: false,
       id, index, position, hp: maxHp, maxHp, armor: stats.armor * bonus.armor,
       power: stats.power * (1 + (level - 1) * GROWTH.crewPower), damage: 0, healing: 0, received: 0, blocked: 0,
       shield: 0, shieldUntil: 0, downAt: null, slot: null, nextSlot: 0,
@@ -108,7 +112,7 @@ function targetUnit(fight: Fight, foe: Enemy, back = foe.kind === 'archer'): Uni
   const side = back ? 'back' : 'front';
   return fight.units.filter(unit => unit.hp > 0).sort((a, b) =>
     Number(rank(b.position) === side) - Number(rank(a.position) === side)
-      || Math.abs(unitPoint(a.position).y - foe.y) - Math.abs(unitPoint(b.position).y - foe.y)
+      || Math.abs(a.y - foe.y) - Math.abs(b.y - foe.y)
       || a.hp - b.hp || a.index - b.index)[0];
 }
 
@@ -133,10 +137,11 @@ function enemyTurn(fight: Fight, foe: Enemy) {
   const target = targetUnit(fight, foe);
   if (!target || !castable(fight.time, foe.stunned)) return;
   const ranged = foe.kind === 'archer', heavy = foe.kind === 'charger' || foe.kind === 'jailer';
-  const p = unitPoint(target.position);
+  const p = target;
+  const marching = fight.marching !== false;
   if (!ranged) {
-    const limit = heavy ? .57 : .45;
-    foe.x = Math.max(limit, foe.x - STEP * (heavy ? .086 : .16));
+    const limit = marching ? p.x + (heavy ? .105 : .082) : heavy ? .57 : .45;
+    if (foe.x > limit) foe.x = Math.max(limit, foe.x - STEP * (heavy ? .086 : .16));
     foe.y += Math.sign(p.y - foe.y) * Math.min(Math.abs(p.y - foe.y), STEP * .13);
   }
   if (foe.warning) {
@@ -163,7 +168,8 @@ function enemyTurn(fight: Fight, foe: Enemy) {
     foe.warning = { target: victim.id, until: foe.nextAt, pattern };
     emit(fight, { type: 'warning', text: `${attackNames[pattern]} → ${label(victim)} 공격 예고`, enemy: foe.id,
       kind: foe.kind, target: victim.id, from: { x: foe.x, y: foe.y }, until: foe.nextAt });
-  } else if (foe.x < .46 && castable(fight.time, foe.nextAt)) {
+  } else if ((marching ? Math.abs(foe.x - p.x) <= .109 && Math.abs(foe.y - p.y) < .16 : foe.x < .46)
+    && castable(fight.time, foe.nextAt)) {
     attackEnemy(fight, foe, target);
     foe.nextAt = fight.time + enemies[foe.kind].interval;
   }
@@ -212,12 +218,12 @@ function useSkill(fight: Fight, unit: Unit, id: SkillId | 'basic', slot?: number
   const bonus = recipe ? 1 + Math.min(5, Math.floor((fight.mastery[recipe] ?? 0) / 5)) * GROWTH.mastery : 1 + (level - 1) * GROWTH.cardPower;
   const amount = unit.power * (combo ? combo.coefficient : data?.coefficient ?? .56) * bonus;
   const hits: Hit[] = [];
-  let healed = 0, shield = 0, ally: CrewId | undefined, to = unitPoint(unit.position);
+  let healed = 0, shield = 0, ally: CrewId | undefined, to = { x: unit.x, y: unit.y };
   if (id === 'ward' || id === 'remedy') {
     const targets = fight.units.filter(member => member.hp > 0).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp);
     const warning = fight.foes.find(foe => foe.hp > 0 && foe.warning)?.warning;
     const target = (id === 'ward' && targets.find(member => member.id === warning?.target)) || targets[0];
-    to = unitPoint(target.position);
+    to = { x: target.x, y: target.y };
     ally = target.id;
     if (id === 'ward') {
       const amountShield = whole(amount * stats.heal);
@@ -230,7 +236,8 @@ function useSkill(fight: Fight, unit: Unit, id: SkillId | 'basic', slot?: number
       target.hp += healed; unit.healing += healed; stat.healing += healed;
     }
   } else {
-    const alive = fight.foes.filter(foe => foe.hp > 0).sort((a, b) => a.x - b.x
+    const alive = fight.foes.filter(foe => foe.hp > 0 && (id !== 'basic' || fight.marching === false || inBasicReach(unit, foe)))
+      .sort((a, b) => a.x - b.x
       || Math.abs(a.y - to.y) - Math.abs(b.y - to.y) || a.id - b.id);
     if (id === 'anchor') alive.sort((a, b) => Number(!!b.warning) - Number(!!a.warning));
     if (id === 'shot') alive.sort((a, b) => Number(b.kind === 'archer') - Number(a.kind === 'archer') || b.x - a.x);
@@ -298,7 +305,8 @@ function crewTurn(fight: Fight, unit: Unit) {
     useSkill(fight, unit, 'cannon', undefined, 'bloom');
     unit.bloomAt += bloomPeriod(fight.mastery.bloom ?? 0);
   }
-  if (fight.foes.some(foe => foe.hp > 0) && castable(fight.time, unit.basicAt)) {
+  if (castable(fight.time, unit.basicAt)
+    && fight.foes.some(foe => foe.hp > 0 && (fight.marching === false || inBasicReach(unit, foe)))) {
     useSkill(fight, unit, 'basic');
     unit.basicAt = fight.time + (crewStats[unit.id].ranged ? 1.8 : 1.46);
   }
@@ -307,6 +315,7 @@ function crewTurn(fight: Fight, unit: Unit) {
 function step(fight: Fight) {
   fight.time = fight.step * STEP;
   spawn(fight);
+  if (fight.marching !== false) marchParty(fight.units, fight.foes, fight.wave, fight.step === 0 ? 0 : STEP);
   for (const foe of fight.foes) damageOverTime(fight, foe);
   for (const unit of fight.units) crewTurn(fight, unit);
   for (const foe of fight.foes) if (foe.hp > 0) enemyTurn(fight, foe);

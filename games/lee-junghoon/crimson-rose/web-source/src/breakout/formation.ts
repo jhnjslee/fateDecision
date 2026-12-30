@@ -31,13 +31,17 @@ export function projectField(view: Viewport, point: Point): Point {
   return { x: left + span * (.27 + .562 * point.x), y: h * (.585 + .346 * point.y) };
 }
 
+export function projectMarchField(view: Viewport, point: Point): Point {
+  return { x: view.left + view.span * (.04 + .89 * point.x), y: view.h * (.60 + .36 * point.y) };
+}
+
 type Placement = Point & { id: number; scale: number; kind: EnemyKind };
 // Overlapping hit circles are legal in the simulation. Separate feet in the
 // presentation only, then use those same anchors for bars, blades and effects.
-export function distribute(enemies: readonly EnemySnapshot[], view: Viewport, k: number) {
+export function distribute(enemies: readonly EnemySnapshot[], view: Viewport, k: number, project = projectField) {
   const { left, span, h } = view;
   const points: Placement[] = enemies.map(e => {
-    const p = projectField(view, e);
+    const p = project(view, e);
     const scale = heights[e.kind] * k * (.88 + e.y * .22);
     return { id: e.id, kind: e.kind, x: p.x, y: p.y, scale };
   });

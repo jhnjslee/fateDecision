@@ -151,7 +151,7 @@ test('unclaimed result survives reload and settling removes the pending reward',
   const { fightFor, readSession, restoreResult } = await vite.ssrLoadModule('/src/game/grid-combat/session.ts');
   const state = newCampaign();
   assert.ok(replaceGrid(state, 'captain', ['slash','shot','ward','powder','remedy','anchor','cannon','slash',null]));
-  const pendingReward = { stage: 0, timing: timingDefaults, keepDrops: false };
+  const pendingReward = { stage: 0, timing: timingDefaults, keepDrops: false, marching: true };
   const fight = fightFor(state, 0, timingDefaults);
   advance(fight, 100);
   const loaded = readSession(JSON.stringify({ ...state, pendingReward }));
@@ -190,4 +190,37 @@ test('the warden alternates a front-line slam and a rear-row sweep', () => {
   const warnings = fight.log.filter(e => e.type === 'warning').map(e => [e.text.split(' →')[0], e.target]);
   assert.deepEqual(warnings.slice(0,2), [['철구 강타','captain'],['쇠사슬 휩쓸기','diva']]);
   assert.deepEqual(fight.log.filter(e => e.type === 'harm' && Math.abs(e.time - 12.7) < 1e-6).map(e => e.target), ['diva','captain']);
+});
+
+test('the front line advances and its following crew keep the ground gained through attacks and waves', () => {
+  const state = newCampaign();
+  const input = rig(emptyGrid(), {
+    stage: { ...stages[0], waves: [{ at: 0, groups: [['guard',1]] }, { at: 8, groups: [['guard',1]] }] },
+    formation: { captain:'F2', diva:'B2' }, boards: state.boards,
+  });
+  const last = input.units.map(unit => unit.x);
+  const initial = last.slice();
+  for (let i = 0; i < 180 && !input.outcome; i++) {
+    advance(input, .05);
+    input.units.forEach((unit, n) => {
+      assert.ok(unit.x >= last[n]);
+      last[n] = unit.x;
+    });
+    assert.ok(input.units[0].x - input.units[1].x >= .1299);
+  }
+  assert.equal(input.wave, 2);
+  assert.ok(last.every((x, i) => x - initial[i] > .23));
+  assert.ok(input.log.some(event => event.type === 'skill' && event.id === 'basic' && event.crew === 'captain'));
+});
+
+test('the pre-movement storage format replays an unclaimed reward with the old positions', async () => {
+  const { fightFor, readSession, restoreResult } = await vite.ssrLoadModule('/src/game/grid-combat/session.ts');
+  const state = newCampaign();
+  const pendingReward = { stage: 0, timing: timingDefaults, keepDrops: false };
+  const old = fightFor(state, 0, timingDefaults, false);
+  advance(old, 100);
+  const loaded = readSession(JSON.stringify({ ...state, pendingReward }));
+  const restored = restoreResult(loaded.campaign, loaded.pending);
+  assert.deepEqual(restored.log, old.log);
+  assert.equal(restored.units[0].x, .318);
 });

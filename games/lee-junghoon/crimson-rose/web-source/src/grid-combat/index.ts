@@ -184,7 +184,7 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
       dialog.close(); renderer.dispose(); renderer = undefined;
       phase = 'result';
       if (!trial) {
-        pendingReward = { stage: stageIndex, timing: { ...timing }, keepDrops };
+        pendingReward = { stage: stageIndex, timing: { ...timing }, keepDrops, marching: true };
         save();
       }
       cue(fight.outcome === 'win' ? 'waveEnd' : 'loss');

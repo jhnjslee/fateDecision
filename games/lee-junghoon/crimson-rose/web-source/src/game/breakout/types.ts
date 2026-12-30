@@ -172,9 +172,9 @@ export type BreakoutEvent =
   | (SkillEvent & { type: 'impact'; handoff: Point; hits: Hit[]; damage: number; healed: number; shield: number })
   | (EventBase & { type: 'basic'; style: 'strike' | 'projectile'; crewId: CrewId; row: number; from: Point; to: Point; hits: Hit[] })
   | (EventBase & { type: 'ailment'; status: 'burn' | 'poison'; hits: Hit[] })
-  | (EventBase & { type: 'harm'; enemyId: number; kind: EnemyKind; from: Point; to: Point; damage: number; hpLost: number; absorbed: number })
+  | (EventBase & { type: 'harm'; enemyId: number; kind: EnemyKind; from: Point; to: Point; targetRow?: number; damage: number; hpLost: number; absorbed: number })
   | (EventBase & { type: 'reinforcements'; enemyIds: number[]; wave: number; arrival: 'opening' | 'patrol' | 'reinforcement' })
-  | (EventBase & { type: 'telegraph'; enemyId: number; from: Point; to: Point; endsAt: number; maximum: number })
+  | (EventBase & { type: 'telegraph'; enemyId: number; from: Point; to: Point; targetRow?: number; endsAt: number; maximum: number })
   | (EventBase & { type: 'break'; enemyId: number; position: Point; endsAt: number } & Partial<CardPosition>)
   | (EventBase & { type: 'outcome'; result: BattleResult });
 
