@@ -2,7 +2,7 @@ extends Node2D
 const Season=preload("season.gd")
 var post=0
 var agent=2
-const BOARD=Rect2(27,143,627,336)
+const BOARD=Rect2(27,208,627,336)
 var dragging=-1
 var press_at=Vector2.ZERO
 var chosen_slot=-1
@@ -10,7 +10,9 @@ var offer=100
 var raise_pct=10
 var source=-1
 var calendar_week=1
-var detail_group=-1
+var detail_group=0
+var stat_heading=FontVariation.new()
+const STAT_COLORS=[Color("70acff"),Color("60e1dd"),Color("ffbb6b"),Color("ff777d")]
 var zoom=false
 var arena:Texture2D
 var camera_x=0.5
@@ -61,6 +63,8 @@ var positions=[]
 var backup=false
 
 func _ready() -> void:
+	stat_heading.base_font=UI_FONT
+	stat_heading.variation_embolden=0.65
 	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	arena=preload("arena.gd").create()
 	backup=FileAccess.file_exists(save_path)
@@ -94,7 +98,7 @@ func open(id:int) -> void:
 			if l.s.crew[slot]>=0:
 				agent=slot
 				break
-	detail_group=-1
+	detail_group=0
 	note=""
 	select=0
 	pick=0
@@ -494,24 +498,24 @@ func roster() -> void:
 	box(751,140,502,520,PANEL)
 	stats(t[select],778,171)
 	var p=t[select]
-	label(League.CLUBS[p.home]+" 유스 출신" if p.home>=0 else "외부 영입",778,535,18,MINT)
-	label("주특기   "+League.SKILLS[p.a.find(p.a.max())],1010,535,17,TEXT)
-	detail_tabs(776,596)
+	label(League.CLUBS[p.home]+" 유스 출신" if p.home>=0 else "외부 영입",778,550,18,MINT)
+	label("주특기   "+League.SKILLS[p.a.find(p.a.max())],1010,550,17,TEXT)
+	detail_tabs(776,596,450)
 
 func stats(p:Dictionary,x:int,y:int) -> void:
 	label(p.name,x,y,23,GOLD)
 	label(p.country,x+220,y+5,16,DIM)
 	rider(p,Vector2(x+370,y+32),1,0,3.1,5 if p.a[4] else 0,0.0,"idle")
 	label("%d세   ·   연봉 %d G"%[p.age,p.wage],x,y+49,17,DIM)
-	if detail_group>=0:
-		detailed(p,x,y+91,false)
+	if detail_group!=-1:
+		detailed(p,x,y+87,450 if page==1 else 426,false)
 		return
 	for k in 6:
-		var v=roundi(Season.skill(p,k)/10.0)
+		var v=score(Season.skill(p,k))
 		var row=y+106+k*39
 		label(League.SKILLS[k],x,row,17)
-		for j in 10:box(x+90+j*27,row+4,23,15,MINT if j<v else LIGHT)
-		label(v,x+380,row,17)
+		for j in 10:box(x+90+j*27,row+4,23,15,stat_color(v) if j<v else LIGHT)
+		label(v if v else "—",x+380,row,17,stat_color(v))
 
 func field(x:int,y:int,w:int,h:int) -> void:
 	box(x,y,w,h,Color("12334b"))
@@ -529,19 +533,19 @@ func point(i:int,plan:int) -> Vector2:
 	return [Vector2(.59,.5),Vector2(.75,wide),Vector2(.75,1-wide),Vector2(.44,.32),Vector2(.29,.64),Vector2(.11,.5),Vector2(.49,.79)][i]
 
 func tactics() -> void:
-	field(27,143,627,336)
+	button("훈련 메뉴",27,143,303,53,"open",9,true)
+	button("코치 및 스카우터 관리",340,143,314,53,"crew",0)
+	field(int(BOARD.position.x),int(BOARD.position.y),int(BOARD.size.x),int(BOARD.size.y))
 	var squad=l.lineup()
 	for i in 7:
 		var p:Vector2=l.s.formation[i]*BOARD.size+BOARD.position
 		button(League.ROLES[i]+" "+squad[i].name,int(p.x)-59,int(p.y)-18,118,36,"slot",i,i==chosen_slot or (chosen_slot<0 and i==select))
 	var jobs=["기본","침투 슈팅","연계 패스"] if select<3 else ["기본","아군 호위","상대 견제"] if select<5 else ["골문 사수","전진 수비"] if select==5 else ["자유 탐색","집중 추격"]
-	label(League.ROLES[select]+" 개인 지시",30,500,16,MINT)
-	for j in jobs.size():button(jobs[j],145+j*130,491,123,38,"job",j,j==l.s.jobs[select])
-	button("위치 초기화",536,491,118,38,"reset")
-	label("전술 방향",30,551,16,MINT)
-	for j in 3:button(League.PLANS[j],145+j*172,542,165,40,"plan",j,j==l.s.plan)
-	button("훈련 메뉴",27,600,303,53,"open",9,true)
-	button("코치 및 스카우터 관리",340,600,314,53,"crew",0)
+	label(League.ROLES[select]+" 개인 지시",30,565,16,MINT)
+	for j in jobs.size():button(jobs[j],145+j*130,556,123,38,"job",j,j==l.s.jobs[select])
+	button("위치 초기화",536,556,118,38,"reset")
+	label("전술 방향",30,616,16,MINT)
+	for j in 3:button(League.PLANS[j],145+j*172,607,165,40,"plan",j,j==l.s.plan)
 	box(666,143,587,515,PANEL)
 	label("출전 명단",681,153,21,GOLD)
 	label("두 선수를 차례로 누르거나 끌어서 교환",850,158,15,DIM)
@@ -621,7 +625,7 @@ func market() -> void:
 	if pool.is_empty():return
 	box(393,143,473,517,PANEL)
 	stats(pool[pick],417,170)
-	detail_tabs(412,535)
+	detail_tabs(412,548,434)
 	label("임시 출전 %d명   ·   영입 또는 승격 시 해제"%l.s.calls.size(),417,616,16,DIM)
 	box(882,143,371,517,PANEL)
 	label("교체할 정규팀 선수",899,165,20)
@@ -630,21 +634,58 @@ func market() -> void:
 	button("출전 취소" if l.s.calls.get(select,-1)==pick else "다음 경기만 출전",900,540,334,45,"call")
 	button("방출 후 승격",900,596,334,45,"open",-4,true)
 
-func detail_tabs(x:int,y:int) -> void:
-	for k in 5:
-		button("요약" if k==0 else Season.GROUPS[k-1],x+86*k,y,81,37,"detail",k-1,detail_group==k-1)
+func detail_tabs(x:int,y:int,w:int) -> void:
+	var step=int((w+6)/3.0)
+	for j in 3:
+		var mode=[0,-1,3][j]
+		button(["전체 능력","요약","골키퍼"][j],x+j*step,y,step-6,35,"detail",mode,detail_group==mode)
 
-func detailed(p:Dictionary,x:int,y:int,hidden:bool) -> void:
-	if detail_group==3 and not p.a[4]:
-		label("골키퍼 전용 능력치입니다.",x,y+46,17,DIM)
+func score(value:int) -> int:
+	return clampi(roundi(value/10.0),1,10) if value>0 else 0
+
+func stat_color(value:int) -> Color:
+	if value==0:return DIM
+	return STAT_COLORS[0 if value<=3 else 1 if value<=5 else 2 if value<=7 else 3]
+
+func grade_label(grade:String,x:int,y:int,width:int) -> void:
+	# Use only the published estimate, never the hidden numerical skill.
+	var parts=grade.split("   ·   ")
+	var ends=parts[0].split(" ~ ")
+	var likely=parts[1].get_slice(" ",0) if parts.size()>1 else ""
+	var grades={"F":2,"E":3,"D":5,"C":6,"B":7,"A":8,"S":9,"SS":10}
+	var left=x+width-47
+	if ends.size()==2:label("–",left+19,y,14,DIM,9)
+	for j in ends.size():
+		var gx=left+28*j if ends.size()==2 else x+width-20
+		var ink=stat_color(grades[ends[j]])
+		label(ends[j],gx,y,14,ink,20)
+		if ends[j]==likely:box(gx+2,y+18,16,1,ink)
+
+func detailed(p:Dictionary,x:int,y:int,w:int,hidden:bool) -> void:
+	var keeper=detail_group==3
+	if keeper and not p.a[4]:
+		label("골키퍼 전용 능력치입니다.",x,y+46,17,DIM,w)
 		return
-	var first=Season.GROUP_START[detail_group]
-	for k in range(first,Season.GROUP_START[detail_group+1]):
-		var row=y+(k-first)*(23 if hidden else 27)
-		var value=Season.detail(p,k)
-		var grade=Season.grade(value,p.get("report",0),p.id+k) if hidden else str(roundi(value/10.0))
-		label(Season.DETAILS[k],x,row,16,TEXT)
-		label(grade,x+201,row,16,MINT)
+	var step=w if keeper else int(w/3.0)
+	var spacing=21 if hidden else 24
+	for group in ([3] if keeper else [0,1,2]):
+		var left=x if keeper else x+group*step
+		var width=step-8
+		box(left,y,width,26,LIGHT)
+		draw_string(stat_heading,Vector2(left,y+19),Season.GROUPS[group],HORIZONTAL_ALIGNMENT_CENTER,width,16,GOLD)
+		var first=Season.GROUP_START[group]
+		for k in range(first,Season.GROUP_START[group+1]):
+			var row=y+30+(k-first)*spacing
+			var value=Season.detail(p,k)
+			label(Season.DETAILS[k],left+2,row,14 if hidden else 15,TEXT)
+			if hidden:grade_label(Season.grade(value,p.report,p.id+k),left,row,width)
+			else:
+				var rating=score(value)
+				label(rating,left+width-30,row,16,stat_color(rating),30)
+	if not hidden:
+		var band=int(w/4.0)
+		for j in 4:
+			label(["1–3","4–5","6–7","8–10"][j],x+band*j,y+252,14,STAT_COLORS[j],band)
 
 func standings() -> void:
 	box(27,145,740,512,PANEL)
@@ -823,17 +864,17 @@ func scouting() -> void:
 	if level==0:
 		label("첫 보고서까지 %d일"%(7-days) if active else "조사 7일 후 등급이 공개됩니다.",826,386,18,DIM,427)
 		if not active and agent in s.scouts.values():label("조사를 시작하려면 대기 중인 담당자를 선택하세요.",826,428,15,MINT,427)
-	elif detail_group>=0:detailed(p,842,310,true)
+	elif detail_group!=-1:detailed(p,840,309,405,true)
 	else:
 		for k in 6:
 			label(League.SKILLS[k],845,320+32*k,16)
-			label(Season.grade(Season.skill(p,k),level,p.id+k),1006,320+32*k,16,MINT)
-	for k in 5:
-		button("요약" if k==0 else Season.GROUPS[k-1],839+81*k,530,76,36,"detail",k-1,detail_group==k-1)
+			if k==4 and not p.a[4]:label("—",1200,320+32*k,15,DIM)
+			else:grade_label(Season.grade(Season.skill(p,k),level,p.id+k),845,320+32*k,385)
+	detail_tabs(839,534,401)
 	if active:button("조사 중단",840,591,126,46,"scout",pick)
 	if l.market_open() and level>0:button("계약 및 방출 대상 선택",975,591,264,46,"open",-4,true)
 	else:label("첫 보고 후 계약 가능" if l.market_open() else "이적시장 마감",975,601,16,DIM,264)
-	if note=="":label("A 공격수    B 타격수    K 골키퍼    S 수색꾼      ·      등급은 7일마다 갱신됩니다.",28,679,16,DIM)
+	if note=="":label("A 공격수    B 타격수    K 골키퍼    S 수색꾼      ·      등급은 7일마다 갱신됩니다.    ·    밑줄은 유력 등급입니다.",28,679,16,DIM)
 
 func rider(p:Dictionary,pos:Vector2,dir:int,side:int,size_px:float,role:int,t:float,action:String) -> void:
 	var id:int=p.look

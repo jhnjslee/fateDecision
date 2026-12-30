@@ -157,10 +157,14 @@ func run() -> void:
 		await process_frame
 		shot(str(i))
 	p.open(1)
-	p.act("detail",2)
+	assert(p.detail_group==0)
+	for i in range(1,11):
+		assert(p.stat_color(i)==p.STAT_COLORS[[0,0,0,1,1,2,2,3,3,3][i-1]])
+	p.act("player",5)
+	p.act("detail",3)
 	await process_frame
 	await process_frame
-	shot("mental")
+	shot("keeper")
 	p.open(8)
 	await process_frame
 	await process_frame
@@ -196,7 +200,7 @@ func run() -> void:
 	p.choose_slot(7)
 	assert(p.l.team()[7].id==first)
 	p.choose_slot(0)
-	p.move_player(Vector2(550,330))
+	p.move_player(Vector2(550,395))
 	var moved=p.l.s.formation[0]
 	assert(moved!=League.DEFAULT_FORM[0])
 	p.act("plan",2)
@@ -214,6 +218,12 @@ func run() -> void:
 	await process_frame
 	await process_frame
 	shot("report_card")
+	p.l.s.market[0].report=3
+	p.queue_redraw()
+	await process_frame
+	await process_frame
+	shot("likely")
+	print("ATTRIBUTE TABLE PASS")
 	p.load_game()
 	assert(p.l.team()[0].id==bench)
 	assert(p.l.s.formation[0]==moved and p.l.s.day==7 and p.l.s.scouts.size()==1)
