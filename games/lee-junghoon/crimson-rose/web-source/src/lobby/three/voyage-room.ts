@@ -5,7 +5,7 @@ export function openVoyageRoom({signal,close}:FacilitySession){
   return new Promise<void>((resolve,reject)=>{
     const frame=document.createElement('iframe');
     frame.id='deck-voyage';
-    frame.title='항해실';
+    frame.title='감옥 탈출';
     frame.inert=true;
     frame.src=import.meta.env.BASE_URL+'?fromDeck=1';
     const fail=()=>reject(new Error('항해실을 열 수 없습니다.'));
@@ -13,7 +13,7 @@ export function openVoyageRoom({signal,close}:FacilitySession){
     frame.addEventListener('voyage:back',close,{once:true,signal});
     frame.addEventListener('error',fail,{once:true,signal});
     frame.addEventListener('load',()=>{
-      if(frame.contentDocument?.body?.dataset.page!=='expedition-hub')fail();
+      if(frame.contentDocument?.body?.dataset.page!=='breakout')fail();
     },{once:true,signal});
     signal.addEventListener('abort',()=>{frame.remove();reject(signal.reason)},{once:true});
     document.body.append(frame);

@@ -1,0 +1,246 @@
+import { drawChain } from '../dungeon-prison';
+import type { BreakoutEvent, CardId, Point } from '../game/breakout';
+import { ellipse, light, sprite } from './stage-art';
+
+const files = import.meta.glob<string>('../assets/breakout/fx/*.png', { eager: true, query: '?url', import: 'default' });
+// The pivots are relative to the caster's or target's feet, not the image centre.
+// Values from the PixelFX renders: frame width, height, columns, count, pivot x/y.
+const atlas = {
+  slash: [136, 104, 4, 16, 44, 92], burst: [300, 240, 5, 21, 150, 196],
+  ground: [288, 208, 4, 16, 144, 164], spark: [136, 80, 3, 10, 44, 64],
+  ward: [148, 104, 4, 14, 40, 88], water: [224, 104, 4, 20, 112, 86],
+  lightning: [240, 264, 5, 20, 120, 228], poison: [184, 116, 4, 16, 92, 100],
+  mist: [140, 120, 4, 15, 70, 106], remedy: [256, 136, 4, 18, 128, 104],
+  muzzle: [160, 88, 3, 11, 44, 82],
+} as const;
+type Fx = keyof typeof atlas;
+type Pen = CanvasRenderingContext2D;
+type EventOf<K extends BreakoutEvent['type']> = Extract<BreakoutEvent, { type: K }>;
+type Cast = EventOf<'cast'>;
+type Impact = EventOf<'impact'>;
+const colors: Record<CardId, string> = {
+  slash: '#ff496e', shot: '#ffde84', hook: '#94ebff', powder: '#ff8930',
+  water: '#32d6ff', lightning: '#fbe757', mist: '#97ebff', poison: '#dc67ff',
+  remedy: '#61ff89', ward: '#76e6ff', anchor: '#ceedff', cannon: '#ff6034', grapeshot: '#ffb252',
+};
+const above = (p: Point, amount: number): Point => ({ x: p.x, y: p.y - amount });
+
+function line(ctx: Pen, a: Point, b: Point, color: string, size: number) {
+  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+  ctx.lineWidth = size; ctx.strokeStyle = color; ctx.stroke();
+}
+
+function streak(ctx: Pen, from: Point, to: Point, color: string, size: number) {
+  line(ctx, from, to, color + '44', size * 3.5);
+  line(ctx, from, to, color, size);
+  line(ctx, from, to, '#fffde5', size * .47);
+}
+
+function path(a: Point, b: Point, t: number, lift = 0): Point {
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t - Math.sin(t * Math.PI) * lift };
+}
+
+function pull(ctx: Pen, a: Point, b: Point, scale: number) {
+  const distance = Math.hypot(b.x - a.x, b.y - a.y);
+  ctx.save();
+  ctx.translate(a.x, a.y);
+  ctx.rotate(Math.atan2(b.y - a.y, b.x - a.x));
+  ctx.scale(scale, scale);
+  for (let x = 0; x < distance / scale; x += 9) {
+    ctx.fillStyle = '#162237'; ctx.fillRect(x, -3, 10, 6);
+    ctx.fillStyle = '#95b4cb'; ctx.fillRect(x, -2, 9, 4);
+    ctx.fillStyle = '#304f73'; ctx.fillRect(x + 1, -1, 7, 2);
+    ctx.fillStyle = '#ebffff'; ctx.fillRect(x + 5, -1, 7, 2);
+  }
+  ctx.restore();
+}
+
+function bolts(ctx: Pen, a: Point, b: Point, k: number, age: number) {
+  let last = a;
+  for (let i = 1; i <= 6; ++i) {
+    const dest = path(a, b, i / 6);
+    if (i !== 6) dest.y += k * Math.sin(i * 4.9 + Math.floor(age * 20)) * 19;
+    streak(ctx, last, dest, '#8ff5ff', k * 3);
+    last = dest;
+  }
+}
+
+export interface Projection {
+  ctx: Pen;
+  k: number;
+  muted: boolean;
+  project(p: Point, enemyId?: number): Point;
+  crew(row: number): Point;
+  victim(point: Point): Point;
+}
+
+export function createEffects() {
+  const images = new Map<Fx, HTMLImageElement>();
+  for (const key of Object.keys(atlas) as Fx[]) images.set(key, sprite(files['../assets/breakout/fx/' + key + '.png']));
+
+  function fx(ctx: Pen, name: Fx, phase: number, p: Point, k: number) {
+    const image = images.get(name);
+    if (!image?.naturalWidth || phase < 0 || phase >= 1) return;
+    const [w, h, columns, count, x, y] = atlas[name];
+    const index = Math.floor(phase * count);
+    ctx.drawImage(image, index % columns * w, Math.floor(index / columns) * h, w, h,
+      Math.round(p.x - x * k), Math.round(p.y - y * k), Math.round(w * k), Math.round(h * k));
+  }
+
+  function windup(g: Projection, cast: Cast, age: number) {
+    const { ctx, k, muted } = g;
+    const id = cast.cardId, color = colors[id], elapsed = age / (cast.endsAt - cast.time);
+    if (elapsed < 0 || elapsed > 1) return;
+    const strong = cast.chain === 3;
+    const from = above(g.crew(cast.row), k * 45);
+    const local = id === 'ward' || id === 'remedy';
+    const to = local ? g.crew(cast.row) : g.project(cast.to, cast.targetIds[0]);
+    const chest = above(to, k * 30);
+    const size = (strong ? 1.4 : 1) * k;
+    const radius = (1.8 - elapsed) * size * 46;
+    ellipse(ctx, to.x, to.y, radius, radius * .24, color + '15', color + 'cc', Math.max(1, size * 1.7));
+    light(ctx, from, size * 69, color, .38);
+    if (strong && !muted) {
+      for (let i = 0; i < 8; i++) {
+        const a = Math.PI * i / 4 + elapsed * 1.4;
+        const r = (1 - elapsed) * size * 78;
+        const x = chest.x + r * Math.cos(a), y = chest.y + r * Math.sin(a) * .62;
+        ctx.fillStyle = color; ctx.fillRect(x, y, 4 * k, 4 * k);
+      }
+    }
+    if (id === 'powder' || id === 'cannon' || id === 'poison') {
+      const p = path(from, chest, elapsed, (id === 'cannon' ? 20 : 100) * k);
+      const tail = path(from, chest, Math.max(0, elapsed - .15), (id === 'cannon' ? 20 : 100) * k);
+      streak(ctx, tail, p, color, k * 3);
+      ellipse(ctx, p.x, p.y, size * 6, size * 6, '#211829', color);
+      if (id === 'cannon') fx(ctx, 'muzzle', elapsed * .85, above(from, -34 * k), size);
+    } else if (id === 'hook') {
+      pull(ctx, from, path(from, chest, elapsed), size);
+    } else if (id === 'anchor') {
+      const drop = above(chest, (1 - elapsed ** 2) * k * 150);
+      pull(ctx, above(drop, 115 * k), drop, size);
+      line(ctx, { x: drop.x - 15 * size, y: drop.y - 18 * size }, { x: drop.x + 15 * size, y: drop.y - 18 * size }, '#baf4ff', size * 6);
+      ctx.beginPath(); ctx.arc(drop.x, drop.y - 9 * size, 24 * size, .28, 2.86);
+      ctx.strokeStyle = '#bed7ee'; ctx.lineWidth = size * 7; ctx.stroke();
+    } else if (id === 'lightning') {
+      fx(ctx, 'lightning', elapsed * .28, to, size * 1.45);
+    } else if (!local) {
+      const origin = cast.chain === 1 ? from : above(g.project(cast.from), 30 * k);
+      const pos = path(origin, chest, elapsed, id === 'slash' ? 36 * k : 0);
+      streak(ctx, path(origin, chest, Math.max(0, elapsed - .18)), pos, color, k * 2);
+    }
+  }
+
+  function impact(g: Projection, event: Impact, age: number) {
+    const { ctx, k, muted, project, crew } = g;
+    const id = event.cardId;
+    const from = above(crew(event.row), k * 44);
+    const to = id === 'ward' || id === 'remedy' ? crew(event.row) : project(event.to);
+    const chest = above(to, k * 32);
+    const strong = event.chain === 3;
+    const amp = strong ? 1.33 : event.synergy ? 1.12 : .91;
+    const scale = k * amp * (muted ? .83 : 1);
+    const color = colors[id];
+    ctx.save();
+    if (muted) ctx.globalAlpha *= .7;
+    if (!muted) light(ctx, chest, scale * 115, color, .4 - age * 1.5);
+    if (strong && age < .36) {
+      const radius = k * (28 + age * 315);
+      ctx.save();
+      ctx.globalAlpha *= 1 - age / .36;
+      ellipse(ctx, to.x, to.y, radius, radius * .22, color + '1a', color, k * 2);
+      ctx.restore();
+    }
+    switch (id) {
+      case 'slash': {
+        const origin = { x: to.x - 42 * scale, y: to.y + 6 * scale };
+        fx(ctx, 'slash', .13 + age / .39, origin, 1.54 * scale);
+        if (age < .13) streak(ctx, { x: to.x - 57 * scale, y: to.y + 3 }, { x: to.x + 48 * scale, y: to.y - 73 * scale }, color, k * 3);
+        break;
+      }
+      case 'powder':
+      case 'cannon':
+        fx(ctx, 'burst', .08 + age / (id === 'cannon' ? .8 : .59), to, scale * (id === 'cannon' ? 1.15 : 1));
+        if (id === 'cannon' && !muted) fx(ctx, 'ground', age / .45, to, scale * .8);
+        break;
+      case 'hook':
+        if (age < .21) {
+          pull(ctx, from, chest, scale);
+          if (!muted) for (const hit of event.hits.slice(0, 4)) pull(ctx, chest, above(project(hit, hit.enemyId), k * 23), k * .77);
+        }
+        fx(ctx, 'spark', age / .31, to, scale * 1.4);
+        break;
+      case 'shot':
+      case 'grapeshot':
+        fx(ctx, 'muzzle', age / .24, above(from, -35 * k), scale);
+        if (age < .18) {
+          ctx.globalAlpha *= 1 - age / .18;
+          if (id === 'shot') {
+            streak(ctx, from, above(project(event.handoff), 32 * k), '#ffd279', 5 * scale);
+          } else {
+            for (const hit of event.hits.slice(0, 7)) streak(ctx, from, above(project(hit, hit.enemyId), 31 * k), '#ff9a5a', 2.4 * scale);
+          }
+        }
+        break;
+      case 'water':
+        fx(ctx, 'water', .14 + age / .72, { x: to.x + (age - .15) * 90 * k, y: to.y }, scale * 1.4);
+        break;
+      case 'mist': fx(ctx, 'mist', age / .68, to, scale * 1.66); break;
+      case 'poison': fx(ctx, 'poison', .06 + age / .72, to, scale * 1.46); break;
+      case 'lightning': {
+        fx(ctx, 'lightning', .28 + age / .68, to, scale * 1.45);
+        let last = chest;
+        for (const [i, hit] of event.hits.entries()) {
+          const point = above(project(hit, hit.enemyId), 33 * k);
+          if (age > i * .02 && age < i * .02 + .14) bolts(ctx, last, point, k, age);
+          last = point;
+        }
+        break;
+      }
+      case 'remedy': fx(ctx, 'remedy', .07 + age / .7, to, scale * 1.1); break;
+      case 'ward': fx(ctx, 'ward', age / .51, { x: to.x + 8 * k, y: to.y }, scale * 1.29); break;
+      case 'anchor': fx(ctx, 'ground', .07 + age / .56, to, scale); break;
+    }
+    if (!muted && id !== 'shot' && id !== 'grapeshot' && age < .2 && event.hits.length) {
+      for (const hit of event.hits.slice(0, 3)) fx(ctx, 'spark', age / .2, above(project(hit, hit.enemyId), 9 * k), k * .61);
+    }
+    ctx.restore();
+  }
+
+  function draw(g: Projection, event: BreakoutEvent, age: number) {
+    const { ctx, k, project } = g;
+    if (age < 0) return;
+    switch (event.type) {
+      case 'cast': windup(g, event, age); break;
+      case 'impact': impact(g, event, age); break;
+      case 'basic': {
+        if (age > .19) break;
+        const point = project(event.to, event.hits[0]?.enemyId);
+        fx(ctx, 'spark', age / .19, above(point, k * 13), k * .58);
+        if (event.style === 'projectile' && age < .07) {
+          line(ctx, above(g.crew(event.row), k * 43), above(point, 29 * k), '#ffe1aa', 1.5 * k);
+        }
+        break;
+      }
+      case 'break':
+        fx(ctx, 'ground', age / .66, project(event.position, event.enemyId), k * 1.41);
+        break;
+      case 'harm': {
+        if (age > .34) break;
+        const dest = g.victim(event.to);
+        const p = project(event.from, event.enemyId);
+        const end = above(dest, 38 * k);
+        if (age < .11) {
+          if (event.kind === 'archer') streak(ctx, above(p, 25 * k), end, '#ff7777', k * 2);
+          if (event.kind === 'charger') streak(ctx, above(p, 21 * k), end, '#ff523a', 3 * k);
+        }
+        if (event.kind === 'jailer' && event.damage >= 25) {
+          drawChain(ctx, above(p, 76 * k), dest, .8 + age, true, k, 0, 0, p);
+          fx(ctx, 'ground', age / .48, dest, k);
+        } else fx(ctx, 'spark', age / .22, above(dest, 17 * k), k * .78);
+        break;
+      }
+    }
+  }
+  return { draw };
+}

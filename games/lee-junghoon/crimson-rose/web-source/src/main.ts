@@ -9,6 +9,7 @@ import { createBackgroundMusic } from './game/bgm';
 import { profileKey, readProfile, updateProfile, type Profile } from './game/profile';
 import { enableSound } from './game/sound';
 import { handleMenuKey, menuControls, menuEntry } from './menu-input';
+import { mountBreakout } from './breakout';
 import { mountShip } from './ship-ui';
 import { mountPirateUi, syncPirateSlider } from './pirate-ui';
 import { mountGameLanguage } from './typography/language';
@@ -44,6 +45,20 @@ const audio = {
   previewVolume: previewBgmVolume,
   saveVolume: saveBgmVolume,
 };
+const breakout = mountBreakout(document.querySelector<HTMLElement>('#breakout')!, {
+  ...audio,
+  sync: syncMusic,
+  exit: () => showPage('title'),
+  reduced: () => profile.settings.reducedEffects,
+  setReduced: value => changeSetting('reducedEffects', value),
+  language: () => profile.settings.language,
+  setLanguage: value => changeSetting('language', value),
+});
+function syncStartLabel() {
+  const label = document.querySelector<HTMLElement>('.rb-begin b')!;
+  label.textContent = breakout.canResume() ? '탈출 이어하기' : '감옥 탈출';
+  label.closest('button')!.setAttribute('aria-label', label.textContent);
+}
 const dungeon = mountDungeon(document.querySelector<HTMLElement>('#dungeon')!, {
   ...audio, sync: syncMusic, exit: () => showPage('expedition-hub'),
 });
@@ -66,6 +81,7 @@ function showPage(next: string, returning = false, destination: Parameters<typeo
   const screen = screens.find((entry) => entry.dataset.screen === next);
   if (!screen) return;
   const previous = page;
+  if (previous === 'breakout' && next !== 'breakout') breakout.hide();
   if (previous === 'home' && next !== 'home') ship.hide();
   if (previous === 'dungeon' && next !== 'dungeon') dungeon.hide();
   if (previous === 'expedition-hub' && next !== 'expedition-hub') expeditionLobby.hide();
@@ -74,11 +90,14 @@ function showPage(next: string, returning = false, destination: Parameters<typeo
   page = next;
   document.body.dataset.page = next;
   for (const entry of screens) entry.hidden = entry !== screen;
+  if (next === 'breakout') breakout.show();
+  if (next === 'title') syncStartLabel();
   if (next === 'dungeon') dungeon.show(expeditionLaunch);
   if (next === 'expedition-hub') expeditionLobby.open(destination);
   if (previous === 'title' && profile.settings.sound) enableSound();
   refreshProfile();
   window.scrollTo(0, 0);
+  if (next === 'breakout') return;
   if (next === 'home') {
     ship.show();
     syncHubStationNotices(shipStations);
@@ -122,8 +141,8 @@ function refreshProfile() {
 
 function syncMusic() {
   const audible = bgmEnabled && !document.hidden;
-  if (page === 'dungeon') {
-    const cue = dungeon.music();
+  if (page === 'dungeon' || page === 'breakout') {
+    const cue = page === 'breakout' ? breakout.music() : dungeon.music();
     return music.update(cue.track, audible && !cue.paused);
   }
   music.update(page === 'home' || page === 'expedition-hub' ? 'deck' : 'menu', audible);
@@ -200,11 +219,12 @@ const movement = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft'
 
 window.addEventListener('keydown', (event) => {
   if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (page === 'breakout') { breakout.handleKey(event); return; }
   if (page === 'title') {
-    if (document.activeElement === titleSoundButton && (event.key === ' ' || event.key === 'Enter')) return;
+    if (document.activeElement instanceof HTMLButtonElement && (event.key === ' ' || event.key === 'Enter')) return;
     if (event.repeat || ['Tab', 'Escape', 'Shift', 'Control', 'Meta', 'Alt'].includes(event.key)) return;
     event.preventDefault();
-    showPage(new URLSearchParams(location.search).get('lobby') === '2d' ? 'home' : 'expedition-hub');
+    showPage('breakout');
     return;
   }
   if (page === 'home') {
@@ -244,13 +264,12 @@ function clearInput() {
   ship.resetInput();
 }
 
+syncStartLabel();
 refreshProfile();
 if (deckHost) {
-  showPage('expedition-hub');
+  showPage('breakout');
   deckHost.dispatchEvent(new Event('voyage:ready'));
 } else {
-  if (new URLSearchParams(location.search).get('lobby') === '2d') {
-    document.querySelector<HTMLButtonElement>('.title-start')!.dataset.page = 'home';
-  }
+  if (new URLSearchParams(location.search).get('lobby') === '2d') showPage('home');
   mountLandscapeHint();
 }

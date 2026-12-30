@@ -4,7 +4,7 @@
 
 ## 브라우저 전투 테스트
 
-현재 진입점은 TypeScript와 Vite, DOM과 Canvas를 사용한다. `src/main.ts`가 타이틀·갑판·카드 원정을 전환한다. 직접 이동 생존 전투와 연습, 구매, 장비, 스테이지 선택을 실행하던 화면과 호출을 제거했다. Phaser와 생존 규칙 소스는 과거 회귀 테스트용으로 보관한다.
+현재 진입점은 TypeScript와 Vite, DOM과 Canvas를 사용한다. `src/main.ts`가 타이틀·[감옥 탈출](breakout.md)·갑판·원정 기록을 전환한다. `src/breakout/index.ts`에서 입력과 화면을 묶고 `src/game/breakout/index.ts`의 회차 상태를 읽는다. 고정 간격으로 전진한 전투 이벤트를 `stage.ts`와 `battle-hud.ts`에서 그린다. 직접 이동 생존 전투와 연습, 구매, 장비, 스테이지 선택을 실행하던 화면과 호출을 제거했다. Phaser와 생존 규칙 소스는 과거 회귀 테스트용으로 보관한다.
 
 ### 이전 구현 기록
 

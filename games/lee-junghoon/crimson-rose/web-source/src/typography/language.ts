@@ -352,18 +352,255 @@ UI 효과음|UI Audio
 공격 시 중첩되는 독을 적용할 수 있습니다.|Attacks can inflict stacking poison.
 방어력을 올리며 공격 시 적을 경직시킬 수 있습니다.|Raises armor and lets attacks stagger enemies.
 공격 시 가장 체력이 낮은 근처 아군을 회복하고 보호할 수 있습니다.|Attacks can heal and ward the nearby ally with the lowest health.
-공격 시 생명력을 흡수하고 표적을 약화할 수 있습니다.|Attacks can drain health and weaken the target.`.split('\n').map((row) => row.split('|') as [string, string]));
+공격 시 생명력을 흡수하고 표적을 약화할 수 있습니다.|Attacks can drain health and weaken the target.
+감옥 탈출|Prison Break
+탈출 이어하기|Resume Escape
+감옥 탈출 경로|Escape Route
+메뉴|Menu
+배치 안내|Card Guide
+전투 계속|Resume Battle
+전투 속도|Battle Speed
+감옥 탈출 자동 전투|Prison Break Battle
+처음부터 다시 시작할까요?|Start Over?
+효과음|Sound Effects
+배경음악|Music
+한국어|Korean
+브라우저 저장 불가 · 이 탭에서만 진행됩니다.|Saving is unavailable. Play continues in this tab.
+나가면 전투 직전 배치부터 이어집니다.|Leaving resumes from your pre-battle layout.
+배치와 보상은 자동 저장됩니다.|Cards and rewards autosave.
+이번 탈출의 동료와 카드가 초기화됩니다.|This run’s crew and cards will reset.
+다시 시작|Restart
+확인|OK
+돌아가기|Back
+해적단|Crew
+선장|Captain
+방랑자|Wanderer
+가희|Songstress
+포술장|Gunner
+선원 배치|Crew Layout
+연쇄 보드|Chain Board
+가로 연쇄|Chain Across
+세로 공명|Match Columns
+회수|Clear
+손패|Hand
+손패로|Return to Hand
+선택 후 배치 · 끌어놓기|Tap or Drag
+시작|Start
+마무리|Finisher
+비어 있음|Empty
+끊김|Unlinked
+보스 도전|Fight Boss
+기본 공격|Basic Attack
+연쇄 준비|Chain Ready
+연쇄 준비 완료|Chain Ready
+빈칸을 만나면 발동이 멈춥니다|Gaps stop the chain
+놓을 칸을 선택하세요|Pick a Slot
+카드를 선택하세요|Select a Card
+맞교환|Swap
+발동 끊김|Unlinked
+앞 카드와 빈칸을 남기면 발동하지 않아요.|Leave a gap before a card and it won’t fire.
+손패에서 사용할 카드를 먼저 고르세요.|Choose a card from your hand first.
+피해|Damage
+지원|Support
+공명|Match
+마지막 증원|Final Reinforcements
+방어 붕괴|Guard Broken
+철구 강타 예고|Chain Slam Incoming
+간수장 기절|Warden Stunned
+안뜰|Courtyard
+성문 경비대|Gate Guard
+쇠사슬 간수장|Chain Warden
+간수들이 눈치챘어. 문을 뚫자!|They spotted us. Break through!
+감옥의 경비병과 탈옥수|Guards and Escapees
+방패 뒤를 노려. 궁수부터 잡는다!|Aim past the shields. Archers first!
+방패병 뒤에 숨은 궁수|Archers Behind Shields
+기병이 몰려온다. 발을 묶어!|Chargers incoming. Stop them!
+돌격병의 전열 돌파|Chargers Rush the Line
+성문만 열면 바다가 보여.|The sea is just past that gate.
+방패병과 궁수의 협공|Shields and Archers
+저 쇠사슬을 끊으면 빈틈이 생겨.|Break the chain to expose him.
+쇠갈고리 · 관통탄 · 닻으로 사슬 파괴|Hook, shot or anchor breaks chains
+강철|Steel
+화염|Fire
+물|Water
+번개|Lightning
+독|Poison
+장미 베기|Rose Slash
+화약통|Powder Keg
+관통탄|Piercing Shot
+쇠갈고리|Iron Hook
+밀물|Tide
+벼락|Bolt
+물안개|Mist
+독무|Poison Haze
+치유의 노래|Healing Song
+방벽의 노래|Ward Song
+닻 내려치기|Anchor Slam
+함포 사격|Cannon Shot
+산탄|Grapeshot
+근접|Melee
+전열을 넓게 벤다|Sweeps the front line
+모은 적을 한 번에|Hits grouped foes
+주변에 불을 붙인다|Ignites nearby foes
+강철 뒤에 범위 증가|Wider after steel
+후열까지 꿰뚫는다|Pierces the back line
+다음 표적은 후열|Passes the back-line target
+제압|Control
+적을 끌어모은다|Pulls enemies together
+갑옷·사슬 파괴|Breaks armor and chains
+파도|Wave
+적을 밀고 적신다|Pushes and soaks foes
+벼락 전에 사용|Use before Bolt
+전격|Shock
+적 사이를 튄다|Jumps between enemies
+젖은 적 추가 피해|Bonus against wet foes
+둔화|Slow
+적을 적시고 늦춘다|Soaks and slows foes
+중독|Poison
+독이 계속 번진다|Poison keeps spreading
+화염 뒤에 범위 증가|Wider after fire
+회복|Heal
+선원 체력 회복|Heals the crew
+번개 뒤에 회복 증가|Heals more after lightning
+보호|Ward
+피해를 흡수한다|Absorbs damage
+번개 뒤에 보호 증가|Stronger after lightning
+기절|Stun
+적을 멈춰 세운다|Stops enemies
+간수장 사슬 파괴|Breaks the warden’s chain
+포격|Bombard
+주변을 폭격한다|Blasts nearby foes
+넓게 흩뿌린다|Fires a wide spread
+전열 무리 소탕|Clears the front line
+가까운 무리를 넓게 벱니다.|Sweep through nearby foes.
+표적의 발밑에 화약통을 던져 주변을 불태웁니다.|Throw a keg that ignites nearby foes.
+앞줄부터 후열까지 관통해 마지막으로 맞힌 위치를 다음 카드에 넘깁니다.|Pierce the ranks and pass the last hit to the next card.
+주변의 적을 표적에게 끌어모으고 갑옷과 간수장의 쇠사슬을 부숩니다.|Pull foes together and break armor or the warden’s chain.
+물결로 적을 밀어내고 흠뻑 적십니다.|Push enemies back and soak them.
+가까운 적에게 번개가 옮겨 붙습니다. 젖은 적에게 더 강합니다.|Chain lightning through nearby foes. Wet foes take more damage.
+넓은 물안개로 적의 전진을 늦추고 젖게 합니다.|Soak and slow foes in a wide mist.
+독구름으로 여러 적에게 지속 피해를 줍니다.|Poison a group of enemies over time.
+선원들의 공용 체력을 회복합니다.|Restore shared crew HP.
+다음 피해를 받아내는 보호막을 만듭니다.|Create a shield that absorbs damage.
+무거운 닻으로 표적과 주변 적을 기절시키고 쇠사슬 부수기를 돕습니다.|Stun a group and help break the warden’s chain.
+묵직한 포탄으로 표적 주변을 폭발시킵니다.|Blast the target and nearby foes.
+넓게 퍼지는 산탄으로 앞줄과 양옆의 적을 훑습니다.|Sweep the front and flanks with a wide spread.
+검과 권총으로 탈출을 이끄는 선장|Leads the escape with sword and pistol
+물과 번개로 군중을 제압하는 방랑자|Controls crowds with water and lightning
+독과 노래로 전열을 지키는 가희|Holds the line with poison and song
+닻과 대포로 방어를 무너뜨리는 거인|Crushes defenses with anchor and cannon
+도화선|Fuse
+달궈진 철|Hot Steel
+전도|Conduction
+먹구름|Storm Cloud
+증기|Steam
+독연기|Toxic Smoke
+부식|Corrosion
+강철이 이어 준 표적을 중심으로 폭발 범위가 넓어집니다.|Widen the blast around the chained target.
+강철 공격이 방어를 더 많이 뚫고 쇠사슬 부수기 효과가 커집니다.|Steel pierces more armor and damages chains more.
+젖은 표적 주변에 최대 3명 더 번개가 옮겨 붙습니다.|Lightning jumps to up to 3 more foes near a wet target.
+물 공격에 짧은 기절이 붙고 회복 및 보호막 효과가 커집니다.|Water briefly stuns. Healing and wards grow stronger.
+넓은 증기가 적을 늦춥니다. 치유와 방벽은 주변에 증기를 피웁니다.|Steam slows foes. Healing and wards also create steam.
+넓은 증기가 적을 늦춥니다.|Steam slows foes in a wide area.
+화염이 독을 넓게 퍼뜨립니다.|Fire spreads poison farther.
+다음 강철 공격에 맞은 적의 갑옷이 잠시 약해집니다.|The next steel hit briefly weakens armor.
+카드를 고른 뒤, 왼쪽부터 두 칸을 이어 놓으세요.|Pick a card and fill two adjacent slots from the left.
+빈칸 뒤의 카드는 발동하지 않아요. 카드를 붙여 놓으세요.|Gaps stop the chain. Place cards side by side.
+같은 줄에 카드를 한 장 더 붙이면 연쇄가 시작돼요.|Add an adjacent card to start a chain.
+세 장을 이으면 마지막 카드가 강해져요. 놓은 카드끼리 맞바꿀 수 있어요.|A third card gains power. Swap any two placed cards.
+첫 카드부터 차례로 발동합니다. 순서를 바꾸면 다음 공격의 표적도 바뀌어요.|Cards fire in order. Swap them to change the next target.
+쇠갈고리 · 관통탄 · 닻으로 사슬을 끊고, 기절한 간수장에게 화력을 모으세요.|Break the chain with a hook, shot or anchor. Hit the warden while stunned.
+같은 속성을 세로로 맞추면 두 카드가 공명합니다.|Match elements in a column to boost both cards.
+옆으로 이어 놓기|Link Cards
+선원마다 왼쪽 첫 카드부터 반복합니다. 빈칸을 만나면 멈추고, 세 장을 이으면 마지막 타격이 강해집니다.|Each crew member starts at their leftmost card. A gap ends the chain. The third hit is stronger.
+표적 물려주기|Pass the Target
+관통탄이 후열까지 닿으면 다음 공격도 그곳에서 시작합니다. 화약통 앞에 강철을 놓아 폭발을 넓히세요.|Piercing Shot can pass a back-line target. Place Steel before Powder Keg for a wider blast.
+세로로 공명하기|Match Elements
+동료의 카드도 서로 바꿀 수 있습니다. 같은 열에 같은 속성을 두 장 맞추면 +18%, 세 장이면 +30%입니다.|Share cards across the crew. Match two elements in a column for +18% power, or three for +30%.
+카드 옮기기|Move Cards
+카드를 고른 뒤 칸을 누르거나 끌어 놓으세요. 두 칸을 차례로 누르면 교환합니다. ‘손패로’는 한 장, ‘회수’는 전부 돌려놓습니다.|Tap or drag a card to place it. Tap two slots to swap them. Return one to your hand or clear the board.
+적을 적신 뒤 번개를 잇는다|Soak foes, then chain lightning
+비 오는 날엔 내가 앞장서지.|I’ll lead when it rains.
+독으로 깎고 노래로 버틴다|Weaken foes with poison and hold with songs
+이 노랫소리가 들리면 일어서.|On your feet when you hear my song.
+닻으로 묶고 포탄으로 끝낸다|Pin foes with an anchor and finish with cannon fire
+문짝 하나쯤이야, 맡겨 두라고.|Leave that door to me.
+한 장 더|Extra Copy
+위력 강화|Power Boost
+같은 카드 두 장 배치 가능|Place both copies
+보유 카드의 여분 한 장을 얻어 다른 칸에도 배치할 수 있습니다.|Gain a spare copy to place in another slot.
+이 종류의 모든 카드 위력을 기본값 기준으로 20% 높입니다.|Increase base power by 20% for all copies.
+응급 치료|First Aid
+함께 탈출할 동료|Choose a Crewmate
+동료 합류|Recruit
+전리품 선택|Choose Loot
+보상 받기|Claim Reward
+처치|Kills
+사슬 파괴|Chains Broken
+전투 시간|Battle Time
+감옥 탈출 성공|Prison Break Complete
+탈출 실패|Escape Failed
+부서진 성문 너머, 붉은 돛이 바람을 받는다.|Beyond the broken gate, red sails catch the wind.
+제한 시간 종료|Time’s Up
+해적단 체력 소진|Crew Defeated
+쇠갈고리와 관통탄을 엇갈려 발동해 철구를 끊어 보세요.|Stagger Iron Hook and Piercing Shot to break the chain.
+쇠갈고리로 모은 뒤 화약통으로 한꺼번에 태워 보세요.|Gather foes with Iron Hook, then burn them with Powder Keg.
+동료의 줄을 채우고 같은 속성끼리 세로로 맞춰 보세요.|Fill your crew’s rows and match elements down a column.`.split('\n').map((row) => row.split('|') as [string, string]));
 
 const terms = [...labels.keys()].sort((a, b) => b.length - a.length);
 const compound = new RegExp(terms.map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
 const korean = /[가-힣]/u;
+const known = (text: string): string => labels.get(text) ?? text;
+const skill = (text: string): string => text.replace(/^(.*?)( \+\d+)?$/u, (_, name, bonus = '') => known(name) + bonus);
+
+const breakoutPatterns: readonly [RegExp, (...groups: string[]) => string][] = [
+  [/^감옥 탈출\s+(\d+)\s*\/\s*(\d+)$/u, (wave, total) => `Prison Break · ${wave} / ${total}`],
+  [/^(.+?) ([1-3])번 칸 (.+?)( · 끊김)?$/u, (crew, slot, card, disconnected) =>
+    `${known(crew)} · Slot ${slot} · ${skill(card)}${disconnected ? ' · Unlinked' : ''}`],
+  [/^(.+?)의 줄이 비었어요\. 새 동료에게도 카드를 놓으세요\.$/u, (crew) => `Place cards in ${known(crew)}’s row.`],
+  [/^(.+?) 돌파\s*·\s*(\d+)명 처치\s*·\s*(\d+)회 마무리$/u, (name, kills, finishers) =>
+    `${known(name)} cleared · Kills ${kills} · Finishers ${finishers}`],
+  [/^“(.+?)”\s+(.+?) 합류 · 배치 한 줄과 카드 세 장$/u, (voice, name) =>
+    `“${known(voice)}” · ${known(name)} joins · +1 row, +3 cards`],
+  [/^(.+?) 합류!\s+새 카드 세 장을 얻었다\.$/u, (name) => `${known(name)} joins! +3 cards.`],
+  [/^(.+?)\. 배치 행 1개와 (.+?)를 얻습니다\.$/u, (role, cards) =>
+    `${known(role)}. +1 row and ${cards.split('·').map(known).join(', ')}.`],
+  [/^(.+?) 한 장 추가$/u, (name) => `Extra ${skill(name)}`],
+  [/^(.+?) 강화$/u, (name) => `${skill(name)} Upgrade`],
+  [/^(.+?) 모두 기본 위력 \+(\d+)%$/u, (name, bonus) => `${skill(name)} · All copies +${bonus}% power`],
+  [/^공용 체력을 (\d+) 회복합니다\.$/u, (amount) => `Restore ${amount} HP.`],
+  [/^총 피해 ([\d,.]+)\s*·\s*남은 체력 (\d+) \/ (\d+)$/u, (damage, hp, maxHp) =>
+    `Damage ${damage} · HP ${hp} / ${maxHp}`],
+  [/^사슬 (\d+) \/ (\d+)\s+([\d.]+)초$/u, (current, maximum, seconds) => `Chain ${current} / ${maximum} · ${seconds}s`],
+  [/^약점 노출\s+([\d.]+)초$/u, (seconds) => `Exposed · ${seconds}s`],
+];
+
+function breakoutText(text: string): string | undefined {
+  for (const [pattern, format] of breakoutPatterns) {
+    const match = text.match(pattern);
+    if (!match) continue;
+    const translated = format(...match.slice(1));
+    if (!korean.test(translated)) return translated;
+  }
+  if (!text.includes(' 공명 · 해당 카드 위력 ')) return;
+  const resonance = text.split('　').map((entry) => entry.match(/^(강철|화염|물|번개|독) 공명 · 해당 카드 위력 \+(\d+)%$/u));
+  if (resonance.every((entry) => entry !== null)) {
+    return resonance.map(([, element, bonus]) => `${known(element)} match · +${bonus}% power`).join('　');
+  }
+}
 
 export function englishPreview(value: string): string {
   if (!korean.test(value)) return value;
   const text = value.trim();
   const exact = labels.get(text);
   if (exact) return value.replace(text, exact);
+  const breakout = breakoutText(text);
+  if (breakout) return value.replace(text, () => breakout);
   const formatted = text.replace(/(\d+)탄\s*·?\s*/gu, 'Stage $1 · ')
+    .replace(/(\d+)연쇄 마무리/gu, '$1-Card Finisher').replace(/(\d+)연쇄/gu, 'Chain $1')
+    .replace(/(\d+)장 발동/gu, (_, count) => `${count} ${count === '1' ? 'card' : 'cards'} active`)
+    .replace(/(^| · )([^·]+?) 회수(?= · |$)/gu, (part, separator, name) =>
+      labels.has(name) ? `${separator}Return ${known(name)}` : part)
     .replace(/(\d+(?:\.\d+)?)초/gu, '$1s').replace(/(\d+)코인/gu, '$1 coins')
     .replace(/(\d+)장/gu, '$1 cards').replace(/(\d+)번/gu, '$1').replace(/웨이브/gu, 'Wave')
     .replace(/(\d+)개 장착/gu, '$1 pieces equipped').replace(/(\d+)레벨/gu, 'Lv. $1')

@@ -24,7 +24,7 @@ export function facilityBadge(camera:T.Camera){
       button.dataset.mode=mode;
       button.dataset.id=f.id;
       button.tabIndex=mode==='near'?0:-1;
-      title.textContent=f.id==='helm'?'항해실 들어가기':f.name;
+      title.textContent=f.id==='helm'?'감옥 탈출':f.name;
       hint.textContent=mode==='active'?(f.id==='helm'?'선택됨':'미배정'):mode==='selected'?'이동 중':
         mode==='hover'?'선택':touch.matches?'터치':'E · Space';
       width=button.offsetWidth;height=button.offsetHeight;

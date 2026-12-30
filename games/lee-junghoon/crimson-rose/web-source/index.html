@@ -11,7 +11,7 @@
 
     <main id="pages" class="page">
       <section id="title" class="title-screen" aria-label="붉은장미해적단" data-screen="title">
-        <button type="button" class="title-start" data-page="expedition-hub" aria-label="게임 시작">
+        <button type="button" class="title-start" data-page="breakout" aria-label="게임 시작">
           <span class="title-art" aria-hidden="true">
             <img src="/src/assets/arrival/title.webp" width="1672" height="941" alt="" fetchpriority="high" />
             <span class="title-rain"></span>
@@ -29,12 +29,17 @@
             <span class="title-water-light" style="--x:1122;--y:806;--w:235;--h:18;--low:.08;--high:.39;--cycle:4.8s;--lag:-1.2s"></span>
             <span class="title-water-light" style="--x:1125;--y:855;--w:211;--h:13;--low:.07;--high:.34;--cycle:6.2s;--lag:-2.2s"></span>
             <span class="title-water-light" style="--x:1054;--y:897;--w:143;--h:11;--low:.06;--high:.29;--cycle:5.4s;--lag:-3.6s"></span>
-            <span class="title-prompt-light" style="--x:525;--y:675;--w:443;--h:57"></span>
+            <span class="pirate-button rb-begin" data-pirate-button="primary"><b>감옥 탈출</b></span>
           </span>
-          <span class="title-touch touch-hint" aria-hidden="true">화면을 탭해 시작</span>
         </button>
+        <div class="rb-title-extras">
+          <button type="button" class="pirate-button" data-page="expedition-hub">원정 기록</button>
+          <button type="button" class="pirate-button" data-page="settings">설정</button>
+        </div>
         <button type="button" id="title-sound" class="secondary title-sound" aria-pressed="false">음악 재생</button>
       </section>
+
+      <section id="breakout" data-screen="breakout" aria-label="감옥 탈출" tabindex="-1" hidden></section>
 
       <section id="home" class="ship-home" aria-label="붉은장미해적단 갑판" data-screen="home" hidden>
 
@@ -50,7 +55,7 @@
       </section>
 
       <section id="settings" class="menu-page" aria-labelledby="settings-title" data-screen="settings" hidden>
-        <div class="menu-page-heading"><h1 id="settings-title" tabindex="-1">설정</h1><button type="button" class="secondary" data-page="home" data-menu-back>홈으로</button></div>
+        <div class="menu-page-heading"><h1 id="settings-title" tabindex="-1">설정</h1><button type="button" class="secondary" data-page="title" data-menu-back>타이틀로</button></div>
         <div class="settings-list" data-menu-entry>
           <label class="setting" data-menu-row><strong>언어</strong><select id="setting-language"><option value="ko">한국어</option><option value="en">English</option></select></label>
           <label class="setting" data-menu-row><strong>배경음악 재생</strong><input id="setting-bgm-enabled" type="checkbox" autocomplete="off" /></label>
@@ -68,7 +73,7 @@
       </section>
 
       <section id="credits" class="menu-page" aria-labelledby="credits-title" data-screen="credits" hidden>
-        <div class="menu-page-heading"><h1 id="credits-title" tabindex="-1">제작자</h1><button type="button" class="secondary" data-page="home" data-menu-back>홈으로</button></div>
+        <div class="menu-page-heading"><h1 id="credits-title" tabindex="-1">제작자</h1><button type="button" class="secondary" data-page="title" data-menu-back>타이틀로</button></div>
         <div class="credits-panel">
           <img loading="lazy" src="/CrimsonRose-Crew-logo.png" width="1254" height="1254" alt="붉은장미해적단 문장" />
           <div><h2>붉은장미해적단 프로젝트</h2><dl><div><dt>세계관·캐릭터</dt><dd>붉은장미해적단 기획</dd></div><div><dt>게임 그래픽·효과음</dt><dd>코드로 만든 픽셀 그래픽과 합성 효과음</dd></div><div><dt>그래픽 리소스</dt><dd>프로젝트 로고, 타이틀·갑판·항해실 일러스트와 목재 질감</dd></div><div><dt>글꼴</dt><dd><a href="%BASE_URL%licenses/galmuri.txt" target="_blank" rel="noopener">Galmuri11 · SIL OFL 1.1</a></dd></div></dl></div>
