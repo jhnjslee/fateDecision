@@ -22,7 +22,7 @@ const COLORS=["dc765f","eb749b","609aff","97b8ce","46bd99","edb650","967ede","5c
 const TABS=["감독실","선수단","전술판","아카데미","스카우팅","리그 순위","시즌 달력"]
 var save_path="user://tomas/sky-league/season.cfg"
 var l=League.new()
-var font=SystemFont.new()
+const UI_FONT=preload("assets/SourceHanSansKR-Regular.otf")
 var page=-1
 const CRESTS=preload("assets/crests.svg")
 const CITIES=["왕도 아르덴","장미 평원 로제아","푸른 항구 마레아","은빛 산맥 노르딘","고대 숲 엘도르","태양 사막 솔라크","검은 언덕 코르빈","안개 호수 루미아","구항구 브릭스","설원 도시 프리엔"]
@@ -57,8 +57,6 @@ var backup=false
 func _ready() -> void:
 	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	arena=preload("arena.gd").create()
-	font.font_names=PackedStringArray(["Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR"])
-	font.fallbacks=[preload("res://shared/assets/Journal.ttf")]
 	backup=FileAccess.file_exists(save_path)
 	queue_redraw()
 
@@ -206,14 +204,17 @@ func box(x:float,y:float,w:float,h:float,c:Color) -> void:
 	draw_rect(Rect2(x,y,w,h),c)
 
 func label(v:Variant,x:float,y:float,n:int=18,c:Color=TEXT,w:int=-1) -> void:
-	draw_string(font,Vector2(x,y+n),str(v),HORIZONTAL_ALIGNMENT_CENTER if w>0 else HORIZONTAL_ALIGNMENT_LEFT,w,n,c)
+	draw_string(UI_FONT,Vector2(x,y+n),str(v),HORIZONTAL_ALIGNMENT_CENTER if w>0 else HORIZONTAL_ALIGNMENT_LEFT,w,n,c)
 
 func button(title:String,x:int,y:int,w:int,h:int,action:String,i:int=0,hot:bool=false) -> void:
 	var r=Rect2(x,y,w,h)
 	var over=r.has_point(hover)
 	draw_rect(r,GOLD if hot else LIGHT.lightened(0.16) if over else LIGHT)
 	if over:draw_rect(r,MINT,false,2)
-	label(title,x,y+(h-21)*0.5,16,BG if hot else TEXT,w)
+	var px=16
+	while px>12 and UI_FONT.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>w-6:
+		px-=1
+	label(title,x,y+(h-px-5)*0.5,px,BG if hot else TEXT,w)
 	buttons.append([r,action,i])
 
 func badge(id:int,x:int,y:int,r:int) -> void:

@@ -78,6 +78,13 @@ func run() -> void:
 	await scene_changed
 	var p=current_scene
 	p.save_path="user://test_sky_only/test.cfg"
+	assert(p.UI_FONT.get_font_name().contains("Source Han Sans"))
+	for file in ["game.gd","league.gd","season.gd"]:
+		var script=FileAccess.get_file_as_string("res://games/tomas/sky-league/"+file)
+		for glyph in script:
+			var code=glyph.unicode_at(0)
+			if code>=32:assert(p.UI_FONT.has_char(code),"missing glyph "+glyph)
+	print("FONT PASS ",p.UI_FONT.get_font_name())
 	await process_frame
 	await process_frame
 	shot("welcome")
