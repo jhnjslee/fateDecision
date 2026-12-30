@@ -60,6 +60,18 @@
     "cover": "res://games/pixel-atelier/belfry/assets/cover.png"
   },
   {
+    "id": "tomas/dungeon-broker",
+    "title": "던전 부동산 중개인",
+    "developer": "Tomas",
+    "updated_at": "2026-12-30",
+    "genre": "경영 시뮬레이션",
+    "duration": "약 10~15분",
+    "controls": "클릭 · 상담 및 계약",
+    "description": "손님에게 알맞은 집을 소개하고 7일 동안 수수료 1,200G를 모으세요.",
+    "scene": "res://games/tomas/dungeon-broker/Game.tscn",
+    "cover": "res://games/tomas/dungeon-broker/assets/cover.webp"
+  },
+  {
     "title": "운명 편집자",
     "developer": "Tomas",
     "updated_at": "2026-12-28",
