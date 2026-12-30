@@ -158,6 +158,7 @@ interface SkillEvent extends EventBase, CardPosition {
   targetIds: number[];
   synergy: Synergy | null;
   resonance: number;
+  visualCombo?: 'rush' | 'diagonal' | 'bloom';
 }
 
 export interface Hit extends Point {

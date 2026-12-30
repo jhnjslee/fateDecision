@@ -31,6 +31,10 @@ function warning(g: Projection, tell: Threat, boss: EnemySnapshot, t: number) {
   }
 }
 
+export interface StageParty {
+  members: { hp: number; maxHp: number; shield: number; point: Point }[];
+}
+
 export function createStage(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext('2d', { alpha: false })!;
   const art = createArt();
@@ -81,7 +85,7 @@ export function createStage(canvas: HTMLCanvasElement) {
     zoom = tremor = 0; focus = .5;
   }
 
-  function draw(state: BreakoutSnapshot, events: BreakoutEvent[], time: number, dt: number, reduced: boolean, tail = 0) {
+  function draw(state: BreakoutSnapshot, events: BreakoutEvent[], time: number, dt: number, reduced: boolean, tail = 0, party?: StageParty) {
     const planning = state.phase === 'planning';
     const resized = !frame;
     const camera = begin(planning);
@@ -105,17 +109,19 @@ export function createStage(canvas: HTMLCanvasElement) {
         }
       } else actors.set(enemy.id, { enemy, point, hit: -1, born: now, fallen: Infinity });
     }
-    const anchors = formation(state.crew, camera, planning);
+    const anchors = party ? party.members.map(({ point }) => ({
+      x: left + span * point.x, y: h * (.63 + point.y * .34),
+    })) : formation(state.crew, camera, planning);
     const project = (p: Point, id?: number) => {
       const foot = id ? actors.get(id)?.point : undefined;
       return foot ? { x: Math.round(foot.x), y: Math.round(foot.y) } : projectField(camera, p);
     };
-    recent = [...recent.filter(e => now - e.time < 1.12), ...events];
+    recent = [...recent.filter(e => now - e.time < (party && e.type === 'telegraph' ? 3 : 1.12)), ...events];
     const latest = [...recent].reverse();
     const motions = state.crew.map((id, row) => actorMotion(row, id, anchors[row], latest,
-      project, now, k, reduced, state.team.hp <= 0));
+      project, now, k, reduced, (party?.members[row].hp ?? state.team.hp) <= 0));
     const crew = (row: number) => motions[row]?.feet ?? anchors[0];
-    const victim = (point: Point) => crew(state.rows.findIndex(r => Math.abs(r.position.y - point.y) < .03));
+    const victim = (point: Point) => crew(state.rows.findIndex(r => Math.abs(r.position.y - point.y) < .03 && (!party || Math.abs(r.position.x - point.x) < .03)));
     const g: Projection = { ctx, k, muted, project, crew, victim };
     for (const event of events) {
       const at = event.time + (event.type === 'basic' ? BASIC_CONTACT : 0);
@@ -224,12 +230,35 @@ export function createStage(canvas: HTMLCanvasElement) {
           }
         }
         if (m.strong && pose === 'windup' && !muted) light(ctx, p, size * .76, '#ffbd76', .33, .32);
+        const member = party?.members[row];
+        const down = member?.hp === 0;
+        if (down) ctx.globalAlpha = .38;
         art.ally(ctx, id, pos, size, pose, planning ? time : m.age);
-        if (state.team.shield > 0) ellipse(ctx, p.x, p.y - size * .45, size * .42, size * .55, '#3995ea0d', '#6feaff91', k * 1.5);
+        ctx.globalAlpha = 1;
+        if (member && !down) {
+          const width = size * .63, x = p.x - width * .5;
+          ctx.fillStyle = '#0e1723';
+          ctx.fillRect(x - 1, p.y + 1, width + 2, 5 * k);
+          ctx.fillStyle = '#94e9c1';
+          ctx.fillRect(x, p.y + 2, width * member.hp / member.maxHp, 3.2 * k);
+        }
+        if ((member?.shield ?? state.team.shield) > 0) ellipse(ctx, p.x, p.y - size * .45, size * .42, size * .55, '#3995ea0d', '#6feaff91', k * 1.5);
       } });
     });
     planes.sort((a, b) => a.z - b.z).forEach(item => item.paint());
     for (const event of recent) effects.draw(g, event, now - event.time);
+    if (party) {
+      for (const foe of state.enemies) {
+        if (!foe.telegraph || foe.kind === 'jailer') continue;
+        const tell = latest.find((event): event is Threat => event.type === 'telegraph' && event.enemyId === foe.id);
+        if (!tell) continue;
+        const from = project(foe, foe.id), to = victim(tell.to);
+        ellipse(ctx, to.x, to.y, 62 * k, 15 * k, '#b61a3044', '#ff966d', 2 * k);
+        ctx.save();
+        ctx.strokeStyle = '#ffa78c'; ctx.lineWidth = k; ctx.setLineDash([5 * k, 4 * k]);
+        ctx.beginPath(); ctx.moveTo(from.x, from.y - 24 * k); ctx.lineTo(to.x, to.y); ctx.stroke(); ctx.restore();
+      }
+    }
     art.foreground(ctx, state.encounter.area, w, h, reduced ? 0 : time);
     // New hits take precedence. Reuse a free space above the target rather
     // than covering another number or the jailer's warning with a minor hit.
@@ -261,5 +290,5 @@ export function createStage(canvas: HTMLCanvasElement) {
   }
 
   const ready = (area: BreakoutSnapshot['encounter']['area']) => Promise.all([art.ready(area), effects.ready()]);
-  return { clear, draw, tableau, ready };
+  return { clear, draw, tableau, ready, dispose: () => observer.disconnect() };
 }

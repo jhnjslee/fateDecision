@@ -157,6 +157,22 @@ export function createEffects() {
       ellipse(ctx, to.x, to.y, radius, radius * .22, color + '1a', color, k * 2);
       ctx.restore();
     }
+    if (event.visualCombo === 'bloom') {
+      for (const [index, hit] of event.hits.entries()) {
+        const t = (age - index * .045) / .61;
+        if (t < 0 || t > 1) continue;
+        const spot = project(hit, hit.enemyId);
+        ellipse(ctx, spot.x, spot.y, k * (22 + t * 46), k * (6 + t * 11), '#c51f581f', '#ff97b3', k);
+        fx(ctx, 'slash', t, { x: spot.x, y: spot.y - 22 * k }, k * 1.33);
+      }
+      return;
+    }
+    if (event.visualCombo === 'diagonal') {
+      for (const hit of event.hits) {
+        const spot = project(hit, hit.enemyId);
+        fx(ctx, 'slash', age / .46, { x: spot.x, y: spot.y - 27 * k }, k * 1.27);
+      }
+    }
     switch (id) {
       case 'slash': {
         const origin = { x: to.x - 42 * scale, y: to.y + 6 * scale };

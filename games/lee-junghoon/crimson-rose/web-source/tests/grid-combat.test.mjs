@@ -1,0 +1,193 @@
+import assert from 'node:assert/strict';
+import { after, test } from 'node:test';
+import { createServer } from 'vite';
+
+const vite = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true, include: [] },
+  server: { middlewareMode: true, hmr: false, ws: false } });
+after(() => vite.close());
+const { combinations, emptyGrid, timingDefaults } = await vite.ssrLoadModule('/src/game/grid-combat/board.ts');
+const { advance, createFight } = await vite.ssrLoadModule('/src/game/grid-combat/combat.ts');
+const { stages } = await vite.ssrLoadModule('/src/game/grid-combat/catalog.ts');
+const { availableStages, buy, collect, equipped, exchange, newCampaign, place, putCrew, quickGrid, readCampaign,
+  replaceGrid, rollDrops, sell, spare, upgrade } = await vite.ssrLoadModule('/src/game/grid-combat/campaign.ts');
+
+const rig = (board, options = {}) => createFight({
+  stage: { ...stages[0], duration: 105, waves: [...stages[0].waves, { at: 99, groups: [['guard', 2]] }] },
+  boards: { ...newCampaign().boards, captain: board }, formation: { captain: 'F2' },
+  timing: timingDefaults, levels: {}, ranks: {}, mastery: {}, ...options,
+});
+const full = () => Array(9).fill('slash');
+const flower = () => full().map((id, slot) => slot === 4 ? 'anchor' : id);
+const events = fight => fight.log.filter(e => e.type === 'skill' && e.recipe).map(e => [e.recipe, e.time]);
+
+test('all slash and bloom share slots, with one diagonal and distinct row matches', () => {
+  assert.deepEqual(combinations(full()).map(c => [c.recipe, c.slot]), [['rush', 2], ['rush', 5], ['rush', 8], ['diagonal', 6]]);
+  assert.deepEqual(combinations(full(), 'main').map(c => [c.recipe, c.slot]).at(-1), ['diagonal', 8]);
+  assert.deepEqual(combinations(flower()).map(c => [c.recipe, c.slot]), [['rush', 2], ['rush', 8], ['bloom', 8]]);
+  const mixed = emptyGrid();
+  for (const i of [0, 4, 8]) mixed[i] = 'slash';
+  assert.deepEqual(combinations(mixed).map(c => [c.recipe, c.slot]), [['diagonal', 8]]);
+});
+
+test('clock starts at zero, spends time on blank slots, persists across waves and ignores mastery', () => {
+  const fight = rig(flower(), { mastery: { bloom: 20 } });
+  advance(fight, 48);
+  assert.deepEqual(fight.log.filter(e => e.type === 'slot').slice(0, 11).map(e => [e.slot, e.time]),
+    [[0,0],[1,2],[2,4],[3,6],[4,8],[5,10],[6,12],[7,14],[8,16],[0,18],[1,20]]);
+  assert.equal(fight.log.find(e => e.type === 'wave' && e.time === 9)?.time, 9);
+  assert.deepEqual(events(fight).filter(([id]) => id === 'bloom'), [['bloom',24],['bloom',48]]);
+  const blank = rig(emptyGrid());
+  advance(blank, 18);
+  assert.equal(blank.log.filter(e => e.type === 'slot').length, 10);
+  assert.equal(blank.log.filter(e => e.type === 'skill' && e.id !== 'basic').length, 0);
+});
+
+test('same frame processes base, horizontal, then diagonal; alternate options retain the slot timetable', () => {
+  const fight = rig(full(), { timing: { ...timingDefaults, diagonal: 'main' } });
+  advance(fight, 17);
+  assert.deepEqual(fight.log.filter(e => e.time === 16 && e.type === 'skill' && e.id !== 'basic').map(e => e.recipe || e.id),
+    ['slash','rush','diagonal']);
+  const alternate = rig(full(), { timing: { ...timingDefaults, cycle: 9, start: 2, comboMode: 'replace' } });
+  advance(alternate, 4);
+  assert.deepEqual(alternate.log.filter(e => e.type === 'slot').map(e => e.time), [2,3,4]);
+  assert.deepEqual(alternate.log.filter(e => e.time === 4 && e.type === 'skill' && e.id !== 'basic').map(e => e.recipe || e.id), ['rush']);
+});
+
+test('move one copy of anchor to 10s to interrupt the same 11.5s charge', () => {
+  const results = [4, 5, 6].map(index => {
+    const board = emptyGrid();
+    board[0] = 'slash'; board[3] = 'powder'; board[index] = 'anchor';
+    const fight = rig(board);
+    advance(fight, 12.5);
+    return [fight.log.find(e => e.type === 'interrupt')?.time, fight.log.some(e => e.type === 'harm' && e.kind === 'charger' && e.time === 11.5), fight.units[0].hp];
+  });
+  assert.deepEqual(results.map(([interrupted, damage]) => [interrupted, damage]), [[undefined,true],[10,false],[undefined,true]]);
+  assert.ok(results[1][2] > results[0][2]);
+});
+
+test('targeting follows formation and offsets follow party index independently', () => {
+  const state = newCampaign();
+  const both = emptyGrid();
+  const fight = rig(both, {
+    formation: { captain:'F2', diva:'B2' }, boards: state.boards, timing: { ...timingDefaults, stagger: true },
+  });
+  advance(fight, 30);
+  assert.ok(fight.units[0].maxHp > 150 && fight.units[1].maxHp < 116);
+  assert.ok(fight.log.some(e => e.type === 'harm' && e.kind === 'guard' && e.target === 'captain'));
+  assert.ok(fight.log.some(e => e.type === 'warning' && e.kind === 'archer' && e.target === 'diva'));
+  assert.equal(fight.log.find(e => e.type === 'slot' && e.crew === 'diva').time, .5);
+  const chunked = rig(both, { formation: { captain:'F2', diva:'B2' }, boards: state.boards, timing: { ...timingDefaults, stagger: true } });
+  for (let i = 0; i < 600; i++) advance(chunked, .05);
+  assert.deepEqual(chunked.log, fight.log);
+});
+
+test('inventory prevents overbooking across boards, preserves equipped copies and restores presets and discoveries', () => {
+  const state = newCampaign();
+  assert.equal(place(state, 'captain', 4, 'lightning'), false);
+  assert.equal(place(state, 'captain', 1, 'slash'), true);
+  assert.equal(place(state, 'captain', 2, 'slash'), false);
+  state.gold = 300;
+  assert.ok(buy(state, 'slash'));
+  assert.ok(place(state, 'captain', 2, 'slash'));
+  assert.equal(state.journal.rush, 3);
+  assert.equal(sell(state, 'slash'), false);
+  state.copies.slash = 12;
+  assert.equal(upgrade(state, 'slash'), false);
+  state.copies.slash++;
+  assert.ok(upgrade(state, 'slash'));
+  assert.equal(equipped(state, 'slash'), 3);
+  assert.equal(spare(state, 'slash'), 0);
+  const displaced = quickGrid(state, 'captain', 'rush', 2);
+  assert.ok(displaced);
+  assert.deepEqual(displaced.slice(-3), ['slash','slash','slash']);
+  assert.ok(replaceGrid(state, 'captain', displaced));
+  assert.equal(exchange(state, 'captain', 6, 1), true);
+  state.presets.captain = full();
+  const restored = readCampaign(JSON.stringify(state));
+  assert.deepEqual(restored.boards.captain, state.boards.captain);
+  assert.deepEqual(restored.presets.captain, state.presets.captain);
+  assert.equal(restored.journal.rush, 3);
+  assert.equal(restored.levels.slash, 2);
+});
+
+test('successful settlement unlocks the next area, collects exactly the previewed cards and adds the recruit', () => {
+  const state = newCampaign();
+  const board = ['slash','powder','shot','ward','anchor','remedy','cannon','slash',null];
+  assert.ok(replaceGrid(state, 'captain', board));
+  const fight = rig(board, { stage: stages[0] });
+  advance(fight, 90);
+  assert.equal(fight.outcome, 'win');
+  const drops = rollDrops(state, 0, fight);
+  assert.equal(drops.length, 3);
+  assert.deepEqual(drops.slice(0, fight.drops.length), fight.log.flatMap(event => event.type === 'drop' ? [event.card] : []));
+  assert.ok(collect(state, 0, fight, 'slash'));
+  assert.equal(collect(state, 0, fight, 'slash'), false);
+  assert.equal(availableStages(state), 2);
+  assert.equal(state.unlocked.includes('diva'), true);
+  assert.equal(state.copies.slash, 3 + drops.filter(id => id === 'slash').length);
+  assert.ok(putCrew(state, 'diva', 'F2'));
+  assert.notEqual(state.formation.captain, 'F2');
+  assert.ok(state.formation.captain?.startsWith('B'));
+});
+
+test('four independent boards fit 36 owned copies and use any rank', () => {
+  const state = newCampaign();
+  state.unlocked = ['captain', 'diva', 'wanderer', 'giant'];
+  state.copies.slash = 36;
+  for (const [i, id] of state.unlocked.entries()) {
+    assert.ok(putCrew(state, id, ['B1','F1','F2','F3'][i]));
+    assert.ok(replaceGrid(state, id, full()));
+  }
+  assert.equal(equipped(state, 'slash'), 36);
+  assert.equal(spare(state, 'slash'), 0);
+  const fight = rig(full(), { formation: state.formation, boards: state.boards });
+  advance(fight, 2);
+  assert.deepEqual(fight.units.map(unit => unit.position), ['B1','F1','F2','F3']);
+  assert.equal(fight.log.filter(e => e.type === 'slot').length, 8);
+  assert.deepEqual(fight.units.map(unit => unit.active.length), [4,4,4,4]);
+});
+
+test('unclaimed result survives reload and settling removes the pending reward', async () => {
+  const { fightFor, readSession, restoreResult } = await vite.ssrLoadModule('/src/game/grid-combat/session.ts');
+  const state = newCampaign();
+  assert.ok(replaceGrid(state, 'captain', ['slash','shot','ward','powder','remedy','anchor','cannon','slash',null]));
+  const pendingReward = { stage: 0, timing: timingDefaults, keepDrops: false };
+  const fight = fightFor(state, 0, timingDefaults);
+  advance(fight, 100);
+  const loaded = readSession(JSON.stringify({ ...state, pendingReward }));
+  assert.equal(loaded.campaign.attempts, 0);
+  const restored = restoreResult(loaded.campaign, loaded.pending);
+  assert.deepEqual(restored.log, fight.log);
+  assert.deepEqual(rollDrops(loaded.campaign, 0, restored), rollDrops(state, 0, fight));
+  assert.ok(collect(loaded.campaign, 0, restored, 'slash'));
+  const settled = readSession(JSON.stringify(loaded.campaign));
+  assert.equal(settled.pending, undefined);
+  assert.equal(settled.campaign.attempts, 1);
+  assert.equal(readSession(JSON.stringify({ ...state, pendingReward: { stage: 10 } })).pending, undefined);
+});
+
+test('one card position changes the status follow-up without changing either loadout', () => {
+  const first = emptyGrid();
+  first[0] = 'powder';
+  first[1] = 'cannon';
+  const next = first.slice();
+  [next[0], next[1]] = [next[1], next[0]];
+  const lit = rig(first), reverse = rig(next);
+  advance(lit, 2.1); advance(reverse, 2.1);
+  assert.ok(lit.log.some(e => e.type === 'status' && e.text.includes('화염 폭발')));
+  assert.ok(!reverse.log.some(e => e.type === 'status' && e.text.includes('화염 폭발')));
+});
+
+test('the warden alternates a front-line slam and a rear-row sweep', () => {
+  const configuration = newCampaign();
+  configuration.boards.captain = emptyGrid();
+  configuration.formation = { captain:'F2', diva:'B2', giant:'F3' };
+  const fight = rig(emptyGrid(), {
+    stage: { ...stages[4], duration: 24, waves: [{ at: 0, groups: [['jailer',1]] }] },
+    formation: configuration.formation, boards: configuration.boards,
+  });
+  advance(fight, 14);
+  const warnings = fight.log.filter(e => e.type === 'warning').map(e => [e.text.split(' →')[0], e.target]);
+  assert.deepEqual(warnings.slice(0,2), [['철구 강타','captain'],['쇠사슬 휩쓸기','diva']]);
+  assert.deepEqual(fight.log.filter(e => e.type === 'harm' && Math.abs(e.time - 12.7) < 1e-6).map(e => e.target), ['diva','captain']);
+});

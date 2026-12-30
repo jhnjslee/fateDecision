@@ -9,7 +9,7 @@ import { createBackgroundMusic } from './game/bgm';
 import { profileKey, readProfile, updateProfile, type Profile } from './game/profile';
 import { enableSound } from './game/sound';
 import { handleMenuKey, menuControls, menuEntry } from './menu-input';
-import { mountBreakout } from './breakout';
+import { mountGridCombat } from './grid-combat';
 import { mountShip } from './ship-ui';
 import { mountPirateUi, syncPirateSlider } from './pirate-ui';
 import { mountGameLanguage } from './typography/language';
@@ -45,18 +45,15 @@ const audio = {
   previewVolume: previewBgmVolume,
   saveVolume: saveBgmVolume,
 };
-const breakout = mountBreakout(document.querySelector<HTMLElement>('#breakout')!, {
+const breakout = mountGridCombat(document.querySelector<HTMLElement>('#breakout')!, {
   ...audio,
   sync: syncMusic,
   exit: () => showPage('title'),
   reduced: () => profile.settings.reducedEffects,
-  setReduced: value => changeSetting('reducedEffects', value),
-  language: () => profile.settings.language,
-  setLanguage: value => changeSetting('language', value),
 });
 function syncStartLabel() {
   const label = document.querySelector<HTMLElement>('.rb-begin b')!;
-  label.textContent = breakout.canResume() ? '탈출 이어하기' : '감옥 탈출';
+  label.textContent = '감옥 탈출';
   label.closest('button')!.setAttribute('aria-label', label.textContent);
 }
 const dungeon = mountDungeon(document.querySelector<HTMLElement>('#dungeon')!, {

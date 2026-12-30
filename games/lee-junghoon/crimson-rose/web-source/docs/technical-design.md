@@ -4,13 +4,13 @@
 
 ## 브라우저 전투 테스트
 
-현재 진입점은 TypeScript와 Vite, DOM과 Canvas를 사용한다. `src/main.ts`가 타이틀·[감옥 탈출](breakout.md)·갑판·원정 기록을 전환한다. `src/breakout/index.ts`에서 입력과 화면을 묶고 `src/game/breakout/index.ts`의 회차 상태를 읽는다. 고정 간격으로 전진한 전투 이벤트를 `stage.ts`와 `battle-hud.ts`에서 그린다. 직접 이동 생존 전투와 연습, 구매, 장비, 스테이지 선택을 실행하던 화면과 호출을 제거했다. Phaser와 생존 규칙 소스는 과거 회귀 테스트용으로 보관한다.
+현재 진입점은 TypeScript와 Vite, DOM과 Canvas를 사용한다. `src/main.ts`가 타이틀·[감옥 탈출 v0.3](breakout-v03.md)·갑판·원정 기록을 전환한다. `src/grid-combat/index.ts`와 `view.ts`가 준비, 전투, 결과를 연결한다. `src/game/grid-combat/board.ts`는 조합과 시간표, `combat.ts`는 50ms 간격 전투, `campaign.ts`는 카드와 성장, `session.ts`는 미정산 결과 복구를 맡는다. `presentation.ts`가 전투 이벤트를 기존 `src/breakout/stage.ts`의 Canvas 규격으로 바꿔 캐릭터, 배경, PixelFX를 재사용한다. 이전 연쇄·공명 모듈은 개발용 비교와 회귀 테스트에서 사용한다.
 
-### 감옥 탈출의 좌표와 검증
+### 기존 전장 렌더러와 비교 도구
 
 - 1920×1080 기준 상단 88, 전장 836, 하단 156이다. `viewport.ts`는 CSS 공간과 Canvas 내부 픽셀 수를 나눈다. 화면과 맞닿는 가장자리의 안전 여백은 먼저 빼고 계산한다. 세로 전투는 선원 상태를 아래로 쌓는다.
 - `formation.ts`는 선원 목록을 전후 두 줄에 놓고, 몬스터가 겹치면 표시할 발 좌표만 분산한다. `motion.ts`의 시전·타격·복귀는 실제 전투 이벤트를 읽는다. `stage.ts`가 발의 Y 순서로 그리며 타격 정지 중에도 시뮬레이션과 이벤트는 진행된다.
-- 개발 서버의 `/dev/formation/?crew=4&wave=5&seed=319&at=6.2`는 같은 전투 계산과 화면을 특정 초에 멈춰 확인한다. `at`을 생략하면 실시간으로 재생한다. 이 도구는 웹 배포와 저장에 포함되지 않는다. 일반 감옥 탈출의 모집 상한은 세 명, 기존 원정은 네 명이다.
+- 개발 서버의 `/dev/formation/?crew=4&wave=5&seed=319&at=6.2`는 같은 전투 계산과 화면을 특정 초에 멈춰 확인한다. `at`을 생략하면 실시간으로 재생한다. 이 도구는 웹 배포와 저장에 포함되지 않는다. 이 도구는 이전 연쇄 전투를 재생한다. v0.3 타이틀에서는 네 명까지 편성한다.
 
 ### 이전 구현 기록
 

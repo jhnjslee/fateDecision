@@ -445,6 +445,77 @@ UI 효과음|UI Audio
 강철 뒤에 범위 증가|Wider after steel
 후열까지 꿰뚫는다|Pierces the back line
 다음 표적은 후열|Passes the back-line target
+마지막 명중 위치로 연계|Passes the last hit location
+범위 안에 지속 독 피해|Applies poison damage over time in an area
+출전 준비|Prepare for Battle
+스킬북|Skill Book
+파티 요약|Party Overview
+파티 카드판|Party Boards
+카드 관리|Manage Cards
+카드 회수|Return Card
+출전 해제|Remove from Party
+웨이브 예고|Wave Preview
+모의 훈련|Practice
+전투 실험 설정|Battle Test Options
+모의 훈련 열기|Open Practice
+첫 카드|First Card
+사용 가능|Usable
+여분|Spare
+활성 조합|Active Combos
+카드판 프리셋|Board Preset
+현재 카드판 저장|Save Current Board
+저장한 배치 불러오기|Load Board Preset
+돌진베기|Rush Slash
+사선 베기|Diagonal Slash
+피의꽃|Blood Blossom
+올 베기|All Slash
+빠른 배치|Quick Place
+빠른 배치 미리보기|Quick Place Preview
+프리셋 미리보기|Preset Preview
+배치 적용|Apply Layout
+먼저 완성|Earliest Match
+정방향 우선|Main Diagonal First
+추가 발동|Additional Cast
+기본 카드 대체|Replace Base Cast
+쿨타임 후 시작|Start on Cooldown
+첫 슬롯과 함께|Cast with First Slot
+선원별 0.5초 차이|Stagger Crew by 0.5s
+패배 시 드롭 보존|Keep Drops on Defeat
+승리|Victory
+패배|Defeat
+정비로 돌아가기|Return to Preparation
+보상 받고 정비|Claim Rewards
+배치로 돌아가기|Return to Board
+전투 기록|Battle Report
+주요 행동 기록|Battle Timeline
+전투 불능|Knocked Out
+전원 전투 불능|Party Knocked Out
+획득 카드 없음|No Cards Collected
+카드 한 장 선택|Choose One Card
+자동 수집|Auto Collected
+수집 목표|Collection Target
+목표 해제|Clear Target
+☆ 즐겨찾기|☆ Favorite
+★ 해제|★ Remove Favorite
+후방|Back
+전방|Front
+첫 발동|First Cast
+발동 대기|Waiting to Cast
+카드판 순환 진행률|Board Cycle Progress
+정비 완료|Preparation Ready
+스킬북 등록|Added to Skill Book
+카드 자동 수집|Card Collected
+저격 조준|Sniper Aim
+돌진 예고|Charge Incoming
+철구 강타|Chain Slam
+카드판 저장 완료|Board Saved
+종류 강화|Upgrade Card Type
+시간 초과|Time Limit
+새 카드|New Card
+스킬북에서 단서를 확인하세요.|Check clues in the Skill Book.
+훈련 카드와 보상은 본편에 저장되지 않습니다.|Practice cards and rewards are separate from the campaign.
+훈련 보상은 본편에 반영되지 않습니다.|Practice rewards are separate from the campaign.
+방랑자 전용|Wanderer Only
 제압|Control
 적을 끌어모은다|Pulls enemies together
 갑옷·사슬 파괴|Breaks armor and chains

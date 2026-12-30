@@ -94,7 +94,7 @@ test('Prison Break keeps changing counts, slots, upgrades, and rewards in Englis
   for (const [label, english] of samples) assert.equal(englishPreview(label), english);
   const card = CARDS.shot;
   const cardLabel = `${card.name} +2 · ${cardText.shot.join(' · ')}`;
-  assert.equal(englishPreview(cardLabel), 'Piercing Shot +2 · Piercing · Pierces the back line · Passes the back-line target');
+  assert.equal(englishPreview(cardLabel), 'Piercing Shot +2 · Piercing · Pierces the back line · Passes the last hit location');
   const recruit = { kind: 'recruit', crewId: 'wanderer', title: CREW.wanderer.name };
   assert.equal(englishPreview(rewardSummary(recruit)), '“I’ll lead when it rains.” · Lim Byeong-geon joins · +1 row, +3 cards');
   assert.equal(englishPreview('임시 승선 기록 11,240　·　남은 체력 50 / 196'), '임시 승선 기록 11,240　·　남은 체력 50 / 196');

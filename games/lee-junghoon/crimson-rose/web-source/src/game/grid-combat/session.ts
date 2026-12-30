@@ -1,0 +1,47 @@
+import { timingDefaults, type TimingOptions } from './board';
+import { availableStages, crewLevel, lootSeed, readCampaign, type Campaign } from './campaign';
+import { crewIds, stages } from './catalog';
+import { advance, createFight, type Fight } from './combat';
+
+export interface PendingReward {
+  stage: number;
+  timing: TimingOptions;
+  keepDrops: boolean;
+}
+
+export function fightFor(state: Campaign, stage: number, timing: TimingOptions): Fight {
+  return createFight({
+    stage: stages[stage], lootSeed: lootSeed(state, stage), boards: state.boards,
+    formation: state.formation, timing, levels: state.levels, mastery: state.mastery,
+    ranks: Object.fromEntries(crewIds.map(id => [id, crewLevel(state, id)])),
+  });
+}
+
+export function readSession(raw: string | null) {
+  const campaign = readCampaign(raw);
+  let pending: PendingReward | undefined;
+  try {
+    const saved = JSON.parse(raw ?? 'null')?.pendingReward;
+    if (!saved || !Number.isInteger(saved.stage) || saved.stage < 0 || saved.stage >= availableStages(campaign))
+      return { campaign };
+    const timing = { ...timingDefaults };
+    const options = saved.timing;
+    if (options?.cycle === 9 || options?.cycle === 18 || options?.cycle === 27) timing.cycle = options.cycle;
+    if (options?.start === 2) timing.start = 2;
+    if (options?.stagger === true) timing.stagger = true;
+    if (options?.diagonal === 'main') timing.diagonal = 'main';
+    if (options?.comboMode === 'replace') timing.comboMode = 'replace';
+    if (options?.bloomStart === 'ready') timing.bloomStart = 'ready';
+    pending = { stage: saved.stage, timing, keepDrops: saved.keepDrops === true };
+  } catch {
+    return { campaign };
+  }
+  return { campaign, pending };
+}
+
+export function restoreResult(campaign: Campaign, pending: PendingReward): Fight | undefined {
+  if (!Object.values(campaign.formation).length) return;
+  const fight = fightFor(campaign, pending.stage, pending.timing);
+  advance(fight, fight.stage.duration + 1);
+  return fight.outcome ? fight : undefined;
+}
