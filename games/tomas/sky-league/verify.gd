@@ -28,6 +28,10 @@ func run() -> void:
 			assert(playing.size()==10)
 		assert(seen.size()==45 and seen.values().all(func(n):return n==3))
 		for r in 27:
+			while not l.match_today():l.next_day()
+			var day=l.s.day
+			l.next_day()
+			assert(day==l.s.day)
 			var m=l.begin_match()
 			var b=l.begin_match()
 			while not m.end:l.step(m)
@@ -36,6 +40,7 @@ func run() -> void:
 			l.finish(m)
 			l.finish(m)
 		for row in l.s.table:assert(row[0]+row[1]+row[2]==27)
+		while l.s.day<217:l.next_day()
 		l.offseason()
 	print("SEASONS PASS")
 	var trial=League.new()
@@ -49,8 +54,13 @@ func run() -> void:
 	var who=trial.s.teams[1][1]
 	var money=trial.s.cash
 	assert(trial.recruit(false,1,1,1,100,10).contains("조사"))
-	trial.s.scouts[who.id]=0
-	for i in 4:trial.next_week()
+	assert(trial.begin_match().is_empty())
+	trial.investigate(who,2)
+	assert(trial.s.scouts.is_empty())
+	trial.hire(6)
+	trial.place(6,2)
+	trial.investigate(who,2)
+	for i in 28:trial.next_day()
 	assert(who.report==4)
 	var cost=trial.fee(who,1)
 	var saved=trial.s.duplicate(true)
@@ -58,11 +68,33 @@ func run() -> void:
 	assert(trial.s==saved)
 	assert(trial.recruit(false,1,1,1,100,10).contains("완료"))
 	assert(trial.team()[1].id==who.id and trial.s.teams[1][1].id!=who.id)
-	assert(trial.s.cash==money-cost)
+	assert(trial.s.cash==money-cost-1000)
 	assert(trial.s.teams[1].size()==15 and trial.home_count()>=3)
 	assert(League.Season.dates().size()==27)
 	assert(League.Season.week(League.Season.dates()[14])==20)
 	print("TRANSFER PASS")
+	var legacy=League.new()
+	legacy.start(2,81)
+	legacy.s.erase("day")
+	legacy.s.weeks=3
+	legacy.s.staff=[1,2]
+	var target=legacy.s.market[0]
+	legacy.s.scouts[target.id]=2
+	target.country="old"
+	legacy.migrate()
+	legacy.migrate()
+	assert(legacy.s.day==14 and target.country in League.Season.ORIGIN)
+	assert(legacy.s.progress[target.id]==14 and legacy.s.crew[2]>=6)
+	for i in 7:legacy.next_day()
+	assert(target.report==3)
+	legacy.investigate(target,2)
+	legacy.next_day()
+	assert(legacy.s.progress[target.id]==21)
+	legacy.s.day=34
+	assert(legacy.market_open())
+	legacy.next_day()
+	assert(not legacy.market_open())
+	print("MIGRATION PASS")
 	change_scene_to_file("res://library/Library.tscn")
 	await scene_changed
 	var lib=current_scene
@@ -73,7 +105,7 @@ func run() -> void:
 		assert(lib.gallery.get_child_count()==1)
 		var card=lib.gallery.get_child(0)
 		assert(card.get_child(0).texture.atlas!=null)
-		assert(card.find_children("*","Label",true,false).any(func(n):return n.text=="2026-12-30"))
+		assert(card.find_children("*","Label",true,false).any(func(n):return n.text=="2026-12-31"))
 	lib.gallery.get_child(0).pressed.emit()
 	await scene_changed
 	var p=current_scene
@@ -107,7 +139,7 @@ func run() -> void:
 	p.act("start",0)
 	assert(p.l.forecast_order()==predicted)
 	print("CRESTS PASS")
-	for i in 6:
+	for i in [0,1,2,3,4,5,9,10]:
 		p.open(i)
 		await process_frame
 		await process_frame
@@ -133,14 +165,38 @@ func run() -> void:
 	p.act("cancel_deal",0)
 	p.act("source",-1)
 	p.act("scout",0)
-	p.act("week",0)
-	assert(p.l.s.scouts[p.l.s.market[0].id]==1)
+	assert(p.l.s.scouts.is_empty())
+	p.act("crew",2)
+	p.act("hire",6)
+	p.act("place",6)
+	p.act("post",0)
+	p.act("hire",1)
+	p.act("place",1)
+	assert(p.l.s.staff[0]==2)
+	p.open(2)
+	p.move_player(Vector2(550,330))
+	var moved=p.l.s.formation[0]
+	assert(moved!=League.DEFAULT_FORM[0])
+	p.act("plan",2)
+	p.open(4)
+	p.act("scout",0)
+	p.act("source",1)
+	p.act("agent",2)
+	assert(p.source==-1 and p.pick==0)
+	for i in 7:p.act("day",0)
+	assert(p.l.s.market[0].report==1)
+	p.load_game()
+	assert(p.l.s.formation[0]==moved and p.l.s.day==7 and p.l.s.scouts.size()==1)
+	p.open(4)
 	p.act("open",-4)
 	p.act("cancel_deal",0)
 	p.open(3)
 	p.act("call",0)
 	assert(p.l.lineup()[0].id==p.l.s.academy[0].id)
 	p.open(0)
+	p.act("match",0)
+	assert(p.page==0)
+	while not p.l.match_today():p.l.next_day()
 	p.act("match",0)
 	p.act("sub",7)
 	assert(p.m.subs==1 and not p.l.sub(p.m,0,7))
@@ -154,7 +210,7 @@ func run() -> void:
 	shot("zoom")
 	p.act("skip",0)
 	p.load_game()
-	assert(p.l.s.round==1 and p.l.s.scouts.size()==1)
+	assert(p.l.s.round==1 and p.l.s.scouts.is_empty() and p.l.s.market[0].report==4)
 	p.act("back",0)
 	await scene_changed
 	current_scene.launch("res://fate_preview/Preview.tscn")

@@ -26,7 +26,7 @@ func player(c:int, i:int, young:bool) -> Dictionary:
 
 func start(c:int, world:int) -> void:
 	rng.seed=world
-	s={"world":world,"club":c,"seq":0,"teams":[],"season":1,"round":0,"jobs":[0,0,0,0,0,0,0],"plan":0,"cash":18000,"income":[50000,50000,50000],"scouts":{},"trades":0,"focus":0,"calls":{},"weeks":5,"academy":[],"last":[],"log":[],"table":[],"fixtures":[],"staff":[0,0]}
+	s={"world":world,"club":c,"seq":0,"teams":[],"season":1,"round":0,"jobs":[0,0,0,0,0,0,0],"plan":0,"cash":18000,"income":[50000,50000,50000],"scouts":{},"trades":0,"focus":0,"calls":{},"day":0,"hired":[],"crew":[-1,-1,-1,-1,-1],"formation":DEFAULT_FORM.duplicate(),"academy":[],"last":[],"log":[],"table":[],"fixtures":[],"staff":[0,0]}
 	for team in 10:
 		var roster=[]
 		var pool=range(15)
@@ -43,7 +43,7 @@ func calendar() -> void:
 	s.table=[]
 	s.fixtures=[]
 	s.round=0
-	s.weeks=5
+	s.day=0
 	s.calls={}
 	s.log=[]
 	s.trades=0
@@ -99,10 +99,29 @@ func swap(a:int,b:int) -> bool:
 	return true
 
 func migrate() -> void:
+	if not s.has("day"):
+		s.day=Season.today(s)
+		s.hired=[]
+		s.crew=[-1,-1,-1,-1,-1]
+		s.formation=DEFAULT_FORM.duplicate()
+		s.progress={}
+		for j in 2:
+			if s.staff[j]>0:
+				s.crew[j]=3*j+s.staff[j]-1
+				s.hired.append(s.crew[j])
+		var slot=2
+		for id in s.scouts.keys():
+			s.progress[id]=s.scouts[id]*7
+			s.scouts[id]=slot
+			s.crew[slot]=slot+4
+			s.hired.append(slot+4)
+			slot+=1
+		s.erase("weeks")
 	for group in s.teams+[s.market,s.academy]:
 		for p in group:
 			if not p.has("look"):Season.identity(p,s.world)
-			if not p.has("report"):p.report=s.scouts.get(p.id,0)
+			p.country=Season.ORIGIN[posmod(p.id*317+s.world,10)]
+			p.report=maxi(p.get("report",0),int(s.progress.get(p.id,0)/7.0))
 
 
 func targets(source:int) -> Array:
@@ -114,7 +133,7 @@ func fee(p:Dictionary,source:int) -> int:
 
 func recruit(youth:bool,index:int,slot:int,source:int=-1,offer:int=100,raise_pct:int=0) -> String:
 	if source==s.club:return "현재 구단 소속입니다."
-	if s.round not in [0,14]:return "이적시장은 개막 전과 14라운드 후에 열립니다."
+	if not market_open():return "이적시장은 1~5주와 18~19주에 열립니다."
 	if s.round==14 and s.trades>=3:return "중간 시장 등록 3명을 모두 사용했습니다."
 	var p=s.academy[index] if youth else targets(source)[index]
 	var old=team()[slot]
@@ -151,6 +170,9 @@ func recruit(youth:bool,index:int,slot:int,source:int=-1,offer:int=100,raise_pct
 func market() -> void:
 	s.market=[]
 	s.scouts={}
+	s.progress={}
+	for t in s.teams:
+		for p in t:p.report=0
 	for i in 9:
 		var p=player((s.club+i+1)%10,i,false)
 		p.home=-1
@@ -171,23 +193,81 @@ func call_up(i:int,slot:int) -> String:
 	s.calls[slot]=i
 	return "다음 경기만 출전 명단에 등록합니다."
 
-func study() -> void:
+const DEFAULT_FORM=[Vector2(.58,.5),Vector2(.78,.22),Vector2(.78,.78),Vector2(.38,.22),Vector2(.32,.68),Vector2(.12,.5),Vector2(.54,.86)]
+const STAFF_NAMES=["이세진","마르코 빈","한유나","엘라 문","강재민","루카 로렌","김지호","린 메이","아론 벨","미아 호프","서지안","렌 카이"]
+const POSTS=["공격 코치","수비 코치","스카우터 1","스카우터 2","스카우터 3"]
+
+func salary(id:int) -> int:
+	return 600*(1+id%3) if id<6 else 300
+
+func hire(id:int) -> String:
+	if id in s.hired:return "이미 고용한 스태프입니다."
+	if s.cash<1000 or staff_pay()+salary(id)>int(cap()*0.12):return "잔액 또는 스태프 연봉 한도가 부족합니다."
+	s.hired.append(id)
+	s.cash-=1000
+	return STAFF_NAMES[id]+" 영입 완료 · 담당 자리를 선택하고 배치하세요."
+
+func place(id:int,slot:int) -> String:
+	if id not in s.hired or (slot<2)!=(id<6):return "직무에 맞는 스태프를 먼저 고용하세요."
+	var old=s.crew.find(id)
+	if old>=2 and old in s.scouts.values():return "진행 중인 조사를 먼저 해제하세요."
+	if slot>=2 and slot in s.scouts.values():return "진행 중인 조사를 먼저 해제하세요."
+	if old>=0:s.crew[old]=-1
+	s.crew[slot]=-1 if old==slot else id
+	for j in 2:s.staff[j]=0 if s.crew[j]<0 else s.crew[j]%3+1
+	return "배치 해제" if old==slot else POSTS[slot]+" 배치 완료"
+
+func release(id:int) -> String:
+	if id in s.crew:return "먼저 배치를 해제하세요."
+	s.hired.erase(id)
+	return "계약을 종료했습니다."
+
+func investigate(p:Dictionary,slot:int) -> String:
+	if s.scouts.has(p.id):
+		s.scouts.erase(p.id)
+		return "조사를 중단했습니다. 기존 기록은 유지됩니다."
+	if slot<2 or slot>4 or s.crew[slot]<6:return "스카우터를 고용하고 배치하세요."
+	if slot in s.scouts.values():return "이미 조사 중입니다. 다른 스카우터를 선택하세요."
+	if p.get("report",0)>=4:return "최종 보고서가 완성됐습니다."
+	s.scouts[p.id]=slot
+	s.progress[p.id]=s.progress.get(p.id,p.get("report",0)*7)
+	return STAFF_NAMES[s.crew[slot]]+" 담당 · 7일마다 보고서를 받습니다."
+
+func market_open() -> bool:
+	return s.day<35 or (s.day>=119 and s.day<133)
+
+func match_today() -> bool:
+	return s.round<27 and s.day==Season.dates()[s.round]
+
+func next_day() -> String:
+	if match_today():return "오늘 경기를 먼저 진행하세요."
+	if s.day>=217:return "감독실에서 다음 시즌을 시작하세요."
+	s.day+=1
+	var reports=[]
 	for group in s.teams+[s.market]:
 		for p in group:
-			if s.scouts.has(p.id):
-				s.scouts[p.id]=mini(4,s.scouts[p.id]+1)
-				p.report=s.scouts[p.id]
+			if not s.scouts.has(p.id):continue
+			s.progress[p.id]+=1
+			if s.progress[p.id]%7==0:
+				p.report=int(s.progress[p.id]/7.0)
+				reports.append(p.name+" "+str(p.report)+"차")
+				if p.report>=4:s.scouts.erase(p.id)
+	for p in team()+s.academy:
+		if s.day%7==0:p.out=maxi(0,p.out-1)
+		if not p.out:train(p,1)
+	if reports.size():return "조사 보고서 도착   ·   "+"   /   ".join(reports)
+	if s.day in [34,132]:return "오늘은 이적시장 마지막 날입니다. 내일부터 등록이 마감됩니다."
+	return ""
 
-func next_week() -> void:
-	if s.weeks>0:
-		s.weeks-=1
-		study()
-
-func advance_to_match() -> void:
-	while s.weeks>0:next_week()
+func train(p:Dictionary,amount:int) -> void:
+	p.xp+=amount
+	if p.xp>=100:
+		p.xp-=100
+		var skill=5 if s.focus==4 and not p.a[4] else s.focus
+		p.a[skill]=mini(p.pot[skill],p.a[skill]+1)
 
 func begin_match() -> Dictionary:
-	advance_to_match()
+	if not match_today():return {}
 	var rivals=opponent()
 	var sides=[lineup().slice(0,7),s.teams[rivals].slice(0,7)]
 	var m={"tick":0,"score":[0,0],"ball":0,"holder":0,"rival":rivals,"sides":sides,"plans":[s.plan,(rivals+s.round)%3],"caught":false,"subs":0,"used":[],"minutes":{},"credit":{},"events":[],"text":"경기 시작","end":false}
@@ -217,6 +297,8 @@ func step(m:Dictionary) -> void:
 	var guard=defense[3+m.tick%2]
 	var escort=atk[escort_index(m.tick)]
 	var bonus=s.staff[0]*2 if side==0 else -s.staff[1]*2
+	var depth:float=(s.formation[0].x+s.formation[1].x+s.formation[2].x)/3.0
+	bonus+=roundi((depth-.70)*20)
 	var turn=false
 	var job=s.jobs[m.holder] if side==0 else 0
 	if side==0 and s.jobs[escort_index(m.tick)]==1:bonus+=5
@@ -303,18 +385,10 @@ func finish(m:Dictionary) -> void:
 	s.round+=1
 	s.cash+=500 if m.score[0]>m.score[1] else 200
 	s.calls.clear()
-	s.weeks=2 if s.round==14 else 0
-	if Season.dates()[s.round-1]%7==5:study()
 	for p in team()+s.academy:
-		if Season.dates()[s.round-1]%7==5:p.out=maxi(0,p.out-1)
 		var time=m.minutes.get(p.id,0)/60.0
 		p.rating=minf(10,6+m.credit.get(p.id,0.0)) if time>0 else 0
-		p.xp+=int(10+time*p.rating*4)
-		var skill=s.focus
-		if p.xp>=100:
-			p.xp-=100
-			if skill==4 and not p.a[4]:skill=5
-			p.a[skill]=mini(p.pot[skill],p.a[skill]+1)
+		train(p,int(time*p.rating*4))
 		if rng.randf()<p.risk*time and p.a[4]==0 and team().filter(func(x):return x.out==0 and x.a[4]==0).size()>7:p.out=rng.randi_range(1,3)
 	for i in 7:
 		if team()[i].out:
@@ -323,7 +397,7 @@ func finish(m:Dictionary) -> void:
 	if s.round==14:s.trades=0
 
 func offseason() -> void:
-	if s.round!=27:return
+	if s.round!=27 or s.day<217:return
 	rng.seed=s.world+s.season*912
 	var pos=rank_order().find(s.club)
 	s.income.push_front(60000-pos*1900)
@@ -346,7 +420,9 @@ func offseason() -> void:
 	market()
 
 func staff_pay() -> int:
-	return 600*(s.staff[0]+s.staff[1])
+	var total=0
+	for id in s.hired:total+=salary(id)
+	return total
 
 func forecast_order() -> Array:
 	var power=[]

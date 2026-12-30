@@ -10,7 +10,7 @@ const ROOTS=[
 	["로시 비안키 리치 폰티 로마노 그라시 모레티 콘티 페리 만초","줄리아 니코 알도 루카 마테오 레오 디노 안나 리나 카를로"],
 	["칸 싱 메타 라오 다스 샤 파텔 보스 자인 안드레","아샤 라비 데브 니샤 미라 아룬 라니 키란 조야 비르"],
 	["뮐러 바흐 슐츠 클라인 슈미트 베버 슈타인 호프만 코흐 마이어","레온 막스 미아 핀 한나 카를 에밀 레니 노아 안톤"]]
-const ORIGIN=["대한민국","대한민국","중국","일본","잉글랜드","브라질","프랑스","이탈리아","인도","독일"]
+const ORIGIN=["하늘연","해오름","운령국","시라네","에르반","솔레아","벨루아","루체른타","카르딘","노르발"]
 const DOUBLE=[9,15,25]
 
 static func identity(p:Dictionary,world:int) -> void:
@@ -32,6 +32,7 @@ static func dates() -> Array:
 	return days
 
 static func today(s:Dictionary) -> int:
+	if s.has("day"):return s.day
 	if s.round==27:return 217
 	if s.weeks>0:return (5-s.weeks)*7 if s.round==0 else (19-s.weeks)*7
 	return dates()[s.round]
