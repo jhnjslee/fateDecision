@@ -1,9 +1,9 @@
 import { CREW, type CrewId } from '../game/breakout';
 import { face, icon } from '../breakout/cards';
 import { bloomPeriod, combinations, recipeIds, recipes, skillName, slotTime, type Grid, type Match, type RecipeId, type TimingOptions } from '../game/grid-combat/board';
-import { availableStages, buyPrice, crewLevel, equipped, maxCardLevel, previewGrid, sellPrice, spare, upgradeCost, type Campaign } from '../game/grid-combat/campaign';
-import { canEquip, cards, crewIds, enemies, positionStats, positions, rank, rarityNames, skillIds, stages, type SkillId, type Stage } from '../game/grid-combat/catalog';
-import { unitPoint, type Fight, type Unit } from '../game/grid-combat/combat';
+import { buyPrice, equipped, maxCardLevel, previewGrid, sellPrice, spare, upgradeCost, type Campaign } from '../game/grid-combat/campaign';
+import { cards, crewIds, enemies, rarityNames, skillIds, stages, type SkillId, type Stage } from '../game/grid-combat/catalog';
+import type { Fight, Unit } from '../game/grid-combat/combat';
 import { displayTime } from './presentation';
 
 export function button(action: string, label: string, attributes = '', primary = false) {
@@ -36,83 +36,6 @@ export function warnings(stage: Stage) {
     <span>${wave.groups.map(([kind, count]) => enemies[kind].name + ' ×' + count).join(' · ')}</span></li>`).join('');
 }
 
-function option<T extends string | number>(values: readonly T[], current: T, labels: readonly string[] = []) {
-  return values.map((value, index) => `<option value="${value}" ${value === current ? 'selected' : ''}>${labels[index] ?? value}</option>`).join('');
-}
-
-export function prep(state: Campaign, stageIndex: number, crew: CrewId, timing: TimingOptions, pick: string | undefined,
-  focused: string | undefined, filter: SkillId[], note: string, trial: boolean, keepDrops: boolean) {
-  const stage = stages[stageIndex], offset = Math.max(0, crewIds.filter(id => state.formation[id]).indexOf(crew));
-  const position = state.formation[crew];
-  const combos = combinations(state.boards[crew], timing.diagonal);
-  const party = Object.values(state.formation);
-  const modifier = position ? positionStats[rank(position)] : null;
-  return `<header class="gp-header"><div><small>붉은장미해적단 v0.3</small><h1>출전 준비</h1></div><nav>
-    ${button('book', '스킬북')}${button('summary', '파티 요약')}${button('hold', '카드 관리')}
-    ${button('title', '타이틀로')}</nav></header>
-  <div class="gp-prep">
-    <section class="gp-panel gp-formation">
-      <label>스테이지 <select data-change="stage">${stages.map((s, index) =>
-        `<option value="${index}" ${index === stageIndex ? 'selected' : ''} ${disabled(!trial && index >= availableStages(state))}>${s.name}</option>`).join('')}</select></label>
-      <div class="gp-field" data-area="${stage.area}">
-        <div class="gp-positions"><span>후방</span><span>전방</span>
-        ${positions.map(pos => {
-          const member = crewIds.find(id => state.formation[id] === pos);
-          return `<button type="button" data-gp="position" data-position="${pos}" ${pressed(member === crew)}
-            aria-label="${pos}${member ? ` ${CREW[member].name}` : ' 빈 자리'}">
-            ${member ? `${face(member)}<b>${CREW[member].name}</b>` : `<b>${pos}</b><span>＋</span>`}
-          </button>`;
-        }).join('')}</div>
-      </div>
-      <div class="gp-controls">${button('unseat', '출전 해제', disabled(!position))}
-        <span>${party.length} / 4 출전</span>${trial ? '<b>모의 훈련</b>' : ''}</div>
-      <p class="gp-mod">${modifier ? `${position} · 체력 ${Math.round(modifier.hp*100)}% · 방어 ${Math.round(modifier.armor*100)}% · 피해 ${Math.round(modifier.damage*100)}% · 치유 ${Math.round(modifier.heal*100)}%` : '대기 중 · 빈 위치 또는 교체할 슬롯 선택'}</p>
-      <details class="gp-waves"><summary>웨이브 예고 · ${stage.waves.length}회</summary><ol>${warnings(stage)}</ol>${stage.id === 'jailer' ? '<p>간수장 · 전방 철구 강타와 후방 쇠사슬 휩쓸기가 번갈아 옵니다.</p>' : ''}</details>
-    </section>
-    <section class="gp-panel gp-editor">
-      <div class="gp-crew-tabs">${state.unlocked.map(id => button('crew', `${face(id)}${CREW[id].name}`, `data-crew="${id}" ${pressed(id === crew)}`)).join('')}</div>
-      <div class="gp-controls"><h2>${CREW[crew].name} Lv.${crewLevel(state, crew)}</h2>
-        <span>${timing.cycle}초 순환 · 첫 발동 ${displayTime(slotTime(timing, offset, 0))}초</span>
-        ${button('return-card', '카드 회수', disabled(!pick?.startsWith('slot:')))}</div>
-      <div class="gp-editor-body">
-        ${gridView(state.boards[crew], state, timing, offset, focused, pick)}
-        <aside class="gp-match-list"><b>활성 조합 ${combos.length}</b>
-          ${combos.map(match => button('highlight', `${comboArt(match.recipe)}<span><b>${recipes[match.recipe].name}</b>
-            <small>${timeOf(match, timing, offset, state)}</small></span>`, `data-match-key="${match.key}" ${pressed(focused === match.key)}`)).join('') || '<small>스킬북에서 단서를 확인하세요.</small>'}
-          <p class="gp-slot-preview" role="status"></p>
-          <details class="gp-presets"><summary>카드판 프리셋</summary>${button('preset-save', '현재 카드판 저장')}
-            ${button('preset-load', '저장한 배치 불러오기', disabled(!state.presets[crew]))}</details>
-        </aside>
-      </div>
-    </section>
-    <section class="gp-panel gp-hand">
-      <div class="gp-controls"><h2>보유 카드</h2><label>검색 <input type="search" data-card-search placeholder="카드 이름"></label>
-        <label><input type="checkbox" data-equip-filter> 사용 가능</label></div>
-      <div class="gp-inventory">${filter.filter(id => state.copies[id]).map(id => {
-        const usable = canEquip(id, crew), count = spare(state, id);
-        return `<button type="button" class="gp-card" data-gp="card" data-card="${id}" data-rarity="${cards[id].rarity}" data-name="${cards[id].name}"
-          data-usable="${usable && count > 0}" ${usable && count > 0 ? 'draggable="true"' : 'aria-disabled="true"'}
-          ${pressed(pick === 'card:' + id)} title="${cards[id].description}" data-pirate-tooltip>
-          ${icon(id)}<b>${skillName(id, state.levels[id])}</b><small>${usable ? `여분 ${count} / ${state.copies[id]}` : '방랑자 전용'}</small></button>`;
-      }).join('')}</div>
-    </section>
-  </div>
-  <footer class="gp-footer">
-    <details class="gp-options"><summary>전투 실험 설정</summary><div>
-      <label>순환 <select data-change="cycle">${option([9, 18, 27], timing.cycle, ['9초', '18초', '27초'])}</select></label>
-      <label>첫 카드 <select data-change="start">${option([0, 2], timing.start, ['0초', '2초'])}</select></label>
-      <label>사선 <select data-change="diagonal">${option(['earliest', 'main'], timing.diagonal, ['먼저 완성', '정방향 우선'])}</select></label>
-      <label>조합 <select data-change="comboMode">${option(['extra', 'replace'], timing.comboMode, ['추가 발동', '기본 카드 대체'])}</select></label>
-      <label>피의꽃 <select data-change="bloomStart">${option(['cooldown', 'ready'], timing.bloomStart, ['쿨타임 후 시작', '첫 슬롯과 함께'])}</select></label>
-      <label><input type="checkbox" data-change="stagger" ${timing.stagger ? 'checked' : ''}> 선원별 0.5초 차이</label>
-      <label><input type="checkbox" data-change="keepDrops" ${keepDrops ? 'checked' : ''}> 패배 시 드롭 보존</label>
-      ${button(trial ? 'campaign' : 'trial', trial ? '본편으로' : '모의 훈련 열기')}
-    </div></details>
-    <span class="gp-note" role="status">${note}</span>
-    ${button('fight', '전투 시작', disabled(!party.length), true)}
-  </footer>`;
-}
-
 const clues: Record<RecipeId, string> = {
   rush: '같은 검격 세 번이 한 줄을 달립니다.',
   diagonal: '세 검격이 판의 모서리에서 마주칩니다.',
@@ -124,9 +47,11 @@ export function requirements(id: RecipeId) {
   return needed;
 }
 
-export function book(state: Campaign) {
+export function book(state: Campaign, favorites = false) {
+  const visible = favorites ? recipeIds.filter(id => state.favorite.includes(id)) : recipeIds;
+  if (!visible.length) return '<p>즐겨찾기 없음</p>';
   return `<p>${recipeIds.filter(id => state.journal[id] === 3).length} / ${recipeIds.length} 발견</p>
-    ${recipeIds.map(id => {
+    ${visible.map(id => {
       const known = state.journal[id] ?? 0, recipe = recipes[id];
       if (!known) return '<article class="gp-book-row"><b>???</b><span>미발견</span></article>';
       if (known < 3) return `<article class="gp-book-row"><b>${recipe.name} · ${known === 1 ? '단서' : '부분 발견'}</b>

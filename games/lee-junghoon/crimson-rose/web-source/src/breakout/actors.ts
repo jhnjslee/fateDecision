@@ -44,6 +44,13 @@ const strips: Record<CrewId | EnemyKind, Strip> = {
   ] },
 };
 
+export function standingSprite(crew: CrewId): string {
+  const [left, top, right, bottom] = strips[crew].poses[0];
+  const width = right - left, height = bottom - top;
+  const columns = 1254 / width * 100, rows = 1254 / height * 100;
+  return `aspect-ratio:${width}/${height};background-size:${columns}% ${rows}%;background-position:${left / (1254 - width) * 100}% ${top / (1254 - height) * 100}%`;
+}
+
 export type PoseIndex = 0 | 1 | 2 | 3;
 type Actor = keyof typeof strips;
 type Prepared = { frame: HTMLCanvasElement; dx: number; dy: number; density: number };

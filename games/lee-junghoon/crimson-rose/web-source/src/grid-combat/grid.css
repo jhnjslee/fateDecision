@@ -18,17 +18,7 @@
   background:#091421; color:#ffedd1; border:1px solid var(--gp-line); padding:5px; font:inherit; max-width:100%;
 }
 .gp-panel { border:1px solid var(--gp-line); background:#101b2af5; min-width:0; padding:clamp(8px,1vw,20px) }
-.gp-prep { display:grid; grid-template-columns:minmax(280px,.9fr) minmax(450px,1.45fr); gap:10px }
-.gp-formation,.gp-editor { display:grid; gap:9px; align-content:start }
-.gp-editor-body { display:grid; grid-template-columns:minmax(0,1fr) minmax(130px,.54fr); align-items:start; gap:10px }
-.gp-field {
-  height:clamp(220px,34dvh,360px); background:linear-gradient(90deg,#06152650,#06152636),url('../assets/breakout/tidegate.png') center/cover;
-  display:grid; place-items:center;
-}
-.gp-field[data-area=courtyard] { background-image:linear-gradient(90deg,#06152650,#06152636),url('../assets/breakout/bastion.png') }
-.gp-field[data-area=gate] { background-image:linear-gradient(90deg,#06152650,#06152636),url('../assets/breakout/sunrise.png') }
 .gp-positions { width:min(78%,380px); display:grid; grid-template-columns:1fr 1fr; align-items:center; text-align:center; gap:6px }
-.gp-positions > span { background:#102033d9; padding:3px 5px }
 .gp-positions button,.gp-grid button,.gp-card,.gp-fighter,.gp-loot button {
   background:#111c2c; color:#ffedd1; border:1px solid var(--rarity,var(--gp-line)); border-radius:0;
   min-width:0; min-height:0; padding:4px; font:inherit; cursor:pointer;
@@ -37,10 +27,7 @@
 .gp-positions .rb-face-icon,.gp-crew-tabs .rb-face-icon { width:30px; }
 .gp-crew-tabs button { display:inline-flex; align-items:center; gap:5px; padding-inline:8px }
 .gp-controls > span { color:#abc2d4 }
-.gp-mod { margin:0; color:#d8e6ef; line-height:1.35 }
-.gp-waves summary,.gp-presets summary,.gp-options summary, .gp-result summary { cursor:pointer; color:#eed6a6; padding:3px }
-.gp-waves ol { padding-left:1.3em; margin:.4em 0 }
-.gp-waves li span { margin-inline-start:.8em }
+.gp-result summary { cursor:pointer; color:#eed6a6; padding:3px }
 .gp-grid-wrap { position:relative; max-width:460px; }
 .gp-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
 .gp-grid button { min-height:75px; aspect-ratio:1.31; display:grid; grid-template-rows:auto 1fr auto; justify-items:center; align-items:center; font-size:var(--type-caption-size,13px); }
@@ -62,7 +49,6 @@
 .gp-match-list button { display:flex; gap:5px; align-items:center; text-align:left; white-space:normal; padding:4px 8px }
 .gp-match-list button span { display:block }
 .gp-match-list .rb-icon { width:26px }
-.gp-hand { grid-column:1/-1 }
 .gp-inventory,.gp-loot { display:flex; flex-wrap:wrap; gap:6px; margin-top:7px }
 .gp-card,.gp-loot button { display:grid; gap:4px; align-items:center; justify-items:center; min-width:105px; padding:6px }
 .gp-card small,.gp-loot small,.gp-loot span { font-size:var(--type-caption-size,13px) }
@@ -98,14 +84,12 @@
 .gp-log { max-height:48dvh; overflow:auto; line-height:1.65 }
 .gp-log time { color:var(--gp-cyan); font-variant-numeric:tabular-nums }
 @media (max-width:760px) {
-  .gp-prep,.gp-result { grid-template-columns:1fr }
+  .gp-result { grid-template-columns:1fr }
   .gp-grid button { min-height:59px; }
-  .gp-field { height:200px }
 }
 @media (max-width:530px) {
   .gp-fighters { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
   .gp-fighter { padding:4px; gap:4px; }
-  .gp-editor-body { grid-template-columns:minmax(0,1fr) minmax(90px,.46fr) }
   .gp-grid button .rb-icon { width:min(50%,35px); }
   .gp-inventory { gap:4px }
   .gp-card { min-width:82px }
