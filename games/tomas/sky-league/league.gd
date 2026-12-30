@@ -1,12 +1,11 @@
 extends RefCounted
+const Season=preload("season.gd")
 const CLUBS = ["아크폴","로즈윈드","블루헤이븐","실버혼","그린우드","선스피어","레이븐힐","미스트","올드포트","윈터벨"]
 const STYLE = ["우승 도전","균형 성장","공격 중심","철벽 수비","유스 육성","고속 돌파","전술 연구","인재 발굴","실리 운영","유망주 판매"]
 const ROLES = ["A1","A2","A3","B1","B2","K","S"]
 const PLANS = ["균형","측면 전개","중앙 집중"]
 const SKILLS = ["슈팅","패스","타격","수색","선방","비행"]
 const SLOT = [1,0,0,2,2,4,3]
-const NAMES = ["아린","리안","엘라","노아","세라","로이","렌","유나","테오","마야","리오","레나","에단","루카","이안","오웬","카이","시오","나린","로라","베른","제이드","라온","로빈","에린"]
-const LAST = ["벨","하트","린","카일","듀","페른","루","그레이","설","진"]
 var s: Dictionary
 var rng:=RandomNumberGenerator.new()
 
@@ -18,10 +17,12 @@ func player(c:int, i:int, young:bool) -> Dictionary:
 		var base=rng.randi_range(42,76)+(7 if c==0 else 0)+(8 if c==j+2 else 0)
 		if j==SLOT[i%7]:base+=9
 		if young:base-=14
-		if j==4 and i not in [5,11]:base=0
+		if j==4 and i not in [5,11,20]:base=0
 		stats.append(mini(96,base))
 		potential.append(mini(100,base+rng.randi_range(6,24)))
-	return {"id":s.seq,"name":LAST[c]+" "+NAMES[i%25]+(str(s.season) if s.season>1 and young else ""),"age":rng.randi_range(15,19) if young else rng.randi_range(21,31),"home":c if young else -1,"a":stats,"pot":potential,"wage":rng.randi_range(950,2000),"risk":rng.randf_range(0.01,0.055),"out":0,"xp":0,"rating":0.0}
+	var rookie={"id":s.seq,"age":rng.randi_range(15,19) if young else rng.randi_range(21,31),"home":c if young else -1,"a":stats,"pot":potential,"wage":rng.randi_range(950,2000),"risk":rng.randf_range(0.01,0.055),"out":0,"xp":0,"rating":0.0}
+	Season.identity(rookie,s.world)
+	return rookie
 
 func start(c:int, world:int) -> void:
 	rng.seed=world
@@ -97,23 +98,52 @@ func swap(a:int,b:int) -> bool:
 	t[b]=old
 	return true
 
-func recruit(youth:bool,index:int,slot:int) -> String:
+func migrate() -> void:
+	for group in s.teams+[s.market,s.academy]:
+		for p in group:
+			if not p.has("look"):Season.identity(p,s.world)
+			if not p.has("report"):p.report=s.scouts.get(p.id,0)
+
+
+func targets(source:int) -> Array:
+	return s.market if source<0 else s.teams[source]
+
+func fee(p:Dictionary,source:int) -> int:
+	if source<0:return p.wage*3
+	return p.wage*4+maxi(0,p.a.max()-70)*100+(900 if p.age<24 else 0)
+
+func recruit(youth:bool,index:int,slot:int,source:int=-1,offer:int=100,raise_pct:int=0) -> String:
+	if source==s.club:return "현재 구단 소속입니다."
 	if s.round not in [0,14]:return "이적시장은 개막 전과 14라운드 후에 열립니다."
 	if s.round==14 and s.trades>=3:return "중간 시장 등록 3명을 모두 사용했습니다."
-	var p=s.academy[index] if youth else s.market[index]
+	var p=s.academy[index] if youth else targets(source)[index]
 	var old=team()[slot]
-	var cost=0 if youth else p.wage*3
-	if not youth and s.scouts.get(p.id,0)<1:return "한 주 이상 조사한 선수를 영입하세요."
+	var cost=0 if youth else roundi(fee(p,source)*offer/100.0)
+	var wage=roundi(p.wage*(100+raise_pct)/100.0)
+	if source>=0 and not youth:
+		if offer<90+p.look%11:return "상대가 이적료를 거절했습니다. 제안 금액을 높이세요."
+		if raise_pct<(p.look%3)*5:return "선수가 더 높은 연봉을 원합니다. 이적료는 차감되지 않았습니다."
+	if not youth and p.get("report",0)<1:return "한 주 이상 조사한 선수를 영입하세요."
 	if (p.a[4]>0)!=(old.a[4]>0):return "같은 골키퍼 자격을 가진 선수끼리만 교체할 수 있습니다."
 	if old.home==s.club and p.home!=s.club and home_count()<=3:return "자체 육성 선수가 3명 필요합니다."
-	if payroll()-old.wage+p.wage>cap():return "연봉 한도를 초과합니다."
+	if payroll()-old.wage+wage>cap():return "연봉 한도를 초과합니다."
+	if p.out and slot<7:return "부상 선수는 후보나 대기 자리에 등록하세요."
 	if cost>s.cash:return "영입 자금이 부족합니다."
 	s.calls.clear()
 	s.cash-=cost
+	p.wage=wage
 	team()[slot]=p
 	if youth:s.academy.remove_at(index)
 	else:
-		s.market.remove_at(index)
+		if source<0:
+			s.market.remove_at(index)
+		else:
+			rng.seed=s.world+s.seq
+			var replacement=player(source,index,true)
+			replacement.age=21
+			replacement.wage=mini(p.wage,replacement.wage)
+			s.teams[source][index]=replacement
+		s.market.append(old)
 		s.scouts.erase(p.id)
 	if s.round==14:s.trades+=1
 	return old.name+" 방출 · "+p.name+" 등록 완료"
@@ -123,7 +153,7 @@ func market() -> void:
 	s.scouts={}
 	for i in 9:
 		var p=player((s.club+i+1)%10,i,false)
-		p.name+=" F"
+		p.home=-1
 		s.market.append(p)
 
 func lineup() -> Array:
@@ -142,9 +172,22 @@ func call_up(i:int,slot:int) -> String:
 	return "다음 경기만 출전 명단에 등록합니다."
 
 func study() -> void:
-	for id in s.scouts:s.scouts[id]=mini(4,s.scouts[id]+1)
+	for group in s.teams+[s.market]:
+		for p in group:
+			if s.scouts.has(p.id):
+				s.scouts[p.id]=mini(4,s.scouts[p.id]+1)
+				p.report=s.scouts[p.id]
+
+func next_week() -> void:
+	if s.weeks>0:
+		s.weeks-=1
+		study()
+
+func advance_to_match() -> void:
+	while s.weeks>0:next_week()
 
 func begin_match() -> Dictionary:
+	advance_to_match()
 	var rivals=opponent()
 	var sides=[lineup().slice(0,7),s.teams[rivals].slice(0,7)]
 	var m={"tick":0,"score":[0,0],"ball":0,"holder":0,"rival":rivals,"sides":sides,"plans":[s.plan,(rivals+s.round)%3],"caught":false,"subs":0,"used":[],"minutes":{},"credit":{},"events":[],"text":"경기 시작","end":false}
@@ -167,6 +210,9 @@ func step(m:Dictionary) -> void:
 	var atk=m.sides[side]
 	var defense=m.sides[other]
 	var plan=m.plans[side]
+	m.from=side*7+m.holder
+	m.action="pass"
+	m.actor=m.from
 	var carrier=atk[m.holder]
 	var guard=defense[3+m.tick%2]
 	var escort=atk[escort_index(m.tick)]
@@ -178,35 +224,43 @@ func step(m:Dictionary) -> void:
 	if m.tick>=18 and not m.caught and rng.randf()<0.046:
 		var a=m.sides[0][6]
 		var b=m.sides[1][6]
-		var winner=0 if a.a[3]+(6 if s.jobs[6]==1 else 0)+rng.randi_range(-40,40)>=b.a[3] else 1
+		var winner=0 if Season.skill(a,3)+(6 if s.jobs[6]==1 else 0)+rng.randi_range(-40,40)>=Season.skill(b,3) else 1
+		m.action="catch"
+		m.actor=winner*7+6
 		m.caught=true
 		m.score[winner]+=30
 		var finder=m.sides[winner][6]
 		credit(m,finder,2.0)
 		m.text=finder.name+" · 별빛 포획 +30"
-	elif rng.randi_range(0,99)<15+(guard.a[2]-escort.a[2])*0.42+(8 if plan==2 else 0)-bonus:
+	elif rng.randi_range(0,99)<15+(Season.skill(guard,2)-Season.skill(escort,2))*0.42+(8 if plan==2 else 0)-bonus:
 		turn=true
+		m.action="hit"
+		m.actor=other*7+3+m.tick%2
 		m.text=guard.name+" · 위험구로 공격 차단"
 		credit(m,guard,0.55)
 	elif rng.randf()<(0.34 if m.holder==0 else 0.58)+[0.0,0.22,-0.18][job]:
 		var keeper=defense[5]
 		if other==0 and s.jobs[5]==1:bonus+=-8 if m.holder==0 else 4
-		bonus+=int((carrier.a[5]-defense[4].a[5])/6.0)
+		bonus+=int((Season.skill(carrier,5)-Season.skill(defense[4],5))/6.0)
 		turn=true
-		if rng.randi_range(0,99)<45+(carrier.a[0]-keeper.a[4])*0.68+bonus+(7 if plan==1 else 0):
+		if rng.randi_range(0,99)<45+(Season.skill(carrier,0)-Season.skill(keeper,4))*0.68+bonus+(7 if plan==1 else 0):
+			m.action="goal"
 			m.score[side]+=10
 			m.text=carrier.name+" · 골! +10"
 			credit(m,carrier,0.85)
 		else:
+			m.action="save"
+			m.actor=other*7+5
 			m.text=keeper.name+" · 슈팅 선방"
 			credit(m,keeper,0.36)
 	else:
-		if rng.randi_range(0,99)<36+carrier.a[1]*0.66+bonus+[-1,-10,9][plan]+[0,-7,6][job]:
+		if rng.randi_range(0,99)<36+Season.skill(carrier,1)*0.66+bonus+[-1,-10,9][plan]+[0,-7,6][job]:
 			m.holder=(m.holder+rng.randi_range(1,2))%3
 			m.text=carrier.name+" → "+atk[m.holder].name+" 패스"
 			credit(m,carrier,0.18)
 			credit(m,escort,0.12)
 		else:
+			m.action="lost"
 			m.text=carrier.name+" · 패스 차단당함"
 			turn=true
 	if turn:
@@ -236,7 +290,7 @@ func finish(m:Dictionary) -> void:
 		else:
 			for side in 2:
 				var t=s.teams[pair[side]]
-				score[side]=10*maxi(0,rng.randi_range(0,9)+int((t[1].a[0]-s.teams[pair[1-side]][5].a[4])/10.0))
+				score[side]=10*maxi(0,rng.randi_range(0,9)+int((Season.skill(t[1],0)-Season.skill(s.teams[pair[1-side]][5],4))/10.0))
 			score[rng.randi_range(0,1)]+=30
 		for side in 2:
 			var row=s.table[pair[side]]
@@ -250,9 +304,9 @@ func finish(m:Dictionary) -> void:
 	s.cash+=500 if m.score[0]>m.score[1] else 200
 	s.calls.clear()
 	s.weeks=2 if s.round==14 else 0
-	study()
+	if Season.dates()[s.round-1]%7==5:study()
 	for p in team()+s.academy:
-		p.out=maxi(0,p.out-1)
+		if Season.dates()[s.round-1]%7==5:p.out=maxi(0,p.out-1)
 		var time=m.minutes.get(p.id,0)/60.0
 		p.rating=minf(10,6+m.credit.get(p.id,0.0)) if time>0 else 0
 		p.xp+=int(10+time*p.rating*4)

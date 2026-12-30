@@ -1,4 +1,13 @@
 extends Node2D
+const Season=preload("season.gd")
+var offer=100
+var raise_pct=10
+var source=-1
+var calendar_week=1
+var detail_group=-1
+var zoom=false
+var arena:Texture2D
+var camera_x=0.5
 const League=preload("league.gd")
 const SKY=preload("assets/sky.svg")
 const BG=Color("0c1226")
@@ -10,7 +19,7 @@ const DIM=Color("acbdda")
 const MINT=Color("66e0cb")
 const RED=Color("ff957b")
 const COLORS=["dc765f","eb749b","609aff","97b8ce","46bd99","edb650","967ede","5ccbd9","b4876d","7893ef"]
-const TABS=["감독실","선수단","전술판","아카데미","스카우팅","리그 순위"]
+const TABS=["감독실","선수단","전술판","아카데미","스카우팅","리그 순위","시즌 달력"]
 var save_path="user://tomas/sky-league/season.cfg"
 var l=League.new()
 var font=SystemFont.new()
@@ -30,6 +39,8 @@ var positions=[]
 var backup=false
 
 func _ready() -> void:
+	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	arena=preload("arena.gd").create()
 	font.font_names=PackedStringArray(["Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR"])
 	font.fallbacks=[preload("res://shared/assets/Journal.ttf")]
 	backup=FileAccess.file_exists(save_path)
@@ -46,14 +57,18 @@ func load_game() -> void:
 	var cfg=ConfigFile.new()
 	if cfg.load(save_path)!=OK:return
 	l.s=cfg.get_value("league","world")
+	l.migrate()
 	open(0)
 
 func open(id:int) -> void:
 	page=id
+	detail_group=-1
 	note=""
 	select=0
 	pick=0
 	offset=0
+	source=-1
+	if id==8:calendar_week=Season.week(Season.today(l.s))
 	queue_redraw()
 
 func _input(event:InputEvent) -> void:
@@ -74,6 +89,8 @@ func act(action:String,i:int) -> void:
 		"back":get_tree().change_scene_to_file("res://library/Library.tscn")
 		"open":
 			if i==-4:
+				offer=100
+				raise_pct=10 if source>=0 else 0
 				l.s.deal_youth=page==3
 				page=-4
 			else:open(i)
@@ -84,9 +101,18 @@ func act(action:String,i:int) -> void:
 			l.start(chosen,randi()%10000000)
 			open(0)
 			save_game()
+		"detail":detail_group=i
 		"player":select=i
 		"pick":pick=i
-		"offset":offset=i
+		"offset":
+			offset=i
+			pick=i
+		"source":
+			source=i
+			pick=0
+			offset=0
+		"zoom":zoom=not zoom
+		"calendar":calendar_week=i
 		"swap":
 			if l.swap(select,i):
 				select=i
@@ -104,20 +130,26 @@ func act(action:String,i:int) -> void:
 		"call":note=l.call_up(pick,select)
 		"week":
 			if l.s.weeks>0:
-				l.s.weeks-=1
-				l.study()
+				l.next_week()
+				calendar_week=Season.week(Season.today(l.s))
 		"scout":
-			var id=l.s.market[i].id
+			var id=l.targets(source)[i].id
 			if l.s.scouts.has(id):l.s.scouts.erase(id)
-			elif l.s.scouts.size()<3:l.s.scouts[id]=0
+			elif l.s.scouts.size()<3:l.s.scouts[id]=l.targets(source)[i].get("report",0)
 			else:note="동시 조사 한도는 3명입니다."
+		"offer":offer=i
+		"raise":raise_pct=i
 		"deal":
 			page=3 if l.s.deal_youth else 4
-			note=l.recruit(page==3,pick,select)
-			pick=0
+			note=l.recruit(page==3,pick,select,source,offer,raise_pct)
+			if note.ends_with("등록 완료"):
+				pick=0
+				offset=0
+			elif note.contains("거절") or note.contains("원합니다"):page=-4
 		"match":
 			m=l.begin_match()
 			positions=[]
+			camera_x=0.5
 			clock=0
 			paused=false
 			speed=1
@@ -132,7 +164,7 @@ func act(action:String,i:int) -> void:
 		"year":
 			l.offseason()
 			open(0)
-	if page in [0,1,2,3,4,5] and action in ["swap","deal","plan","focus","job","staff","scout","year","week","call"]:save_game()
+	if page in [0,1,2,3,4,5,8] and action in ["swap","deal","plan","focus","job","staff","scout","year","week","call"]:save_game()
 
 func finish_now() -> void:
 	while not m.end:l.step(m)
@@ -173,10 +205,19 @@ func _draw() -> void:
 	box(0,0,1280,720,BG)
 	if page==-4:
 		var y=l.s.get("deal_youth",false)
-		var target=l.s.academy[pick] if y else l.s.market[pick]
-		label("선수 등록 확인",0,170,34,GOLD,1280)
-		label(l.team()[select].name+" 방출   →   "+target.name+" 등록",0,260,26,TEXT,1280)
-		label("계약금 %d G   ·   임시 출전 명단은 초기화됩니다."%(0 if y else target.wage*3),0,323,18,DIM,1280)
+		var target=l.s.academy[pick] if y else l.targets(source)[pick]
+		label("이적 협상   /   "+League.CLUBS[source] if source>=0 else "선수 등록 확인",0,89,34,GOLD,1280)
+		label(l.team()[select].name+" 방출   →   "+target.name+" 등록",0,166,26,TEXT,1280)
+		if source>=0:
+			label("상대 구단 이적료",208,236,18,MINT)
+			label("선수 연봉 제안",208,306,18,MINT)
+			for j in 3:
+				var amount=90+j*5
+				button("%d%%    %d G"%[amount,roundi(l.fee(target,source)*amount/100.0)],407+j*221,223,208,51,"offer",amount,offer==amount)
+				button("+%d%%    %d G"%[j*5,roundi(target.wage*(100+j*5)/100.0)],407+j*221,294,208,51,"raise",j*5,raise_pct==j*5)
+			label("구단과 선수 모두 동의하면 정산됩니다. 영입 시 임시 출전 명단이 초기화됩니다.",0,366,17,DIM,1280)
+		else:label("계약 비용 %d G   ·   임시 출전 명단은 초기화됩니다."%(0 if y else l.fee(target,source)),0,323,18,DIM,1280)
+		label(note,0,538,19,RED,1280)
 		button("취소",380,422,245,55,"cancel_deal")
 		button("확정",655,422,245,55,"deal",0,true)
 		return
@@ -189,8 +230,8 @@ func _draw() -> void:
 	label("SKY  /  LEAGUE    +    S%02d    ·    %02d / 27 R"%[s.season,s.round],275,23,16,MINT)
 	label("보유   %d G     연봉   %d / %d"%[s.cash,l.payroll(),l.cap()],730,23,16,GOLD)
 	if page!=6:button("메뉴",1150,16,103,40,"open",-1)
-	if page<6:
-		for i in 6:button(TABS[i],27+i*206,76,196,46,"open",i,page==i)
+	if page<6 or page==8:
+		for i in 7:button(TABS[i],27+i*176,76,168,46,"open",8 if i==6 else i,page==(8 if i==6 else i))
 	match page:
 		0:office()
 		1:roster()
@@ -199,6 +240,7 @@ func _draw() -> void:
 		5:standings()
 		6:live()
 		7:report()
+		8:calendar_view()
 	if note!="":
 		box(24,668,1232,46,PANEL)
 		label(note,24,676,18,GOLD,1232)
@@ -246,7 +288,7 @@ func office() -> void:
 	draw_texture_rect(SKY,Rect2(27,146,787,362),false)
 	box(27,146,787,362,Color("0a122958"))
 	box(27,146,787,54,Color("101632df"))
-	label("MATCHDAY    /    %02d"%mini(s.round+1,27),49,161,17,GOLD)
+	label("W%02d    /    %s    ·    %s"%[Season.week(Season.today(s)),Season.phase(Season.week(Season.today(s))),"시즌 종료" if s.round==27 else "다음 경기 "+date_text(s.round)],49,161,17,GOLD)
 	var done=s.round==27
 	label("시즌 종료" if done else "중립" if s.round>=18 else "홈" if s.fixtures[s.round].any(func(p):return p[0]==s.club) else "원정",676,160,17,TEXT,114)
 	box(60,244,720,113,Color("111736ce"))
@@ -264,7 +306,7 @@ func office() -> void:
 		button("결산 후 다음 시즌",230,419,380,60,"year",0,true)
 	box(27,526,787,132,PANEL)
 	label("오늘의 지시    /    "+League.PLANS[s.plan]+"    ·    "+League.SKILLS[s.focus]+" 훈련",51,545,21,MINT)
-	label("이적시장 개장   ·   스카우팅과 유스 승격을 확인하세요." if s.round in [0,14] else "중간 시장은 14경기 후 열립니다. 조사 한 회에 한 주가 걸립니다." if s.round<14 else "다음 이적시장은 새 시즌 개막 전입니다.",51,595,18)
+	label("시장 개장   ·   경기 시작 시 남은 조사 %d주를 진행하고 시장을 닫습니다."%s.weeks if s.round in [0,14] else "중간 시장은 14경기 후 열립니다. 조사 한 회에 한 주가 걸립니다." if s.round<14 else "다음 이적시장은 새 시즌 개막 전입니다.",51,595,18)
 	box(833,146,420,512,PANEL)
 	label("리그 순위",858,164,23)
 	label("승점",1175,170,16,DIM)
@@ -298,13 +340,18 @@ func roster() -> void:
 	box(751,140,502,520,PANEL)
 	stats(t[select],778,171)
 	label("• 자체 육성 %d명    /    외부 출신 최대 12명"%l.home_count(),778,540,17,MINT)
-	label("선수를 고른 뒤 원하는 자리의 교환을 누르세요.",778,591,16,DIM)
+	detail_tabs(776,596)
 
 func stats(p:Dictionary,x:int,y:int) -> void:
-	label(p.name,x,y,26,GOLD)
+	label(p.name,x,y,23,GOLD)
+	label(p.country,x+220,y+5,16,DIM)
+	rider(p,Vector2(x+370,y+32),1,0,3.1,5 if p.a[4] else 0,0.0,"idle")
 	label("%d세   ·   연봉 %d G   ·   성장 %d%%"%[p.age,p.wage,p.xp],x,y+49,17,DIM)
+	if detail_group>=0:
+		detailed(p,x,y+91,false)
+		return
 	for k in 6:
-		var v=roundi(p.a[k]/10.0)
+		var v=roundi(Season.skill(p,k)/10.0)
 		var row=y+106+k*39
 		label(League.SKILLS[k],x,row,17)
 		for j in 10:box(x+90+j*27,row+4,23,15,MINT if j<v else LIGHT)
@@ -344,41 +391,43 @@ func tactics() -> void:
 	label("스태프 연봉   %d / %d G"%[l.staff_pay(),int(l.cap()*0.12)],842,588,17,DIM)
 
 func market() -> void:
-	var youth=page==3
-	var s=l.s
-	var pool=s.academy if youth else s.market
+	if page==4:
+		scouting()
+		return
+	var pool=l.s.academy
 	box(27,143,350,517,PANEL)
-	label("유스팀  /  %d명"%pool.size() if youth else "FA 조사   %d / 3"%s.scouts.size(),45,160,22,GOLD)
+	label("유스팀  /  %d명"%pool.size(),45,160,22,GOLD)
 	for i in pool.size():
 		var p=pool[i]
-		var report_text="미조사"
-		if s.scouts.has(p.id):report_text="%d주"%s.scouts[p.id]
-		button(p.name+"     "+("GK" if p.a[4] else "필드")+"    "+("%d세"%p.age if youth else report_text),42,212+i*43,319,38,"pick",i,i==pick)
+		button(p.name+"     "+("GK" if p.a[4] else "필드")+"    %d세"%p.age,42,212+i*43,319,38,"pick",i,i==pick)
 	if pool.is_empty():return
-	var p=pool[pick]
 	box(393,143,473,517,PANEL)
-	if youth:stats(p,417,170)
-	else:
-		label(p.name,417,164,23,GOLD)
-		label("연봉 %d G     계약금 %d G"%[p.wage,p.wage*3],417,212,17)
-		var weeks=s.scouts.get(p.id,0)
-		for i in 6:
-			var level=roundi(p.a[i]/10.0)
-			var grades=["F","F","F","E","E","D","C","B","A","S","SS"]
-			var lower=grades[maxi(0,level-4+weeks)]
-			var upper=grades[mini(10,level+4-weeks)]
-			label(League.SKILLS[i],417,270+38*i,17,DIM)
-			label("?" if not weeks else lower if lower==upper else lower+" ~ "+upper,645,270+38*i,18,MINT)
-		button("조사 해제" if s.scouts.has(p.id) else "스카우트 배정",417,550,415,53,"scout",pick)
-	label("시즌 중 한 경기당 1주   ·   최대 4주 조사" if not youth else "임시 출전 %d명   ·   선수 교환 시 해제"%s.calls.size(),417,616,16,DIM)
+	stats(pool[pick],417,170)
+	detail_tabs(412,535)
+	label("임시 출전 %d명   ·   선수 교환 시 해제"%l.s.calls.size(),417,616,16,DIM)
 	box(882,143,371,517,PANEL)
 	label("교체할 정규팀 선수",899,165,20)
-	for i in 15:button(l.team()[i].name,898+i%3*115,220+int(i/3.0)*53,109,45,"player",i,select==i)
+	for i in 15:button(l.team()[i].name,898+i%3*115,220+int(i/3.0)*53,109,45,"player",i,i==select)
 	label("방출   "+l.team()[select].name+"   /   %d G"%l.team()[select].wage,900,508,17,RED)
-	if youth:
-		button("출전 취소" if s.calls.get(select,-1)==pick else "다음 경기만 출전",900,540,334,45,"call")
-	elif s.weeks>0:button("조사 1주 진행   ·   남은 %d주"%s.weeks,900,540,334,45,"week")
-	button("방출 후 승격" if youth else "방출 후 영입",900,596,334,45,"open",-4,true)
+	button("출전 취소" if l.s.calls.get(select,-1)==pick else "다음 경기만 출전",900,540,334,45,"call")
+	button("방출 후 승격",900,596,334,45,"open",-4,true)
+
+func detail_tabs(x:int,y:int) -> void:
+	for k in 5:
+		button("요약" if k==0 else Season.GROUPS[k-1],x+86*k,y,81,37,"detail",k-1,detail_group==k-1)
+
+func detailed(p:Dictionary,x:int,y:int,hidden:bool) -> void:
+	if detail_group==3 and not p.a[4]:
+		label("골키퍼 전용 능력치입니다.",x,y+46,17,DIM)
+		return
+	var first=Season.GROUP_START[detail_group]
+	for k in range(first,Season.GROUP_START[detail_group+1]):
+		var row=y+(k-first)*(23 if hidden else 27)
+		var value=Season.detail(p,k)
+		var grade=Season.grade(value,p.get("report",0),p.id+k) if hidden else "%d   /   %d"%[roundi(value/10.0),roundi(Season.detail(p,k,true)/10.0)]
+		label(Season.DETAILS[k],x,row,16,TEXT)
+		label(grade,x+201,row,16,MINT)
+	if not hidden:label("현재 능력  /  성장 한도",x,y+249,15,DIM)
 
 func standings() -> void:
 	box(27,145,740,512,PANEL)
@@ -401,32 +450,8 @@ func live() -> void:
 	label("%s    %d    :    %d    %s"%[League.CLUBS[l.s.club],m.score[0],m.score[1],League.CLUBS[m.rival]],28,75,26,TEXT,842)
 	label("%02d : %02d"%[minute,m.tick%6*10],900,75,26,GOLD)
 	button("끝까지 진행",1065,74,184,46,"skip")
-	field(27,145,866,413)
-	var target=Vector2(458+sin(m.tick*.4)*270,343+cos(m.tick*.5)*134)
-	var ball_pos=Vector2.ZERO
-	for side in 2:
-		for i in 7:
-			var pos=point(i,m.plans[side])
-			pos.x=pos.x*.72+(.22 if side==m.ball and i!=5 else 0.0)
-			if side:pos.x=1-pos.x
-			if side==0 and i<3:pos.x+=[0.0,.07,-.05][l.s.jobs[i]]
-			if side==0 and i==5 and l.s.jobs[5]==1:pos.x+=.05
-			var dest=Vector2(27,145)+pos*Vector2(866,413)+Vector2(sin(m.tick+i)*24,cos(i*2+m.tick)*24)
-			if i==6 and m.tick>=18 and not m.caught:dest=target+Vector2(42 if side else -42,17)
-			var index=side*7+i
-			if positions.size()<=index:positions.append(dest)
-			if not paused:positions[index]=positions[index].lerp(dest,minf(1,get_process_delta_time()*speed*6))
-			var here:Vector2=positions[index]
-			var c=MINT if side==0 else RED
-			draw_circle(here+Vector2(0,13),12,Color("09132588"))
-			var dir=1 if side==0 else -1
-			draw_line(here-Vector2(24*dir,-7),here+Vector2(19*dir,0),GOLD,3)
-			draw_colored_polygon(PackedVector2Array([here+Vector2(0,-9),here+Vector2(-24*dir,1),here+Vector2(6*dir,7)]),c)
-			draw_circle(here+Vector2(4*dir,-9),6,Color("ffdbbc"))
-			label(League.ROLES[i],here.x-23,here.y+10,13,c,46)
-			if m.ball==side and m.holder==i:ball_pos=here+Vector2(16*dir,-12)
-	draw_circle(ball_pos,8,TEXT)
-	if m.tick>=18 and not m.caught:draw_circle(target,7,GOLD)
+	button("전체" if zoom else "공 추적",755,77,109,40,"zoom")
+	pitch()
 	label(m.text,28,573,21,GOLD,860)
 	button("계속" if paused else "일시 정지",27,620,128,46,"pause")
 	for i in 3:button("×"+str(1<<i),166+i*66,620,58,46,"speed",1<<i,speed==1<<i)
@@ -448,3 +473,240 @@ func report() -> void:
 	for i in 8:label(m.events[i],671,259+i*40,17)
 	button("선수 평점",642,632,246,55,"open",1)
 	button("감독실로",905,632,332,55,"open",0,true)
+
+func date_text(r:int) -> String:
+	var day=Season.dates()[r]
+	return "%d주 %s요일"%[Season.week(day),"수" if day%7==2 else "토"]
+
+func calendar_view() -> void:
+	var s=l.s
+	var days=Season.dates()
+	var now=Season.week(Season.today(s))
+	label("시즌 %02d    /    현재 %02d주   %s"%[s.season,now,Season.phase(now)],30,143,22,GOLD)
+	label("청록  이적시장      금색  경기일      W  주차",459,149,16,MINT)
+	var start=1+8*int((calendar_week-1)/8.0)
+	var x=28
+	for k in 4:button("%02d – %02d주"%[k*8+1,k*8+8],x+204*k,192,195,40,"calendar",k*8+1,start==k*8+1)
+	for j in 7:label("월화수목금토일"[j],x+87+j*104,246,16,DIM,99)
+	for j in 8:
+		var week=start+j
+		var y=279+j*47
+		var market_open=week<=5 or week in [18,19]
+		button("W%02d"%week,x,y,80,42,"calendar",week,week==calendar_week)
+		for k in 7:
+			var day=(week-1)*7+k
+			var r=days.find(day)
+			var left=x+87+k*104
+			box(left,y,99,42,Color("205053") if market_open else LIGHT if week==now else PANEL)
+			if r>=0:
+				var team_id=fixture_opponent(r)
+				label(League.CLUBS[team_id],left,y+9,15,DIM if r<s.round else GOLD,99)
+			elif k==0 and market_open:label("시장",left,y+10,15,MINT,99)
+			elif k==5 and week==32:label("결산",left,y+10,15,GOLD,99)
+			if day==Season.today(s):draw_rect(Rect2(left,y,99,42),MINT,false,2)
+	box(868,144,384,510,PANEL)
+	label("%02d주    %s"%[calendar_week,Season.phase(calendar_week)],890,169,23,GOLD)
+	var y=241
+	for r in 27:
+		if Season.week(days[r])!=calendar_week:continue
+		var where="중립" if r>=18 else "홈" if s.fixtures[r].any(func(pair):return pair[0]==s.club) else "원정"
+		label("%dR    %s    /    %s"%[r+1,date_text(r),where],890,y,16,MINT)
+		label(s.log[s.round-1-r] if r<s.round else "VS   "+League.CLUBS[fixture_opponent(r)],890,y+32,19)
+		y+=95
+	if y==241:
+		label("시즌 결산과 연령 갱신" if calendar_week==32 else "리그 휴식   ·   조사 및 영입 가능",890,y,17)
+	label("메인 시장   1–5주     /     중간   18–19주",888,462,16,DIM)
+	label("중간 시장 등록   %d / 3명"%s.trades,888,500,17)
+	if s.weeks>0:button("조사 1주 진행   ·   %d주 남음"%s.weeks,889,544,340,42,"week")
+	button("오늘로",889,598,148,40,"calendar",now)
+	button("감독실",1050,598,179,40,"open",0,true)
+
+func fixture_opponent(r:int) -> int:
+	for pair in l.s.fixtures[r]:
+		if l.s.club in pair:return pair[0]+pair[1]-l.s.club
+	return -1
+
+func scouting() -> void:
+	var s=l.s
+	var list=[-1]
+	for i in 10:
+		if i!=s.club:list.append(i)
+	for j in list.size():
+		var id=list[j]
+		button("자유 계약" if id<0 else League.CLUBS[id],27+j*123,140,116,40,"source",id,source==id)
+	var pool=l.targets(source)
+	box(27,197,342,462,PANEL)
+	label("조사 중  %d / 3"%s.scouts.size(),45,211,17,GOLD)
+	button("이전",204,206,69,35,"offset",maxi(0,offset-9))
+	button("다음",280,206,72,35,"offset",offset+9 if offset+9<pool.size() else 0)
+	for i in range(offset,mini(offset+9,pool.size())):
+		var p=pool[i]
+		var status="조사 %d주"%s.scouts[p.id] if s.scouts.has(p.id) else "보고서" if p.get("report",0)>0 else "미조사"
+		button(p.name+"   "+("GK" if p.a[4] else "필드")+"    "+status,41,251+(i-offset)*44,313,39,"pick",i,i==pick)
+	if pool.is_empty():return
+	var p=pool[pick]
+	box(383,197,459,462,PANEL)
+	label(p.name,406,209,23,GOLD)
+	label("%s    %d세"%[p.country,p.age],406,246,16,DIM)
+	rider(p,Vector2(752,239),1,1,3,5 if p.a[4] else 0,0.0,"idle")
+	label("연봉 %d G     %s %d G"%[p.wage,"계약금" if source<0 else "이적료",l.fee(p,source)],406,290,17)
+	if detail_group>=0:detailed(p,406,324,true)
+	else:
+		for k in 6:
+			label(League.SKILLS[k],406,335+32*k,16,DIM)
+			label(Season.grade(Season.skill(p,k),p.get("report",0),p.id+k),585,335+32*k,17,MINT)
+	detail_tabs(398,603)
+	button("조사 해제" if s.scouts.has(p.id) else "스카우트 배정",406,548,412,43,"scout",pick)
+
+	box(857,197,396,462,PANEL)
+	label("방출할 선수 선택",877,209,18)
+	for i in 15:button(l.team()[i].name,870+i%3*125,252+int(i/3.0)*43,120,38,"player",i,i==select)
+	label("기본 연봉 차이 %+d G   ·   잔액 %d G"%[p.wage-l.team()[select].wage,s.cash-l.fee(p,source)],877,478,16)
+	if s.weeks>0:button("조사 1주 진행   ·   남은 %d주"%s.weeks,875,532,358,46,"week")
+	button("계약 조건 확인" if source<0 else "이적 조건 확인",875,594,358,48,"open",-4,true)
+
+
+func rider(p:Dictionary,pos:Vector2,dir:int,side:int,size_px:float,role:int,t:float,action:String) -> void:
+	var id:int=p.look
+	var outline=Color("261e32")
+	var hair=Color(["492820","f7c457","251f32","ae5137","e9e6e1","573e77","7b4733","36274d"][id%8])
+	var skin=Color(["ffca95","f5ab78","b47853","8a513e","ffdeb0"][int(id/8.0)%5])
+	var kit=Color("ed4542") if not side else Color("316bea")
+	var wave=roundi(sin(t*9+id)*1.5)
+	var swing=sin(PI*clampf(clock*1.45,0,1))
+	var tilt=0.0
+	if action=="hit":tilt=0.62*swing
+	if action=="throw":tilt=-0.25*swing
+	if action=="dash":tilt=-.14
+	var body=pos+Vector2(0,wave*size_px*.75)
+	draw_set_transform(body.round(),tilt*dir,Vector2(dir*size_px,size_px))
+	for j in 9:
+		var h=roundi(wave*j/9.0)
+		box(-4-j,-2+h,1,7-int(j/4.0),outline)
+		box(-4-j,-1+h,1,5-int(j/4.0),kit.darkened(.18))
+	box(-7,-2,12,8,outline)
+	box(-5,-2,9,6,kit)
+	box(-5,0,10,1,Color("ffcf75"))
+	box(-4,4,3,4,outline)
+	box(3,4,4,4,outline)
+	box(-15,4,8,5,outline)
+	box(-14,5,6,3,Color("c77c36"))
+	box(-9,4,1,5,GOLD)
+	box(-8,5,23,3,outline)
+	box(-7,5,21,1,Color("eda953"))
+	box(-5,-11,12,11,outline)
+	box(-7,-9,16,7,outline)
+	box(-3,-12,8,2,outline)
+	box(-6,-9,13,7,hair)
+	box(-4,-10,10,4,hair)
+	box(-2,-11,7,1,hair.lightened(.23))
+	box(-2,-7,10,6,skin)
+	box(-3,-6,2,3,skin)
+	box(-1,-2,8,2,skin)
+	box(-3,-8,4+id%4,2,hair)
+	box(1,-6,2,3,outline)
+	box(6,-6,1,3,outline)
+	box(1,-6,1,1,TEXT)
+	box(4,-2,2,1,Color("a75340"))
+	if id%3==0:
+		box(-9,-10,4,4,outline)
+		box(-8,-9,4,3,hair)
+	elif id%3==1:box(-6,-9,12,1,kit)
+	if role==6:
+		box(-4,-8,13,2,GOLD)
+		box(0,-7,4,2,Color("86fcff"))
+	if role in [3,4]:
+		var a=Vector2(7,3)
+		var b=a+Vector2(0,-11).rotated(-.36+1.72*swing if action=="bat" else .44)
+		draw_line(a,b,outline,4)
+		draw_line(a,b,Color("fcbe63"),2)
+	var lift=roundi(8*swing) if action in ["throw","block","catch","bat"] else 0
+	box(5,1-lift,6,5,outline)
+	box(6,2-lift,4,3,skin if role!=5 else GOLD)
+	if role==5:
+		box(-4,1-lift,6,5,outline)
+		box(-3,2-lift,4,3,GOLD)
+	draw_set_transform(Vector2.ZERO)
+
+func pitch() -> void:
+	var seconds=m.tick+clock
+	var rz=1.55 if zoom else 1.0
+	var base=Vector2(27,145)
+	var field_w=866.0*rz
+	var ball=m.ball*7+m.holder
+	if not paused and positions.size()==14:
+		camera_x=lerpf(camera_x,clampf(positions[ball].x,.32,.68),minf(1,get_process_delta_time()*3))
+	var x0=460-field_w*(camera_x if zoom else .5)
+	draw_texture_rect(arena,Rect2(x0,145,field_w,413),false)
+	var chalk=Color("deedbd")
+	draw_rect(Rect2(x0+26,243,field_w-52,295),chalk,false,2)
+	draw_line(Vector2(x0+field_w*.5,243),Vector2(x0+field_w*.5,538),chalk,2)
+	draw_arc(Vector2(x0+field_w*.5,390),66,0,TAU,48,chalk,2)
+	for side in 2:
+		var x=x0+42 if not side else x0+field_w-42
+		var sign_x=1 if not side else -1
+		draw_arc(Vector2(x,390),110,(-PI/2 if not side else PI/2),(PI/2 if not side else PI*1.5),48,chalk,2)
+		for k in [-1,0,1]:
+			var pole=Vector2(x+sign_x*(12 if k==0 else 0),371+k*43)
+			draw_line(pole,pole+Vector2(0,39),Color("54351a"),6)
+			draw_line(pole,pole+Vector2(0,38),GOLD,2)
+			draw_set_transform(pole,0,Vector2(.58,1))
+			draw_arc(Vector2.ZERO,14,0,TAU,24,Color("56361d"),7)
+			draw_arc(Vector2.ZERO,14,0,TAU,24,GOLD,3)
+			draw_set_transform(Vector2.ZERO)
+	var target=Vector2(.5+.29*sin(seconds*.61),.49+.32*cos(seconds*.64))
+	var spots=[]
+	var origin=Vector2(x0,235)
+	var area=Vector2(field_w,282)
+	var actor=m.get("actor",-1)
+	var kind=m.get("action","")
+	var sender=m.get("from",ball)
+	for side in 2:
+		for i in 7:
+			var index=side*7+i
+			var pos=point(i,m.plans[side])
+			pos.x=pos.x*.72+(.21 if side==m.ball and i!=5 else 0.0)
+			if not side and i<3:pos.x+=[0.0,.07,-.05][l.s.jobs[i]]
+			if not side and i==5 and l.s.jobs[5]==1:pos.x+=.05
+			if side:pos.x=1-pos.x
+			pos+=Vector2(.049*sin(seconds*1.9+i*3+side),.09*cos(i*2.8+seconds+side))
+			if i==6 and m.tick>=18 and not m.caught:pos=target+Vector2(.044 if side else -.044,.06)
+			if index==actor and kind=="save":pos.y=.48+sin(clock*PI)*.15
+			if index==sender and kind=="hit":pos.x+=.07*sin(clock*PI)*(1 if side else -1)
+			if positions.size()<=index:positions.append(pos)
+			var velocity=pos-positions[index]
+			if not paused:positions[index]=positions[index].lerp(pos,minf(1,get_process_delta_time()*speed*5))
+			var here=origin+positions[index]*area
+			spots.append(here)
+			var action="dash" if velocity.length()>.06 else "idle"
+			if actor==index:action={"catch":"catch","hit":"bat","save":"block","pass":"throw","goal":"throw"}.get(kind,action)
+			if sender==index and kind=="hit":action="hit"
+			if sender==index and kind=="save":action="throw"
+			var dir=1 if side==0 else -1
+			if absf(velocity.x)>.09:dir=signi(roundi(velocity.x*100))
+			box(here.x-12,here.y+25,24,5,Color("17351c99"))
+			rider(m.sides[side][i],here,dir,side,1.75 if zoom else 1.5,i,seconds,action)
+			if index==ball:
+				box(here.x-55,here.y+24,110,22,Color("102137de"))
+				label(m.sides[side][i].name,here.x-55,here.y+25,14,TEXT,110)
+	var start:Vector2=spots[sender]
+	var end:Vector2=spots[ball]+Vector2(17 if ball<7 else -17,0)
+	var middle=end
+	if kind=="goal":middle=Vector2(x0+field_w-42 if sender<7 else x0+42,371+(m.tick%3-1)*43)
+	if kind=="save":middle=spots[actor]
+	var f=clampf(clock/.57,0,1)
+	var orb=start.lerp(middle,f) if clock<.57 else middle.lerp(end,(clock-.57)/.43)
+	orb.y-=25*sin(PI*f)
+	draw_circle(orb,8,BG)
+	draw_circle(orb,6,Color("ff9230"))
+	draw_circle(orb-Vector2(2,2),2,TEXT)
+	var stone=spots[actor].lerp(start,f) if kind=="hit" else origin+area*Vector2(.5+.22*cos(seconds*1.7),.5+.28*sin(seconds))
+	draw_circle(stone,6,BG)
+	draw_circle(stone-Vector2(1,2),2,DIM)
+	if m.tick>=18 and not m.caught:
+		var star=origin+area*target
+		draw_circle(star,10+sin(seconds*12)*4,Color("ffe88777"))
+		draw_circle(star,5,GOLD)
+	if zoom:
+		box(0,145,27,413,BG)
+		box(893,145,387,413,BG)

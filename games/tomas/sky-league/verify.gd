@@ -38,6 +38,31 @@ func run() -> void:
 		for row in l.s.table:assert(row[0]+row[1]+row[2]==27)
 		l.offseason()
 	print("SEASONS PASS")
+	var trial=League.new()
+	trial.start(0,19)
+	assert(trial.s.teams[0][0].has("look"))
+	var names={}
+	for group in trial.s.teams:
+		for player in group:
+			assert(not names.has(player.name))
+			names[player.name]=true
+	var who=trial.s.teams[1][1]
+	var money=trial.s.cash
+	assert(trial.recruit(false,1,1,1,100,10).contains("조사"))
+	trial.s.scouts[who.id]=0
+	for i in 4:trial.next_week()
+	assert(who.report==4)
+	var cost=trial.fee(who,1)
+	var saved=trial.s.duplicate(true)
+	assert(trial.recruit(false,1,1,1,80,0).contains("거절"))
+	assert(trial.s==saved)
+	assert(trial.recruit(false,1,1,1,100,10).contains("완료"))
+	assert(trial.team()[1].id==who.id and trial.s.teams[1][1].id!=who.id)
+	assert(trial.s.cash==money-cost)
+	assert(trial.s.teams[1].size()==15 and trial.home_count()>=3)
+	assert(League.Season.dates().size()==27)
+	assert(League.Season.week(League.Season.dates()[14])==20)
+	print("TRANSFER PASS")
 	change_scene_to_file("res://library/Library.tscn")
 	await scene_changed
 	var lib=current_scene
@@ -62,7 +87,26 @@ func run() -> void:
 		await process_frame
 		await process_frame
 		shot(str(i))
+	p.open(1)
+	p.act("detail",2)
+	await process_frame
+	await process_frame
+	shot("mental")
+	p.open(8)
+	await process_frame
+	await process_frame
+	shot("dates")
 	p.open(4)
+	p.act("source",1)
+	await process_frame
+	await process_frame
+	shot("other")
+	p.act("open",-4)
+	await process_frame
+	await process_frame
+	shot("offer")
+	p.act("cancel_deal",0)
+	p.act("source",-1)
 	p.act("scout",0)
 	p.act("week",0)
 	assert(p.l.s.scouts[p.l.s.market[0].id]==1)
@@ -79,6 +123,10 @@ func run() -> void:
 	await process_frame
 	await process_frame
 	shot("match")
+	p.act("zoom",0)
+	await process_frame
+	await process_frame
+	shot("zoom")
 	p.act("skip",0)
 	p.load_game()
 	assert(p.l.s.round==1 and p.l.s.scouts.size()==1)
