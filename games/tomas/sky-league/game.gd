@@ -2,7 +2,7 @@ extends Node2D
 const Season=preload("season.gd")
 var post=0
 var agent=2
-const BOARD=Rect2(27,208,627,336)
+const BOARD=Rect2(27,143,627,401)
 var dragging=-1
 var press_at=Vector2.ZERO
 var chosen_slot=-1
@@ -27,7 +27,16 @@ const DIM=Color("acbdda")
 const MINT=Color("66e0cb")
 const RED=Color("ff957b")
 const COLORS=["dc765f","eb749b","609aff","97b8ce","46bd99","edb650","967ede","5ccbd9","b4876d","7893ef"]
-const TABS=["감독실","선수단","전술판","아카데미","스카우팅","리그 순위","시즌 달력"]
+const TABS=["감독실","선수단","전술판","훈련","아카데미","스카우팅","스태프 관리","리그 순위","시즌 달력"]
+const TAB_PAGES=[0,1,2,9,3,4,10,5,8]
+const SPECIALTIES=[
+	"슈팅이 높을수록 상대 골키퍼의 선방을 뚫고 득점하기 쉽습니다.",
+	"패스가 높을수록 동료에게 공을 정확하게 전달합니다.",
+	"타격수의 타격이 높을수록 상대 공격을 끊고 아군의 공을 지키기 쉽습니다.",
+	"수색꾼의 수색이 높을수록 별빛 포획 경쟁에서 유리합니다.",
+	"골키퍼의 선방이 높을수록 상대의 슈팅을 막기 쉽습니다.",
+	"공격수의 비행이 상대 타격수보다 높으면 슈팅 성공률이 올라갑니다."
+]
 var save_path="user://tomas/sky-league/season.cfg"
 var l=League.new()
 const UI_FONT=preload("assets/SourceHanSansKR-Regular.otf")
@@ -232,6 +241,9 @@ func act(action:String,i:int) -> void:
 			agent=i
 			if i in l.s.scouts.values():
 				var id=l.s.scouts.find_key(i)
+				if id==League.YOUTH_SURVEY:
+					act("source",League.YOUTH_SURVEY)
+					return
 				for club in range(-1,10):
 					var pool=l.targets(club)
 					for j in pool.size():
@@ -245,6 +257,7 @@ func act(action:String,i:int) -> void:
 			if page==7:open(0)
 			note=l.next_day()
 			calendar_week=Season.week(l.s.day)
+		"survey":note=l.survey_youth(agent)
 		"scout":
 			pick=i
 			note=l.investigate(l.targets(source)[i],agent)
@@ -291,7 +304,7 @@ func act(action:String,i:int) -> void:
 		"year":
 			l.offseason()
 			open(0)
-	if page in [0,1,2,3,4,5,8,9,10] and action in ["swap","deal","plan","focus","job","hire","place","release","reset","scout","year","day","call"]:save_game()
+	if page in [0,1,2,3,4,5,8,9,10] and action in ["swap","deal","plan","focus","job","hire","place","release","reset","scout","survey","year","day","call"]:save_game()
 
 func finish_now() -> void:
 	while not m.end:l.step(m)
@@ -368,7 +381,7 @@ func _draw() -> void:
 		var locked=l.match_today() or s.day>=217
 		button("경기일" if l.match_today() else "시즌 결산" if locked else "다음 날 · 시장 종료" if s.day in [34,132] else "다음 날",990,16,149,40,"open" if locked else "day",0,true)
 	if page<6 or page>=8:
-		for i in 7:button(TABS[i],27+i*176,76,168,46,"open",8 if i==6 else i,page==(8 if i==6 else i) or (i==2 and page in [9,10]))
+		for i in TABS.size():button(TABS[i],27+i*137,76,130,46,"open",TAB_PAGES[i],page==TAB_PAGES[i])
 	match page:
 		0:office()
 		1:roster()
@@ -478,8 +491,9 @@ func office() -> void:
 func roster() -> void:
 	var t=l.team()
 	box(27,140,706,520,PANEL)
-	for j in 8:
-		label(["배치","선수","출신","연령","적성","상태","평점","자리 교환"][j],[52,125,228,270,340,419,534,625][j],152,15,DIM)
+	if note=="":label("정규팀 평균 등급   "+Season.overall(t)+"      ·      유스팀 평균 등급   "+Season.overall(l.s.academy),42,675,17,MINT)
+	for j in 9:
+		label(["배치","선수","출신","연령","등급","적성","상태","평점","자리 교환"][j],[52,125,228,270,316,370,444,540,625][j],152,15,DIM)
 	for i in 15:
 		var y=184+31*i
 		var p=t[i]
@@ -491,31 +505,43 @@ func roster() -> void:
 		label(p.name,125,y+3,size_px,ink)
 		if p.home==l.s.club:label("유스",228,y+4,14,BG if i==select else MINT)
 		label(p.age,270,y+3,16,ink)
-		label("GK" if p.a[4] else League.SKILLS[p.a.find(p.a.max())],340,y+3,15,ink)
-		label("부상 %d주"%p.out if p.out else "정상",419,y+3,15,RED if p.out else ink)
+		label(Season.overall([p]),309,y+3,16,BG if i==select else MINT,42)
+		label("GK" if p.a[4] else League.SKILLS[p.a.find(p.a.max())],370,y+3,15,ink)
+		label("부상 %d주"%p.out if p.out else "정상",444,y+3,15,RED if p.out else ink)
 		label("%.1f"%p.rating if p.rating else "—",538,y+3,16,ink)
 		if i!=select:button("교환",605,y,109,29,"swap",i)
 	box(751,140,502,520,PANEL)
 	stats(t[select],778,171)
 	var p=t[select]
-	label(League.CLUBS[p.home]+" 유스 출신" if p.home>=0 else "외부 영입",778,550,18,MINT)
-	label("주특기   "+League.SKILLS[p.a.find(p.a.max())],1010,550,17,TEXT)
+	if p.home>=0:label(League.CLUBS[p.home]+" 유스 출신",778,550,17,MINT)
+	var skill=p.a.find(p.a.max())
+	var area=Rect2(1010 if p.home>=0 else 778,543,170,38)
+	var over=area.has_point(hover)
+	box(area.position.x,543,170,38,LIGHT)
+	label("주특기   "+League.SKILLS[skill]+"   ?",area.position.x,550,16,GOLD if over else TEXT,170)
 	detail_tabs(776,596,450)
+	if over:
+		box(570,478,658,55,BG)
+		draw_rect(Rect2(570,478,658,55),GOLD,false,1)
+		label(SPECIALTIES[skill],570,494,16,TEXT,658)
 
 func stats(p:Dictionary,x:int,y:int) -> void:
 	label(p.name,x,y,23,GOLD)
 	label(p.country,x+220,y+5,16,DIM)
 	rider(p,Vector2(x+370,y+32),1,0,3.1,5 if p.a[4] else 0,0.0,"idle")
-	label("%d세   ·   연봉 %d G"%[p.age,p.wage],x,y+49,17,DIM)
+	label("%d세   ·   연봉 %d G"%[p.age,p.wage],x,y+49,16,DIM)
+	label("현재 등급   "+Season.overall([p]),x+220,y+49,16,MINT)
 	if detail_group!=-1:
 		detailed(p,x,y+87,450 if page==1 else 426,false)
 		return
 	for k in 6:
 		var v=score(Season.skill(p,k))
-		var row=y+106+k*39
+		var row=y+95+k*34
 		label(League.SKILLS[k],x,row,17)
 		for j in 10:box(x+90+j*27,row+4,23,15,stat_color(v) if j<v else LIGHT)
 		label(v if v else "—",x+380,row,17,stat_color(v))
+	var assessed=page==1 or p.get("assessed",false)
+	label("잠재 등급   "+Season.overall([p],true) if assessed else "잠재 등급   ·   유스 전체 스카우팅 필요",x,y+314,18,GOLD)
 
 func field(x:int,y:int,w:int,h:int) -> void:
 	box(x,y,w,h,Color("12334b"))
@@ -533,8 +559,6 @@ func point(i:int,plan:int) -> Vector2:
 	return [Vector2(.59,.5),Vector2(.75,wide),Vector2(.75,1-wide),Vector2(.44,.32),Vector2(.29,.64),Vector2(.11,.5),Vector2(.49,.79)][i]
 
 func tactics() -> void:
-	button("훈련 메뉴",27,143,303,53,"open",9,true)
-	button("코치 및 스카우터 관리",340,143,314,53,"crew",0)
 	field(int(BOARD.position.x),int(BOARD.position.y),int(BOARD.size.x),int(BOARD.size.y))
 	var squad=l.lineup()
 	for i in 7:
@@ -618,10 +642,11 @@ func market() -> void:
 		return
 	var pool=l.s.academy
 	box(27,143,350,517,PANEL)
-	label("유스팀  /  %d명"%pool.size(),45,160,22,GOLD)
+	label("유스팀  /  %d명"%pool.size(),45,160,21,GOLD)
+	label("평균 등급   "+Season.overall(pool),237,165,16,MINT)
 	for i in pool.size():
 		var p=pool[i]
-		button(p.name+"     "+("GK" if p.a[4] else "필드")+"    %d세"%p.age,42,212+i*43,319,38,"pick",i,i==pick)
+		button(p.name+"     "+("GK" if p.a[4] else "필드")+"    %d세    ·    %s"%[p.age,Season.overall([p])],42,212+i*43,319,38,"pick",i,i==pick)
 	if pool.is_empty():return
 	box(393,143,473,517,PANEL)
 	stats(pool[pick],417,170)
@@ -790,6 +815,37 @@ func report_list() -> Array:
 				result.append(Vector2i(club,i))
 	return result
 
+func youth_survey() -> void:
+	var s=l.s
+	var key=League.YOUTH_SURVEY
+	var running=s.scouts.has(key)
+	var done=s.academy.all(func(p):return p.get("assessed",false))
+	var days=s.progress.get(key,0)
+	label("유스팀 평균 등급   "+Season.overall(s.academy),590,158,15,MINT)
+	for i in s.academy.size():
+		var p=s.academy[i]
+		var y=202+i*44
+		box(438,y,366,39,LIGHT)
+		label(p.name,449,y+8,16)
+		label("현재  "+Season.overall([p]),601,y+8,16,MINT)
+		label("잠재  "+(Season.overall([p],true) if p.get("assessed",false) else "—"),708,y+8,16,GOLD)
+	label("유스 전체 스카우팅",847,212,22,GOLD)
+	label("담당자 한 명이 유스팀 전원을 조사합니다.",847,270,17)
+	label("7일 뒤 선수별 잠재 등급이 공개됩니다.",847,304,17)
+	label("아카데미의 요약에서도 확인할 수 있습니다.",847,338,16,DIM)
+	if s.academy.is_empty():
+		label("조사할 유스 선수가 없습니다.",847,411,18,MINT)
+		return
+	if running or done:
+		label("조사 완료" if done else League.STAFF_NAMES[s.crew[s.scouts[key]]]+" 담당",847,401,19,MINT)
+	else:label("조사 대기",847,401,19,MINT)
+	for j in League.SURVEY_DAYS:box(848+j*55,451,49,8,GOLD if done or j<days else LIGHT)
+	if done:button("아카데미로",846,547,384,53,"open",3,true)
+	elif running:button("조사 중단   ·   %d일 남음"%(League.SURVEY_DAYS-days),846,547,384,53,"survey")
+	elif s.crew[agent]<0:button("스카우터 고용 및 배치",846,547,384,53,"crew",agent,true)
+	elif agent in s.scouts.values():label("대기 중인 스카우터를 선택하세요.",846,547,17,DIM)
+	else:button(League.STAFF_NAMES[s.crew[agent]]+"   ·   "+("조사 재개" if days else "전체 조사 시작"),846,547,384,53,"survey",0,true)
+
 func scouting() -> void:
 	var s=l.s
 	var starts=[27,234,426,826]
@@ -798,7 +854,7 @@ func scouting() -> void:
 		var x=starts[j]
 		box(x,143,widths[j],517,PANEL)
 		label("0"+str(j+1),x+13,159,15,MINT)
-		label(["스카우터","소속 구단","선수 선택","조사 보고서"][j],x+47,154,19,GOLD)
+		label("유스 명단" if j==2 and source==League.YOUTH_SURVEY else ["스카우터","소속 구단","선수 선택","조사 보고서"][j],x+47,154,19,GOLD)
 	var n=0
 	for id in s.hired:
 		if id<6:continue
@@ -814,14 +870,18 @@ func scouting() -> void:
 		label("고용한 스카우터가",27,288,16,DIM,197)
 		label("없습니다.",27,314,16,DIM,197)
 	button("스카우터 영입 · 관리",37,603,177,43,"crew",agent)
+	button("유스 전체 스카우팅",244,201,162,37,"source",League.YOUTH_SURVEY,source==League.YOUTH_SURVEY)
 	var row=0
 	for club in range(-1,10):
 		if club==s.club:continue
-		var y=203+row*45
-		button("",244,y,162,40,"source",club,source==club)
+		var y=242+row*41
+		button("",244,y,162,37,"source",club,source==club)
 		if club>=0:badge(club,266,y+20,15)
 		label("자유 계약" if club<0 else League.CLUBS[club],282,y+8,16,BG if source==club else TEXT)
 		row+=1
+	if source==League.YOUTH_SURVEY:
+		youth_survey()
+		return
 	var pool=l.targets(source)
 	button("이전",659,151,69,34,"offset",maxi(0,offset-10))
 	button("다음",735,151,69,34,"offset",offset+10 if offset+10<pool.size() else 0)

@@ -175,7 +175,9 @@ func recruit(youth:bool,index:int,slot:int,source:int=-1,offer:int=100,raise_pct
 	s.cash-=cost
 	p.wage=wage
 	team()[slot]=p
-	if youth:s.academy.remove_at(index)
+	if youth:
+		s.academy.remove_at(index)
+		if s.academy.is_empty():s.scouts.erase(YOUTH_SURVEY)
 	else:
 		if source<0:
 			s.market.remove_at(index)
@@ -245,6 +247,20 @@ func release(id:int) -> String:
 	s.hired.erase(id)
 	return "계약을 종료했습니다."
 
+const YOUTH_SURVEY=-2
+const SURVEY_DAYS=7
+
+func survey_youth(slot:int) -> String:
+	if s.scouts.has(YOUTH_SURVEY):
+		s.scouts.erase(YOUTH_SURVEY)
+		return "유스 조사를 중단했습니다. 이번 시즌 조사 일수는 유지됩니다."
+	if s.academy.all(func(p):return p.get("assessed",false)):return "조사할 유스 선수가 없습니다."
+	if slot<2 or slot>4 or s.crew[slot]<6:return "스카우터를 먼저 배치하세요."
+	if slot in s.scouts.values():return "대기 중인 스카우터를 선택하세요."
+	s.scouts[YOUTH_SURVEY]=slot
+	s.progress[YOUTH_SURVEY]=s.progress.get(YOUTH_SURVEY,0)
+	return STAFF_NAMES[s.crew[slot]]+" · 유스 전체 조사를 시작합니다."
+
 func investigate(p:Dictionary,slot:int) -> String:
 	if s.scouts.has(p.id):
 		s.scouts.erase(p.id)
@@ -267,6 +283,12 @@ func next_day() -> String:
 	if s.day>=217:return "감독실에서 다음 시즌을 시작하세요."
 	s.day+=1
 	var reports=[]
+	if s.scouts.has(YOUTH_SURVEY):
+		s.progress[YOUTH_SURVEY]+=1
+		if s.progress[YOUTH_SURVEY]>=SURVEY_DAYS:
+			for p in s.academy:p.assessed=true
+			s.scouts.erase(YOUTH_SURVEY)
+			reports.append("유스 전체 잠재 등급")
 	for group in s.teams+[s.market]:
 		for p in group:
 			if not s.scouts.has(p.id):continue

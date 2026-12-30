@@ -46,9 +46,21 @@ static func phase(w:int) -> String:
 	if w<=19:return "중간 이적시장"
 	return "후반기" if w<=31 else "결산"
 
+const GRADES=["F","F","F","E","E","D","C","B","A","S","SS"]
+
+static func overall(players:Array,peak:bool=false) -> String:
+	if players.is_empty():return "—"
+	var total=0.0
+	for p in players:
+		var count=29 if p.a[4] else 24
+		var sum=0
+		for i in count:sum+=detail(p,i,peak)
+		total+=float(sum)/count
+	return GRADES[roundi(total/players.size()/10.0)]
+
 static func grade(value:int,weeks:int,id:int) -> String:
 	if weeks==0:return "미조사"
-	var grades=["F","F","F","E","E","D","C","B","A","S","SS"]
+	var grades=GRADES
 	var n=clampi(roundi(float(value+(id%7)-3)/10.0),0,10)
 	if weeks>=4:return grades[n]
 	var lo=grades[maxi(0,n-1 if weeks==1 or id%2==0 else n)]

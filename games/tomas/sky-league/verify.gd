@@ -165,6 +165,17 @@ func run() -> void:
 	await process_frame
 	await process_frame
 	shot("keeper")
+	p.act("detail",-1)
+	p.queue_redraw()
+	await process_frame
+	await process_frame
+	shot("own_grade")
+	p.hover=Vector2(1040 if p.l.team()[5].home>=0 else 809,558)
+	p.queue_redraw()
+	await process_frame
+	await process_frame
+	shot("specialty")
+	p.hover=Vector2.ZERO
 	p.open(8)
 	await process_frame
 	await process_frame
@@ -233,6 +244,39 @@ func run() -> void:
 	assert(p.select==3 and p.page==-4)
 	p.act("cancel_deal",0)
 	assert(p.page==4 and p.l.s.market[0].report==1)
+	p.act("source",League.YOUTH_SURVEY)
+	p.act("survey",0)
+	assert(not p.l.s.scouts.has(League.YOUTH_SURVEY))
+	p.act("source",-1)
+	p.act("scout",0)
+	p.act("source",League.YOUTH_SURVEY)
+	p.act("survey",0)
+	for i in 3:p.act("day",0)
+	p.act("survey",0)
+	p.act("day",0)
+	assert(p.l.s.progress[League.YOUTH_SURVEY]==3)
+	p.act("survey",0)
+	p.load_game()
+	p.open(4)
+	assert(p.source==League.YOUTH_SURVEY)
+	for i in 3:p.act("day",0)
+	assert(not p.l.s.academy[0].get("assessed",false))
+	p.act("day",0)
+	assert(p.l.s.academy.all(func(player):return player.assessed))
+	assert(p.l.s.scouts.is_empty())
+	p.queue_redraw()
+	await process_frame
+	await process_frame
+	shot("youth_grades")
+	p.open(3)
+	p.act("detail",-1)
+	await process_frame
+	await process_frame
+	shot("youth_summary")
+	p.open(4)
+	p.act("source",-1)
+	p.act("scout",0)
+	print("YOUTH SURVEY PASS")
 	p.open(3)
 	p.act("call",0)
 	assert(p.l.lineup()[0].id==p.l.s.academy[0].id)
