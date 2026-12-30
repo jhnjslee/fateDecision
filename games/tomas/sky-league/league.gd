@@ -20,7 +20,7 @@ func player(c:int, i:int, young:bool) -> Dictionary:
 		if j==4 and i not in [5,11,20]:base=0
 		stats.append(mini(96,base))
 		potential.append(mini(100,base+rng.randi_range(6,24)))
-	var rookie={"id":s.seq,"age":rng.randi_range(15,19) if young else rng.randi_range(21,31),"home":c if young else -1,"a":stats,"pot":potential,"wage":rng.randi_range(950,2000),"risk":rng.randf_range(0.01,0.055),"out":0,"xp":0,"rating":0.0}
+	var rookie={"id":s.seq,"age":rng.randi_range(15,19) if young else rng.randi_range(21,31),"home":c if young else -1,"a":stats,"pot":potential,"wage":rng.randi_range(950,2000),"risk":rng.randf_range(0.01,0.055),"out":0,"xp":0,"rating":0.0,"energy":100,"goals":0,"assists":0}
 	Season.identity(rookie,s.world)
 	return rookie
 
@@ -86,6 +86,17 @@ func payroll() -> int:
 func home_count() -> int:
 	return team().filter(func(p):return p.home==s.club).size()
 
+func position(p:Dictionary) -> String:
+	if p.a[4]:return "K"
+	var best=p.a.find(p.a.slice(0,4).max())
+	return ["A","A","B","S"][best]
+
+func condition(p:Dictionary) -> String:
+	if p.out:return "결장"
+	if p.energy<65:return "피로"
+	if not p.rating:return "보통"
+	return "좋음" if p.rating>=7.0 else "보통" if p.rating>=6.5 else "저조"
+
 func eligible(p:Dictionary, slot:int) -> bool:
 	return slot>=7 or ((slot==5)==(p.a[4]>0) and p.out==0)
 
@@ -93,7 +104,16 @@ func swap(a:int,b:int) -> bool:
 	var t=team()
 	if not eligible(t[a],b) or not eligible(t[b],a):return false
 	var old=t[a]
-	s.calls.clear()
+	if a<12 and b<12:
+		var eleven=lineup()
+		if not eligible(eleven[a],b) or not eligible(eleven[b],a):return false
+		var first=s.calls.get(a,-1)
+		var second=s.calls.get(b,-1)
+		s.calls.erase(a)
+		s.calls.erase(b)
+		if first>=0:s.calls[b]=first
+		if second>=0:s.calls[a]=second
+	elif a in s.calls or b in s.calls:return false
 	t[a]=t[b]
 	t[b]=old
 	return true
@@ -120,6 +140,9 @@ func migrate() -> void:
 	for group in s.teams+[s.market,s.academy]:
 		for p in group:
 			if not p.has("look"):Season.identity(p,s.world)
+			p.energy=p.get("energy",100)
+			p.goals=p.get("goals",0)
+			p.assists=p.get("assists",0)
 			p.country=Season.ORIGIN[posmod(p.id*317+s.world,10)]
 			p.report=maxi(p.get("report",0),int(s.progress.get(p.id,0)/7.0))
 
@@ -253,6 +276,7 @@ func next_day() -> String:
 				reports.append(p.name+" "+str(p.report)+"차")
 				if p.report>=4:s.scouts.erase(p.id)
 	for p in team()+s.academy:
+		p.energy=mini(100,p.energy+6+int(Season.detail(p,6)/20.0))
 		if s.day%7==0:p.out=maxi(0,p.out-1)
 		if not p.out:train(p,1)
 	if reports.size():return "조사 보고서 도착   ·   "+"   /   ".join(reports)
@@ -270,7 +294,7 @@ func begin_match() -> Dictionary:
 	if not match_today():return {}
 	var rivals=opponent()
 	var sides=[lineup().slice(0,7),s.teams[rivals].slice(0,7)]
-	var m={"tick":0,"score":[0,0],"ball":0,"holder":0,"rival":rivals,"sides":sides,"plans":[s.plan,(rivals+s.round)%3],"caught":false,"subs":0,"used":[],"minutes":{},"credit":{},"events":[],"text":"경기 시작","end":false}
+	var m={"tick":0,"score":[0,0],"ball":0,"holder":0,"rival":rivals,"sides":sides,"plans":[s.plan,(rivals+s.round)%3],"caught":false,"subs":0,"used":[],"minutes":{},"goals":{},"assists":{},"passer":-1,"credit":{},"events":[],"text":"경기 시작","end":false}
 	return m
 
 func escort_index(tick:int) -> int:
@@ -328,6 +352,9 @@ func step(m:Dictionary) -> void:
 		if rng.randi_range(0,99)<45+(Season.skill(carrier,0)-Season.skill(keeper,4))*0.68+bonus+(7 if plan==1 else 0):
 			m.action="goal"
 			m.score[side]+=10
+			m.goals[carrier.id]=m.goals.get(carrier.id,0)+1
+			if m.passer>=0 and m.passer!=carrier.id:
+				m.assists[m.passer]=m.assists.get(m.passer,0)+1
 			m.text=carrier.name+" · 골! +10"
 			credit(m,carrier,0.85)
 		else:
@@ -337,6 +364,7 @@ func step(m:Dictionary) -> void:
 			credit(m,keeper,0.36)
 	else:
 		if rng.randi_range(0,99)<36+Season.skill(carrier,1)*0.66+bonus+[-1,-10,9][plan]+[0,-7,6][job]:
+			m.passer=carrier.id
 			m.holder=(m.holder+rng.randi_range(1,2))%3
 			m.text=carrier.name+" → "+atk[m.holder].name+" 패스"
 			credit(m,carrier,0.18)
@@ -346,6 +374,7 @@ func step(m:Dictionary) -> void:
 			m.text=carrier.name+" · 패스 차단당함"
 			turn=true
 	if turn:
+		m.passer=-1
 		m.ball=other
 		m.holder=rng.randi_range(0,2)
 	m.events.push_front("%02d:%02d  "%[int(m.tick/6.0),m.tick%6*10]+m.text)
@@ -387,6 +416,9 @@ func finish(m:Dictionary) -> void:
 	s.calls.clear()
 	for p in team()+s.academy:
 		var time=m.minutes.get(p.id,0)/60.0
+		p.goals+=m.goals.get(p.id,0)
+		p.assists+=m.assists.get(p.id,0)
+		p.energy=maxi(0,p.energy-roundi(time*42))
 		p.rating=minf(10,6+m.credit.get(p.id,0.0)) if time>0 else 0
 		train(p,int(time*p.rating*4))
 		if rng.randf()<p.risk*time and p.a[4]==0 and team().filter(func(x):return x.out==0 and x.a[4]==0).size()>7:p.out=rng.randi_range(1,3)
@@ -414,6 +446,12 @@ func offseason() -> void:
 		s.academy[i].age+=1
 		if s.academy[i].age>20:s.academy[i]=player(s.club,15+i,true)
 	while s.academy.size()<10:s.academy.append(player(s.club,15+s.academy.size(),true))
+	for group in s.teams+[s.academy]:
+		for p in group:
+			p.energy=100
+			p.goals=0
+			p.assists=0
+			p.rating=0.0
 	s.season+=1
 	s.last=[]
 	calendar()

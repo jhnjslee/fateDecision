@@ -37,11 +37,21 @@ func run() -> void:
 			while not m.end:l.step(m)
 			while not b.end:l.step(b)
 			assert(m.score==b.score)
+			var captain=l.team()[0]
+			var goals=captain.goals
+			var assists=captain.assists
+			var energy=captain.energy
 			l.finish(m)
 			l.finish(m)
+			assert(captain.goals==goals+m.goals.get(captain.id,0))
+			assert(captain.assists==assists+m.assists.get(captain.id,0))
+			assert(captain.energy==maxi(0,energy-42))
+			assert(m.goals.values().reduce(func(a,b):return a+b,0)*10<=m.score[0]+m.score[1])
 		for row in l.s.table:assert(row[0]+row[1]+row[2]==27)
 		while l.s.day<217:l.next_day()
+		assert(l.team().any(func(p):return p.goals>0) and l.team().any(func(p):return p.assists>0))
 		l.offseason()
+		assert(l.team().all(func(p):return p.goals==0 and p.assists==0 and p.energy==100))
 	print("SEASONS PASS")
 	var trial=League.new()
 	trial.start(0,19)
@@ -76,6 +86,7 @@ func run() -> void:
 	var legacy=League.new()
 	legacy.start(2,81)
 	legacy.s.erase("day")
+	for key in ["energy","goals","assists"]:legacy.team()[0].erase(key)
 	legacy.s.weeks=3
 	legacy.s.staff=[1,2]
 	var target=legacy.s.market[0]
@@ -83,6 +94,7 @@ func run() -> void:
 	target.country="old"
 	legacy.migrate()
 	legacy.migrate()
+	assert(legacy.team()[0].energy==100 and legacy.team()[0].goals==0 and legacy.team()[0].assists==0)
 	assert(legacy.s.day==14 and target.country in League.Season.ORIGIN)
 	assert(legacy.s.progress[target.id]==14 and legacy.s.crew[2]>=6)
 	for i in 7:legacy.next_day()
@@ -159,6 +171,7 @@ func run() -> void:
 	await process_frame
 	shot("other")
 	p.act("open",-4)
+	p.queue_redraw()
 	await process_frame
 	await process_frame
 	shot("offer")
@@ -174,6 +187,15 @@ func run() -> void:
 	p.act("place",1)
 	assert(p.l.s.staff[0]==2)
 	p.open(2)
+	var first=p.l.team()[0].id
+	var bench=p.l.team()[7].id
+	p.choose_slot(0)
+	p.choose_slot(7)
+	assert(p.l.team()[0].id==bench and p.l.team()[7].id==first)
+	p.choose_slot(5)
+	p.choose_slot(7)
+	assert(p.l.team()[7].id==first)
+	p.choose_slot(0)
 	p.move_player(Vector2(550,330))
 	var moved=p.l.s.formation[0]
 	assert(moved!=League.DEFAULT_FORM[0])
@@ -185,11 +207,22 @@ func run() -> void:
 	assert(p.source==-1 and p.pick==0)
 	for i in 7:p.act("day",0)
 	assert(p.l.s.market[0].report==1)
+	p.act("source",1)
+	p.act("browse",1)
+	assert(p.source==-1 and p.pick==0)
+	p.queue_redraw()
+	await process_frame
+	await process_frame
+	shot("report_card")
 	p.load_game()
+	assert(p.l.team()[0].id==bench)
 	assert(p.l.s.formation[0]==moved and p.l.s.day==7 and p.l.s.scouts.size()==1)
 	p.open(4)
 	p.act("open",-4)
+	p.act("player",3)
+	assert(p.select==3 and p.page==-4)
 	p.act("cancel_deal",0)
+	assert(p.page==4 and p.l.s.market[0].report==1)
 	p.open(3)
 	p.act("call",0)
 	assert(p.l.lineup()[0].id==p.l.s.academy[0].id)
@@ -211,6 +244,11 @@ func run() -> void:
 	p.act("skip",0)
 	p.load_game()
 	assert(p.l.s.round==1 and p.l.s.scouts.is_empty() and p.l.s.market[0].report==4)
+	p.open(2)
+	await process_frame
+	await process_frame
+	shot("squad_after")
+	print("TACTICS AND SCOUTING PASS")
 	p.act("back",0)
 	await scene_changed
 	current_scene.launch("res://fate_preview/Preview.tscn")
