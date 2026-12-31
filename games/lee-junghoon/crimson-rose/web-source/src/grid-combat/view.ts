@@ -54,7 +54,7 @@ export function gridView(board: Grid, state: Campaign, timing: TimingOptions, of
       data-match="${floor ? visible.some(match => match.cells.includes(slot)) : !!marker?.cells.includes(slot)}"
       ${id ? `data-rarity="${cards[id].rarity}" title="${cards[id].description}" data-pirate-tooltip` : ''}
       aria-label="${slot + 1}번 · ${displayTime(slotTime(timing, offset, slot))}초 · ${id ? skillName(id, state.levels[id]) : '빈칸'}">
-      ${floor ? id ? `<div class="gp-skill-tile">${icon(id)}<b>${skillName(id, state.levels[id])}</b></div>` : '<i>+</i>'
+      ${floor ? `<div class="gp-skill-tile" data-filled="${!!id}">${id ? `${icon(id)}<b>${skillName(id, state.levels[id])}</b>` : '<i aria-hidden="true">+</i>'}</div>`
         : `<span class="gp-slot-time"><b>${slot + 1}</b><span>${displayTime(slotTime(timing, offset, slot))}초</span></span>
           ${id ? next(id, state) : '<i>+</i>'}`}</button>`).join('')}</div>
     ${floor ? floor.trace ? comboLines(active, highlighted) : ''

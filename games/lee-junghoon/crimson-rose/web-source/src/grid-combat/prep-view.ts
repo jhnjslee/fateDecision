@@ -134,7 +134,7 @@ export function prep(view: PrepView) {
             return `<button type="button" data-gp="position" data-position="${pos}" data-occupied="${!!member}"
               data-current="${!targetPosition && !!member && member === crew}" ${pressed(targetPosition === pos)}
               aria-label="${label}">
-              ${member ? `<span class="gp-standing" style="${standingSprite(member)}"></span>` : '<span class="gp-empty-mark" aria-hidden="true">◇</span>'}
+              ${member ? `<span class="gp-standing" style="${standingSprite(member)}"></span>` : ''}
               </button>`;
           }).join('')}</div>
         </section>
@@ -158,7 +158,7 @@ export function prep(view: PrepView) {
           ${state.unlocked.map(id => {
             const condition = fatigueCondition(state.fatigue[id] ?? 0);
             const conditionIcon = `<i class="gp-condition" data-band="${condition.band}" aria-hidden="true"></i>`;
-            return button('crew', `${face(id)}<span><b>${CREW[id].name}</b><small>${conditionIcon}</small></span>`,
+            return button('crew', `${face(id)}<b>${CREW[id].name}</b>${conditionIcon}`,
               `data-crew="${id}" data-seated="${!!state.formation[id]}" ${pressed(!targetPosition && id === crew)}
                 aria-label="${CREW[id].name} · ${condition.label}" title="${condition.label}"`);
           }).join('')}
