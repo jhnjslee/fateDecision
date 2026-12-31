@@ -1,0 +1,107 @@
+﻿using System;
+using System.Drawing;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Windows.Forms;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+// A real WS_CHILD, including when the game itself is embedded in the Godot editor.
+sealed class BrokerHost : Form {
+    [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr window, out Rectangle rect);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
+    [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr context);
+    readonly Button back;
+    [DllImport("user32.dll")] static extern IntPtr GetParent(IntPtr window);
+    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr window, int index);
+    [DllImport("user32.dll")] static extern IntPtr SetParent(IntPtr window, IntPtr parent);
+    [DllImport("user32.dll")] static extern bool MoveWindow(IntPtr window, int x, int y, int w, int h, bool repaint);
+    readonly IntPtr game;
+    Size lastSize;
+    readonly uint pid;
+    readonly Timer timer = new Timer { Interval = 50 };
+    readonly WebView2 view = new WebView2 { Dock = DockStyle.Fill };
+    readonly string folder = AppDomain.CurrentDomain.BaseDirectory;
+    protected override CreateParams CreateParams {
+        get {
+            var cp = base.CreateParams;
+            cp.Style = 0x46000000; // child, clip siblings and children
+            cp.Parent = game;
+            return cp;
+        }
+    }
+    bool Fit() {
+        Rectangle bounds;
+        uint current;
+        GetWindowThreadProcessId(game, out current);
+        if (current != pid || !GetClientRect(game, out bounds)) return false;
+        if (!IsHandleCreated) { Bounds = bounds; return true; }
+        if (GetParent(Handle) != game) {
+            SetParent(Handle, game);
+            if (GetParent(Handle) != game) return false;
+            lastSize = Size.Empty;
+        }
+        if (bounds.Width > 0 && bounds.Height > 0 && lastSize != bounds.Size) {
+            MoveWindow(Handle, 0, 0, bounds.Width, bounds.Height, true);
+            lastSize = bounds.Size;
+        }
+        return true;
+    }
+    BrokerHost(IntPtr window, uint process) {
+        game = window;
+        pid = process;
+        FormBorderStyle = FormBorderStyle.None;
+        StartPosition = FormStartPosition.Manual;
+        ShowInTaskbar = false;
+        BackColor = Color.FromArgb(16,21,33);
+        var bar = new Panel { Dock = DockStyle.Top, Height = 40 };
+        back = new Button { Text = "‹  라이브러리로", Dock = DockStyle.Left, Width = 150,
+            BackColor = Color.FromArgb(255,206,129), FlatStyle = FlatStyle.Flat };
+        back.Click += delegate { Environment.ExitCode = 0; Close(); };
+        bar.Controls.Add(back);
+        Controls.Add(view);
+        Controls.Add(bar);
+        if (!Fit()) throw new InvalidOperationException();
+        timer.Tick += delegate { if (!Fit()) Close(); };
+        timer.Start();
+        Shown += LoadGame;
+        FormClosed += delegate { timer.Dispose(); };
+    }
+    async void LoadGame(object sender, EventArgs args) {
+        try {
+            if (!Fit()) { Close(); return; }
+            var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(folder, "..", "profile"));
+            if (IsDisposed) return;
+            await view.EnsureCoreWebView2Async(env);
+            if (IsDisposed) return;
+            var core = view.CoreWebView2;
+            core.Settings.AreDevToolsEnabled = false;
+            core.Settings.AreDefaultContextMenusEnabled = false;
+            core.Settings.AreHostObjectsAllowed = false;
+            core.Settings.IsWebMessageEnabled = false;
+            var page = new Uri(Path.Combine(folder, "index.html")).AbsoluteUri;
+            core.NewWindowRequested += (s,e) => e.Handled = true;
+            core.NavigationStarting += (s,e) => e.Cancel = e.Uri != page;
+            core.NavigationCompleted += async (s,e) => {
+                if (!e.IsSuccess) { Close(); return; }
+                view.Focus();
+                if (Environment.GetEnvironmentVariable("BROKER_SMOKE") == "1") {
+                    var result = await core.ExecuteScriptAsync(
+                        "[document.body.innerText.slice(0,150), R().length,innerWidth,innerHeight,document.images.length]");
+                    File.WriteAllText(Path.Combine(folder, "smoke.txt"), result + " child=" + ((GetWindowLong(Handle,-16) & 0x40000000)!=0) + " parent=" + (GetParent(Handle)==game) + Bounds + " visible=" + Visible + " back=" + back.Visible);
+                    back.PerformClick();
+                }
+            };
+            core.Navigate(page);
+        } catch (Exception ex) {
+            File.WriteAllText(Path.Combine(folder, "error.txt"), ex.ToString());
+            Close();
+        }
+    }
+    [STAThread] static void Main(string[] args) {
+        Environment.ExitCode = 1;
+        try { SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch (EntryPointNotFoundException) {}
+        Application.EnableVisualStyles();
+        Application.Run(new BrokerHost(new IntPtr(long.Parse(args[0])), uint.Parse(args[1])));
+    }
+}

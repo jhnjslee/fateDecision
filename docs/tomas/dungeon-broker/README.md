@@ -5,7 +5,9 @@
 ## 기준과 실행
 
 - [통합 기획 V3.1 대화 발췌](design-v3.1.md)에 도시 규모, 시스템별 기획값, 지역별 층 배치와 보행 사양을 정리했다.
-- F5로 Tomas에서 게임을 선택하거나 games/tomas/dungeon-broker/Game.tscn을 F6으로 실행한다. 데스크톱에서는 user://tomas/dungeon-broker/index.html을 기본 브라우저로 열고, 웹에서는 같은 탭에 게임을 표시한다. 웹에서는 상단 복귀 버튼을, 데스크톱에서는 Godot 창의 복귀 버튼을 사용한다.
+- F5로 Tomas에서 게임을 선택하거나 games/tomas/dungeon-broker/Game.tscn을 F6으로 실행한다. Windows x64에서는 Godot 창 내부의 WebView2에서 플레이한다. 상단 라이브러리로 버튼으로 복귀한다. 웹은 같은 탭, 그 외 데스크톱은 기본 브라우저를 사용한다.
+- Windows 내장 화면은 user://tomas/dungeon-broker/profile을 사용한다. 기존 외부 브라우저의 저장 데이터는 유지되며 자동 이전되지 않는다. 실행에는 .NET Framework 4.6.2 이상과 WebView2 Runtime이 필요하다.
+- Windows 모듈을 다시 빌드하려면 NuGet Microsoft.Web.WebView2 1.0.2903.40을 압축 해제하고 게임 폴더에서 `./build-host.ps1 -Sdk <SDK 폴더>`를 실행한다. assets/broker-win64.zip에는 BrokerHost.cs.txt로 빌드한 호스트와 SDK 라이브러리 및 라이선스가 들어 있다. BROKER_SMOKE=1로 실행하면 별도 smoke 폴더에 화면 정보와 부모 창 연결 상태를 기록한 뒤 자동 복귀한다.
 - 브라우저 로컬 저장소의 brokerCity31에 한 회차를 자동 저장한다. 도시판 기록이 없으면 broker16c를 읽어 원래 9세대, 계약, 평판과 진행 단계를 이어간다. 원본 키는 변경하지 않는다. 기존 영업 화면에서 ‘새 도시 진입’을 누르면 별도 도시 회차를 시작한다. ‘옛 골목’으로 복귀할 수 있다. 브라우저나 경로가 다르면 기록이 공유되지 않을 수 있다.
 
 ## 플레이

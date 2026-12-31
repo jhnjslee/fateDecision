@@ -5,6 +5,8 @@ const FOLDER := "user://tomas/dungeon-broker"
 const LIBRARY := "res://library/Library.tscn"
 var status := Label.new()
 var was_open := false
+var host_pid := -1
+var retry: Button
 
 func _ready() -> void:
 	var column := VBoxContainer.new()
@@ -14,22 +16,28 @@ func _ready() -> void:
 	cover.texture = preload("res://games/tomas/dungeon-broker/assets/cover.webp")
 	column.add_child(cover)
 	column.add_child(status)
-	_add_button(column, "브라우저에서 다시 열기", _play)
+	retry = _add_button(column, "다시 시도", _play)
 	_add_button(column, "라이브러리로", _back)
 	set_process(false)
 	_play()
 
-func _add_button(parent: Control, title: String, callback: Callable) -> void:
+func _add_button(parent: Control, title: String, callback: Callable) -> Button:
 	var button := Button.new()
 	button.text = title
 	button.custom_minimum_size.y = 72
 	button.add_theme_font_size_override("font_size", 28)
 	button.pressed.connect(callback)
 	parent.add_child(button)
+	return button
 
 func _play() -> void:
 	status.add_theme_font_size_override("font_size", 24)
-	status.text = "던전 부동산 중개인 · 브라우저에서 열 수 없습니다."
+	retry.hide()
+	status.text = "황혼시를 불러오는 중…"
+	if OS.get_name() == "Windows":
+		_launch_windows()
+		return
+	status.text = "게임을 열 수 없습니다."
 	var data := FileAccess.get_file_as_bytes(SOURCE)
 	if data.is_empty():
 		return
@@ -67,10 +75,56 @@ func _play() -> void:
 	if OS.shell_open(ProjectSettings.globalize_path(path)) == OK:
 		status.text = "던전 부동산 중개인 · 기본 브라우저에서 플레이하세요."
 
+func _launch_windows() -> void:
+	var root := FOLDER + ("/smoke" if OS.get_environment("BROKER_SMOKE") == "1" else "")
+	var path := ProjectSettings.globalize_path(root.path_join("host-v1"))
+	var archive := ZIPReader.new()
+	if DirAccess.make_dir_recursive_absolute(path) != OK or archive.open(SOURCE.get_base_dir().path_join("assets/broker-win64.zip")) != OK:
+		_failed()
+		return
+	for item in archive.get_files():
+		if item != item.get_file() or not _write(path.path_join(item), archive.read_file(item)):
+			_failed()
+			return
+	archive.close()
+	if not _write(path.path_join("index.html"), FileAccess.get_file_as_bytes(SOURCE)):
+		_failed()
+		return
+	var handle := DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE)
+	host_pid = OS.create_process(path.path_join("BrokerHost.exe"), [str(handle), str(OS.get_process_id())])
+	if host_pid < 0:
+		_failed()
+	else:
+		set_process(true)
+
+func _write(path: String, data: PackedByteArray) -> bool:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	return file != null and not data.is_empty() and file.store_buffer(data)
+
+func _failed() -> void:
+	set_process(false)
+	status.text = "게임 화면을 열 수 없습니다. WebView2 런타임과 저장 경로를 확인해 주세요."
+	retry.show()
+
+func _exit_tree() -> void:
+	if host_pid > 0 and OS.is_process_running(host_pid):
+		OS.kill(host_pid)
+
 func _process(_delta: float) -> void:
+	if host_pid > 0:
+		if not OS.is_process_running(host_pid):
+			var result := OS.get_process_exit_code(host_pid)
+			host_pid = -1
+			if result == 0:
+				_back()
+			else:
+				_failed()
+		return
 	if was_open and not JavaScriptBridge.eval("!!document.getElementById('tomas-broker')", true):
 		set_process(false)
 		_back()
 
 func _back() -> void:
+	if OS.get_environment("BROKER_SMOKE") == "1":
+		print("BROKER RETURN")
 	get_tree().change_scene_to_file(LIBRARY)
