@@ -1,4 +1,4 @@
-import { distribute, followMarch, formation, heights, marchFraming, projectField } from './formation';
+import { distribute, enemyHeight, followMarch, formation, heights, marchFraming, projectField } from './formation';
 import { cameraFrame } from './viewport';
 import { drawChain } from '../dungeon-prison';
 import { actorMotion, BASIC_CONTACT, foeMotion, marchingActorMotion } from './motion';
@@ -105,7 +105,7 @@ export function createStage(canvas: HTMLCanvasElement, rail?: HTMLElement) {
     const boss = state.enemies.find(e => e.kind === 'jailer');
     const muted = reduced || !!boss?.telegraph;
     const projection = framing ? framing.project : projectField;
-    const feet = distribute(state.enemies, camera, k, projection, framing ? framing.bounds : undefined);
+    const feet = distribute(state.enemies, camera, k, projection, framing ? framing.bounds : undefined, !!party);
     for (const enemy of state.enemies) {
       const actor = actors.get(enemy.id);
       const point = feet.get(enemy.id)!;
@@ -135,7 +135,7 @@ export function createStage(canvas: HTMLCanvasElement, rail?: HTMLElement) {
     });
     const crew = (row: number) => motions[row]?.feet ?? anchors[0];
     const victim = (point: Point, row?: number) => crew(row ?? state.rows.findIndex(r => Math.abs(r.position.y - point.y) < .03));
-    const g: Projection = { ctx, k, muted, project, crew, victim };
+    const g: Projection = { ctx, k, muted, project, crew, victim, skillViewport: party ? { w, h } : undefined };
     const worldLabel = (point: Point): Point => ({ x: point.x + shift, y: point.y });
     for (const event of events) {
       const at = event.time + (event.type === 'basic' ? BASIC_CONTACT : 0);
@@ -192,7 +192,7 @@ export function createStage(canvas: HTMLCanvasElement, rail?: HTMLElement) {
       const p = foeMotion(e, project(e, id), anchors[closest], now, k, facing);
       const age = now - born;
       const boss = e.kind === 'jailer';
-      const size = heights[e.kind] * k * (.88 + e.y * .22);
+      const size = enemyHeight(e.kind, !!party) * k * (.88 + e.y * .22);
       const knocked = e.action === 'stagger';
       const ageHit = now - hit;
       const hitEvent = latest.find(ev => ev.type === 'impact' && ev.hits.some(h => h.enemyId === id));

@@ -6,6 +6,13 @@ export const heights: Record<EnemyKind | CrewId, number> = {
   captain: 103, giant: 112, wanderer: 95, diva: 93, guard: 58, archer: 56, charger: 63,
   shield: 69, prisoner: 61, jailer: 145,
 };
+const marchingEnemyHeights: Record<EnemyKind, number> = {
+  guard: 96, archer: 94, charger: 105, shield: 104, prisoner: 101, jailer: 145,
+};
+
+export function enemyHeight(kind: EnemyKind, marching: boolean) {
+  return marching ? marchingEnemyHeights[kind] : heights[kind];
+}
 
 // These slots are visual only. Card row indices and the targeting routines in
 // the simulation always refer to the same crew, even when facing is reordered.
@@ -69,11 +76,11 @@ export function marchFraming(view: Viewport, footerTop: number, course?: MarchCo
 type Placement = Point & { id: number; scale: number; kind: EnemyKind; originX: number };
 // Overlapping hit circles are legal in the simulation. Separate feet in the
 // presentation only, then use those same anchors for bars, blades and effects.
-export function distribute(enemies: readonly EnemySnapshot[], view: Viewport, k: number, project = projectField, bounds?: ReturnType<typeof marchFraming>['bounds']) {
+export function distribute(enemies: readonly EnemySnapshot[], view: Viewport, k: number, project = projectField, bounds?: ReturnType<typeof marchFraming>['bounds'], marching = false) {
   const { left, span, h } = view;
   const points: Placement[] = enemies.map(e => {
     const p = project(view, e);
-    const scale = heights[e.kind] * k * (.88 + e.y * .22);
+    const scale = enemyHeight(e.kind, marching) * k * (.88 + e.y * .22);
     return { id: e.id, kind: e.kind, x: p.x, y: p.y, scale, originX: p.x };
   });
   for (let round = 0; round < 9; ++round) {

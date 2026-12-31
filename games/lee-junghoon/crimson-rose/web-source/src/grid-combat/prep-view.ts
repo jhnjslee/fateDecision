@@ -2,7 +2,8 @@ import { CREW, type CrewId } from '../game/breakout';
 import { standingSprite } from '../breakout/actors';
 import { face, icon } from '../breakout/cards';
 import { combinations, recipes, skillName, type RecipeId, type TimingOptions } from '../game/grid-combat/board';
-import { availableStages, fatigueCap, restCost, spare, type Campaign } from '../game/grid-combat/campaign';
+import { availableStages, restCost, spare, type Campaign } from '../game/grid-combat/campaign';
+import { fatigueCondition } from '../game/grid-combat/condition';
 import { canEquip, cards, crewIds, enemies, positions, rank, skillIds, stages, type Position, type SkillId } from '../game/grid-combat/catalog';
 import { book, button, comboLabel, gridView, inventory, timeOf, warnings } from './view';
 import './prep.css';
@@ -62,7 +63,6 @@ function bookmarks(panel: PrepPanel) {
     ${button('summary', '요약', pressed(panel === 'party'))}
     ${button('hold', '관리', pressed(panel === 'manage'))}
     ${button('options', '설정', pressed(panel === 'options'))}
-    ${button('title', '나가기')}
     </nav>`;
 }
 
@@ -120,7 +120,10 @@ export function prep(view: PrepView) {
   const active = combinations(board, timing.diagonal);
   const tracing = panel === 'combos';
   return `<section class="gp-prep-scene gp-refit" data-area="${stage.area}" data-placement="${!!targetPosition}">
-    ${developer ? `<div class="gp-dev-stage">${stageSelect(view)}</div>` : ''}
+    <div class="gp-scene-nav">
+      ${button('title', '‹', 'aria-label="제목 화면으로" title="제목 화면으로"')}
+      ${developer ? stageSelect(view) : ''}
+    </div>
     <div class="gp-scene-main">
       <div class="gp-floorboards">
         <section class="gp-floor-formation" aria-label="선원 진형">
@@ -153,10 +156,11 @@ export function prep(view: PrepView) {
         <b class="gp-crew-heading">동료</b>
         <div class="gp-crew-tabs" role="group" aria-label="동료">
           ${state.unlocked.map(id => {
-            const fatigue = state.fatigue[id] ?? 0;
-            return button('crew', `${face(id)}<span><b>${CREW[id].name}</b><small>피로 ${fatigue}</small></span>`,
+            const condition = fatigueCondition(state.fatigue[id] ?? 0);
+            const conditionIcon = `<i class="gp-condition" data-band="${condition.band}" aria-hidden="true"></i>`;
+            return button('crew', `${face(id)}<span><b>${CREW[id].name}</b><small>${conditionIcon}</small></span>`,
               `data-crew="${id}" data-seated="${!!state.formation[id]}" ${pressed(!targetPosition && id === crew)}
-                aria-label="${CREW[id].name} · 피로도 ${fatigue}/${fatigueCap}"`);
+                aria-label="${CREW[id].name} · ${condition.label}" title="${condition.label}"`);
           }).join('')}
         </div>
       </div>
@@ -167,7 +171,7 @@ export function prep(view: PrepView) {
       <div class="gp-scene-actions">
         ${panel === 'cards' ? button('unseat', '해제', disabled(!position || !!targetPosition)) : ''}
         ${state.fatigue[crew] ? button('rest', '휴식 ' + restCost,
-          `title="금화 ${restCost} · ${CREW[crew].name}의 피로도를 0으로 회복" data-pirate-tooltip ${disabled(state.gold < restCost || !!targetPosition)}`) : ''}
+          `title="금화 ${restCost} · ${CREW[crew].name}의 피로를 모두 회복" data-pirate-tooltip ${disabled(state.gold < restCost || !!targetPosition)}`) : ''}
         ${button('fight', '전투 시작', disabled(!party.length), true)}
       </div>
     </footer></section>`;

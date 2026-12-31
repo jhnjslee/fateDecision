@@ -9,12 +9,13 @@ export interface PendingReward {
   keepDrops: boolean;
   marching?: boolean;
   continuous?: boolean;
+  conditionStats?: boolean;
   choice?: SkillId;
 }
 
-export function fightFor(state: Campaign, stage: number, timing: TimingOptions, marching = true, continuous = marching): Fight {
+export function fightFor(state: Campaign, stage: number, timing: TimingOptions, marching = true, continuous = marching, conditionStats = true): Fight {
   return createFight({
-    stage: stages[stage], marching, continuous, lootSeed: lootSeed(state, stage), boards: state.boards,
+    stage: stages[stage], marching, continuous, conditionStats, lootSeed: lootSeed(state, stage), boards: state.boards,
     formation: state.formation, timing, levels: state.levels, mastery: state.mastery, fatigue: state.fatigue,
     ranks: Object.fromEntries(crewIds.map(id => [id, crewLevel(state, id)])),
   });
@@ -37,7 +38,8 @@ export function readSession(raw: string | null) {
     if (options?.bloomStart === 'ready') timing.bloomStart = 'ready';
     const choice = isSkill(saved.choice) && stages[saved.stage].rewards.includes(saved.choice) ? saved.choice : undefined;
     pending = { stage: saved.stage, timing, keepDrops: saved.keepDrops === true,
-      marching: saved.marching === true, continuous: saved.continuous === true, choice };
+      marching: saved.marching === true, continuous: saved.continuous === true,
+      conditionStats: saved.conditionStats === true, choice };
   } catch {
     return { campaign };
   }
@@ -46,7 +48,8 @@ export function readSession(raw: string | null) {
 
 export function restoreResult(campaign: Campaign, pending: PendingReward): Fight | undefined {
   if (!Object.values(campaign.formation).length) return;
-  const fight = fightFor(campaign, pending.stage, pending.timing, pending.marching === true, pending.continuous === true);
+  const fight = fightFor(campaign, pending.stage, pending.timing, pending.marching === true,
+    pending.continuous === true, pending.conditionStats === true);
   advance(fight, fight.stage.duration + 1);
   return fight.outcome ? fight : undefined;
 }

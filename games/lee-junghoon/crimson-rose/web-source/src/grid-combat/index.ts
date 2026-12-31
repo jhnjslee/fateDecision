@@ -226,7 +226,8 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
       dialog.close(); renderer.dispose(); renderer = undefined;
       phase = fight.outcome === 'win' ? 'reward' : 'result';
       if (!trial) {
-        pendingReward = { stage: stageIndex, timing: { ...timing }, keepDrops, marching: true, continuous: true };
+        pendingReward = { stage: stageIndex, timing: { ...timing }, keepDrops, marching: true, continuous: true,
+          conditionStats: fight.conditionStats };
         save();
       }
       cue(fight.outcome === 'win' ? 'waveEnd' : 'loss');

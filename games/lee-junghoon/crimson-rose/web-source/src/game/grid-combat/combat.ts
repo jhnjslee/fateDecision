@@ -1,6 +1,7 @@
 import type { CrewId, EnemyKind, Point } from '../breakout';
 import { CREW } from '../breakout';
 import { rollCard } from './loot';
+import { fatigueCondition, fatigueHpFactor } from './condition';
 import { facePoint, inBasicReach, marchParty, waveOrigin } from './march';
 import { bloomPeriod, combinations, recipes, skillName, slotTime, type Boards, type Formation, type Match, type RecipeId, type TimingOptions } from './board';
 import { cards, crewIds, crewStats, enemies, positionStats, rank, type Position, type SkillId, type Stage } from './catalog';
@@ -43,6 +44,7 @@ export interface FightInput {
   levels: Partial<Record<SkillId, number>>; ranks: Partial<Record<CrewId, number>>;
   mastery: Partial<Record<RecipeId, number>>;
   fatigue?: Partial<Record<CrewId, number>>;
+  conditionStats?: boolean;
 }
 export interface Fight extends FightInput {
   settled: boolean;
@@ -53,7 +55,6 @@ export interface Fight extends FightInput {
 }
 export const STEP = .05;
 const GROWTH = { cardPower: .12, crewPower: .045, crewHp: .04, mastery: .035 };
-const MAX_FATIGUE_HP_LOSS = .2;
 const STATUS_TIME = { bleed: 4, burn: 4, shock: 2.8 };
 const byLine = (position: Position) => Number(position[1]) - 1;
 export const unitPoint = (position: Position): Point => ({ x: position.startsWith('F') ? .318 : .167, y: .26 + byLine(position) * .235 });
@@ -72,14 +73,16 @@ export function createFight(input: FightInput): Fight {
     const stats = crewStats[id], bonus = positionStats[rank(position)];
     const level = setup.ranks[id] ?? 1;
     const maxHp = whole(stats.hp * (1 + (level - 1) * GROWTH.crewHp) * bonus.hp);
-    const fatigue = Math.min(100, Math.max(0, setup.fatigue?.[id] ?? 0));
-    const startingHp = whole(maxHp * (1 - fatigue / 100 * MAX_FATIGUE_HP_LOSS));
+    const fatigue = setup.fatigue?.[id] ?? 0;
+    const condition = fatigueCondition(setup.conditionStats === false ? 0 : fatigue);
+    const startingHp = whole(maxHp * fatigueHpFactor(fatigue));
     const active = combinations(setup.boards[id], setup.timing.diagonal);
     const point = unitPoint(position);
     return {
       ...point, lane: point.y, previous: point, walking: false, facing: 1,
-      id, index, position, hp: startingHp, maxHp, armor: stats.armor * bonus.armor,
-      power: stats.power * (1 + (level - 1) * GROWTH.crewPower), damage: 0, bossDamage: 0, healing: 0, received: 0, blocked: 0,
+      id, index, position, hp: startingHp, maxHp, armor: stats.armor * bonus.armor * condition.armor,
+      power: stats.power * (1 + (level - 1) * GROWTH.crewPower) * condition.power,
+      damage: 0, bossDamage: 0, healing: 0, received: 0, blocked: 0,
       shield: 0, shieldUntil: 0, downAt: null, slot: null, nextSlot: 0,
       nextAt: slotTime(setup.timing, index, 0), basicAt: 1.05 + index * .12, active,
       bloomAt: !active.some(c => c.recipe === 'bloom') ? null

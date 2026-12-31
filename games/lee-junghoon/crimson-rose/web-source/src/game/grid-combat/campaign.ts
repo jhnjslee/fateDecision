@@ -3,11 +3,11 @@ import type { CrewId } from '../breakout';
 import { combinations, emptyGrid, recipeIds, recipes, SLOT_COUNT, type Boards, type Formation, type Grid, type RecipeId } from './board';
 import { canEquip, cards, crewIds, isSkill, positions, rarities, skillIds, stages, type Position, type SkillId } from './catalog';
 import type { Fight } from './combat';
+import { fatigueCap } from './condition';
 
 export const saveKey = 'crimson-rose-crew.grid-combat.v03';
 export const upgradeCost = 10;
 export const maxCardLevel = 5;
-export const fatigueCap = 100;
 export const restCost = 6;
 const fatiguePerBattle = 20;
 const benchRecovery = 35;

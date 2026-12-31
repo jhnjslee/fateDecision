@@ -252,13 +252,16 @@ test('the pre-movement storage format replays an unclaimed reward with the old p
   assert.equal(restored.units[0].x, .318);
 });
 
-test('fatigue survives a reload, affects starting HP only, and is charged once on settlement', async () => {
+test('fatigue affects starting HP, power and armor and is charged once across a reload', async () => {
   const { fightFor, readSession, restoreResult } = await vite.ssrLoadModule('/src/game/grid-combat/session.ts');
   const state = newCampaign();
   state.unlocked.push('diva');
   state.fatigue = { captain: 90, diva: 55 };
-  const pendingReward = { stage: 0, timing: timingDefaults, keepDrops: false, marching: true, continuous: true };
+  const pendingReward = { stage: 0, timing: timingDefaults, keepDrops: false, marching: true, continuous: true, conditionStats: true };
   const before = fightFor(state, 0, timingDefaults);
+  const previousRules = fightFor(state, 0, timingDefaults, true, true, false);
+  assert.equal(before.units[0].power, previousRules.units[0].power * .88);
+  assert.equal(before.units[0].armor, previousRules.units[0].armor * .90);
   assert.equal(before.units[0].hp, 148);
   assert.equal(before.units[0].maxHp, 180);
   assert.deepEqual(state.fatigue, { captain: 90, diva: 55 });
@@ -268,10 +271,30 @@ test('fatigue survives a reload, affects starting HP only, and is charged once o
   const loaded = readSession(JSON.stringify({ ...state, pendingReward }));
   const restored = restoreResult(loaded.campaign, loaded.pending);
   assert.deepEqual(restored.log, before.log);
+  const oldSave = readSession(JSON.stringify({ ...state, pendingReward: { ...pendingReward, conditionStats: undefined } }));
+  advance(previousRules, 100);
+  assert.deepEqual(restoreResult(oldSave.campaign, oldSave.pending).log, previousRules.log);
   assert.ok(collect(loaded.campaign, 0, restored, null));
   assert.deepEqual(loaded.campaign.fatigue, { captain: 100, diva: 20 });
   assert.equal(collect(loaded.campaign, 0, restored, null), false);
   assert.equal(loaded.campaign.fatigue.diva, 20);
+});
+
+test('fatigue bands change at 30 and 70 and do not shift the card schedule', async () => {
+  const { fightFor } = await vite.ssrLoadModule('/src/game/grid-combat/session.ts');
+  const state = newCampaign();
+  replaceGrid(state, 'captain', Array(9).fill('slash'));
+  const unitAt = fatigue => {
+    state.fatigue.captain = fatigue;
+    return fightFor(state, 0, timingDefaults).units[0];
+  };
+  const low = unitAt(29), medium = unitAt(30), high = unitAt(70);
+  assert.equal(medium.power, low.power * .95);
+  assert.equal(unitAt(69).power, medium.power);
+  assert.equal(high.power, low.power * .88);
+  assert.equal(low.nextAt, high.nextAt);
+  assert.equal(low.basicAt, high.basicAt);
+  assert.ok(low.hp >= medium.hp && medium.hp > high.hp);
 });
 
 test('rest spends gold only on a tired unlocked crew member and leaves other crew unchanged', () => {
