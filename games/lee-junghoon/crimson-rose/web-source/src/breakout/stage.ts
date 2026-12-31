@@ -1,4 +1,4 @@
-import { distribute, formation, heights, marchFraming, projectField } from './formation';
+import { distribute, followMarch, formation, heights, marchFraming, projectField } from './formation';
 import { cameraFrame } from './viewport';
 import { drawChain } from '../dungeon-prison';
 import { actorMotion, BASIC_CONTACT, foeMotion, marchingActorMotion } from './motion';
@@ -7,35 +7,38 @@ import { createEffects, type Projection } from './effects';
 import { createArt, ellipse, light } from './stage-art';
 
 type Threat = Extract<BreakoutEvent, { type: 'telegraph' }>;
-type Pose = { enemy: EnemySnapshot; born: number; hit: number; fallen: number; point: Point };
+type Pose = { enemy: EnemySnapshot; born: number; hit: number; fallen: number; point: Point; facing: -1 | 1 };
 type Damage = Point & { at: number; value: string; color: string; high: boolean; lane: number };
 const patrols: EnemyKind[][] = [
   ['guard', 'prisoner', 'guard', 'archer'], ['shield', 'guard', 'archer', 'archer'],
   ['charger', 'guard', 'shield', 'charger'], ['shield', 'charger', 'archer', 'shield'], ['jailer', 'guard', 'guard'],
 ];
 
-function warning(g: Projection, tell: Threat, boss: EnemySnapshot, t: number) {
+function warning(g: Projection, tell: Threat, boss: EnemySnapshot, t: number, facing: -1 | 1) {
   const { ctx, k } = g;
   const hand = g.project(boss, boss.id);
   const foot = g.victim(tell.to, tell.targetRow);
   const progress = Math.min(1, (t - tell.time) / (tell.endsAt - tell.time));
+  const grip = { x: hand.x + facing * 23 * k, y: hand.y - k * 116 };
   ellipse(ctx, foot.x, foot.y, k * 99, k * 23, '#db102d57', '#ff8260', 3 * k);
   ellipse(ctx, foot.x, foot.y, k * 99 * (1 - progress), k * 23 * (1 - progress), '#ee573433', '#ffcf86', 2 * k);
   if (progress > .78) {
-    drawChain(ctx, { x: hand.x - k * 23, y: hand.y - k * 116 }, foot, .4 + (progress - .78) / .22 * .4, true, k, 0, 0, hand);
+    drawChain(ctx, grip, foot, .4 + (progress - .78) / .22 * .4, true, k, 0, 0, hand);
   } else {
     ctx.save();
     ctx.setLineDash([k * 5, k * 6]); ctx.lineWidth = 1.4 * k; ctx.strokeStyle = '#ff885fba';
-    ctx.beginPath(); ctx.moveTo(hand.x - 23 * k, hand.y - k * 116); ctx.lineTo(foot.x, foot.y);
+    ctx.beginPath(); ctx.moveTo(grip.x, grip.y); ctx.lineTo(foot.x, foot.y);
     ctx.stroke(); ctx.restore();
   }
 }
 
 export interface StageParty {
-  members: { hp: number; maxHp: number; shield: number; point: Point; walking: boolean }[];
+  courseEnd?: number;
+  foeFacings?: ReadonlyMap<number, -1 | 1>;
+  members: { hp: number; maxHp: number; shield: number; point: Point; walking: boolean; facing?: -1 | 1 }[];
 }
 
-export function createStage(canvas: HTMLCanvasElement, footer?: HTMLElement) {
+export function createStage(canvas: HTMLCanvasElement, rail?: HTMLElement) {
   const ctx = canvas.getContext('2d', { alpha: false })!;
   const art = createArt();
   const effects = createEffects();
@@ -43,7 +46,7 @@ export function createStage(canvas: HTMLCanvasElement, footer?: HTMLElement) {
   let recent: BreakoutEvent[] = [];
   let numbers: Damage[] = [];
   let danger: Threat | undefined;
-  let zoom = 0, focus = .5, tremor = 0;
+  let zoom = 0, focus = .5, tremor = 0, offset = 0, railRight = 0;
   let frame: ReturnType<typeof cameraFrame> | undefined;
   let damageSize = 20, criticalSize = 28, font = 'Galmuri11';
   let baseColor = '#fff9f0', highColor = '#ffe079';
@@ -55,6 +58,7 @@ export function createStage(canvas: HTMLCanvasElement, footer?: HTMLElement) {
       const width = canvas.clientWidth, height = canvas.clientHeight;
       if (!width || !height) return;
       frame = cameraFrame(width, height, planning, window.devicePixelRatio);
+      railRight = rail ? rail.offsetLeft + rail.offsetWidth : 0;
       canvas.width = frame.pixelWidth;
       canvas.height = frame.pixelHeight;
       const css = getComputedStyle(canvas);
@@ -82,7 +86,7 @@ export function createStage(canvas: HTMLCanvasElement, footer?: HTMLElement) {
   function clear() {
     frame = undefined;
     actors.clear(); recent = []; numbers = []; danger = undefined;
-    zoom = tremor = 0; focus = .5;
+    zoom = tremor = offset = 0; focus = .5;
   }
 
   function draw(state: BreakoutSnapshot, events: BreakoutEvent[], time: number, dt: number, reduced: boolean, tail = 0, party?: StageParty) {
@@ -91,7 +95,11 @@ export function createStage(canvas: HTMLCanvasElement, footer?: HTMLElement) {
     const camera = begin(planning);
     if (!camera) return;
     const { w, h, left, span } = camera;
-    const framing = party && marchFraming(camera, footer?.offsetTop ?? canvas.clientHeight);
+    const courseEnd = party?.courseEnd;
+    if (party && courseEnd) offset = followMarch(offset, party.members, dt);
+    const framing = party && marchFraming(camera, h * camera.scale, courseEnd ? { offset, railRight } : undefined);
+    const shift = framing ? framing.shift : 0;
+    const toScreen = (point: Point): Point => ({ x: Math.round(point.x - shift), y: Math.round(point.y) });
     const k = framing ? framing.size : planning ? Math.min(1.75, Math.max(1.44, w / 1410)) : Math.min(2.52, Math.max(1.94, w / 1050));
     const now = state.time + tail;
     const boss = state.enemies.find(e => e.kind === 'jailer');
@@ -103,29 +111,32 @@ export function createStage(canvas: HTMLCanvasElement, footer?: HTMLElement) {
       const point = feet.get(enemy.id)!;
       if (actor) {
         actor.enemy = enemy;
+        actor.facing = party?.foeFacings?.get(enemy.id) ?? -1;
         const factor = Math.min(1, 1 - Math.exp(-dt * 23));
         if (resized || Math.abs(actor.point.x - point.x) + Math.abs(actor.point.y - point.y) > k * 260) actor.point = point;
         else {
           actor.point.x += (point.x - actor.point.x) * factor;
           actor.point.y += (point.y - actor.point.y) * factor;
         }
-      } else actors.set(enemy.id, { enemy, point, hit: -1, born: now, fallen: Infinity });
+      } else actors.set(enemy.id, { enemy, point, hit: -1, born: now, fallen: Infinity,
+        facing: party?.foeFacings?.get(enemy.id) ?? -1 });
     }
-    const anchors = party ? party.members.map(({ point }) => projection(camera, point)) : formation(state.crew, camera, planning);
+    const anchors = party ? party.members.map(({ point }) => toScreen(projection(camera, point))) : formation(state.crew, camera, planning);
     const project = (p: Point, id?: number) => {
       const foot = id ? actors.get(id)?.point : undefined;
-      return foot ? { x: Math.round(foot.x), y: Math.round(foot.y) } : projection(camera, p);
+      return courseEnd ? toScreen(foot ?? projection(camera, p)) : foot ? toScreen(foot) : projection(camera, p);
     };
     recent = [...recent.filter(e => now - e.time < (party && e.type === 'telegraph' ? 3 : 1.12)), ...events];
     const latest = [...recent].reverse();
     const motions = state.crew.map((id, row) => {
       const member = party?.members[row];
-      return member ? marchingActorMotion(row, anchors[row], latest, now, member.walking, !member.hp)
+      return member ? marchingActorMotion(row, anchors[row], latest, now, member.walking, !member.hp, member.facing)
         : actorMotion(row, id, anchors[row], latest, project, now, k, reduced, state.team.hp <= 0);
     });
     const crew = (row: number) => motions[row]?.feet ?? anchors[0];
     const victim = (point: Point, row?: number) => crew(row ?? state.rows.findIndex(r => Math.abs(r.position.y - point.y) < .03));
     const g: Projection = { ctx, k, muted, project, crew, victim };
+    const worldLabel = (point: Point): Point => ({ x: point.x + shift, y: point.y });
     for (const event of events) {
       const at = event.time + (event.type === 'basic' ? BASIC_CONTACT : 0);
       if (event.type === 'telegraph') danger = event;
@@ -136,16 +147,16 @@ export function createStage(canvas: HTMLCanvasElement, footer?: HTMLElement) {
           const actor = actors.get(hit.enemyId);
           if (actor) { actor.hit = at; if (hit.defeated) actor.fallen = at; }
           if (n < (muted ? 1 : high ? 3 : 2) && event.type !== 'ailment') {
-            numbers.push({ ...project(hit, hit.enemyId), at, value: String(hit.damage),
+            numbers.push({ ...worldLabel(project(hit, hit.enemyId)), at, value: String(hit.damage),
               color: high ? highColor : baseColor, high, lane: (hit.enemyId + n) % 4 });
           }
         }
         if (event.type === 'impact' && (event.healed || event.shield)) {
-          numbers.push({ ...crew(event.row), at, value: '+' + (event.healed || event.shield), color: event.healed ? '#7bffa9' : '#88f4ff', high: false, lane: 1 });
+          numbers.push({ ...worldLabel(crew(event.row)), at, value: '+' + (event.healed || event.shield), color: event.healed ? '#7bffa9' : '#88f4ff', high: false, lane: 1 });
         }
       }
       if (event.type === 'harm') {
-        if (event.hpLost > 0) numbers.push({ ...victim(event.to, event.targetRow), at, value: '−' + event.hpLost, color: '#ff7864', high: true, lane: event.enemyId % 3 });
+        if (event.hpLost > 0) numbers.push({ ...worldLabel(victim(event.to, event.targetRow)), at, value: '−' + event.hpLost, color: '#ff7864', high: true, lane: event.enemyId % 3 });
         if (event.damage >= 25) tremor = 1;
       }
     }
@@ -153,13 +164,16 @@ export function createStage(canvas: HTMLCanvasElement, footer?: HTMLElement) {
     const impactful = recent.find(e => e.type === 'impact' && e.chain === 3 && e.damage > 120 && now - e.time < .43);
     const target = danger && boss?.telegraph ? .038 : impactful ? .042 : tremor ? .06 : 0;
     zoom += ((reduced ? 0 : target) - zoom) * (1 - Math.exp(-dt * 9));
-    if (impactful?.type === 'impact') focus += (impactful.to.x - focus) * Math.min(1, dt * 6);
+    if (impactful?.type === 'impact') {
+      const targetX = Math.max(.1, Math.min(.9, project(impactful.to).x / w));
+      focus += (targetX - focus) * Math.min(1, dt * 6);
+    }
     tremor = Math.max(0, tremor - dt * 4);
     ctx.save();
     const vibration = reduced ? 0 : Math.sin(time * 96) * tremor * k * 4;
     ctx.translate(-zoom * w * (.27 + focus * .45) + vibration, -zoom * h * .73 + vibration * .45);
     ctx.scale(1 + zoom, 1 + zoom);
-    art.backdrop(ctx, state.encounter.area, w, h, time, planning, reduced, state.wave, framing ? framing.horizon : undefined);
+    art.backdrop(ctx, state.encounter.area, w, h, time, planning, reduced, state.wave, framing ? framing.horizon : undefined, courseEnd ? offset / courseEnd : undefined);
     const planes: { z: number; paint(): void }[] = [];
     const shadow = (p: Point, size: number) => ellipse(ctx, p.x, p.y, size * .42, size * .086, '#090a1aaa');
     if (planning) {
@@ -170,12 +184,12 @@ export function createStage(canvas: HTMLCanvasElement, footer?: HTMLElement) {
       });
     }
     for (const [id, actor] of actors) {
-      const { enemy: e, hit, born, fallen } = actor;
+      const { enemy: e, hit, born, fallen, facing } = actor;
       const dead = fallen <= now;
       if (now - fallen >= .38 || (!dead && state.phase === 'planning')) { actors.delete(id); continue; }
       const closest = state.rows.reduce((nearest, r, index) => Math.abs(e.y - r.position.y)
         < Math.abs(e.y - state.rows[nearest].position.y) ? index : nearest, 0);
-      const p = foeMotion(e, project(e, id), anchors[closest], now, k);
+      const p = foeMotion(e, project(e, id), anchors[closest], now, k, facing);
       const age = now - born;
       const boss = e.kind === 'jailer';
       const size = heights[e.kind] * k * (.88 + e.y * .22);
@@ -187,11 +201,12 @@ export function createStage(canvas: HTMLCanvasElement, footer?: HTMLElement) {
       const hurt = ageHit >= 0 && ageHit < (electric ? .235 : .145);
       if (ageHit >= 0 && ageHit < .29 && !boss && !reduced) {
         const push = impact?.cardId === 'hook' ? -7 : impact?.cardId === 'water' ? 16 : impact?.chain === 3 ? 19 : 6;
-        p.x += Math.round(k * Math.sin(Math.PI * (ageHit / .29) ** .62) * push);
+        const direction = impact ? Math.sign(impact.to.x - impact.from.x) || 1 : -facing;
+        p.x += Math.round(k * Math.sin(Math.PI * (ageHit / .29) ** .62) * push * direction);
         if (electric && hurt) p.x += Math.round(Math.cos(ageHit * 140) * k * 3);
       }
       const striking = e.action === 'attack';
-      p.x += Math.round((reduced ? 0 : Math.max(0, 1 - age * 4) ** 2 * .045 * span));
+      p.x -= facing * Math.round(reduced ? 0 : Math.max(0, 1 - age * 4) ** 2 * .045 * span);
       planes.push({ z: p.y, paint() {
         ctx.save();
         if (dead) ctx.globalAlpha = Math.max(.05, 1 - (now - fallen) / .38);
@@ -201,7 +216,7 @@ export function createStage(canvas: HTMLCanvasElement, footer?: HTMLElement) {
           : e.action === 'advance' || e.action === 'charge' ? 'walk' : e.action === 'ready' && e.actionUntil > now ? 'windup' : 'idle';
         const timer = dead ? now - fallen : knocked ? .16 : hurt ? now - hit : e.telegraph && danger
           ? Math.min(.73, (now - danger.time) * .44) : striking ? Math.max(0, .48 + now - e.actionUntil) : time + e.id;
-        art.foe(ctx, e.kind, p, size, pose, timer);
+        art.foe(ctx, e.kind, p, size, pose, timer, facing);
         if (hurt && !muted) light(ctx, { x: p.x, y: p.y - size * .47 }, size * .52, electric ? '#8bdcff' : '#ffae73', electric ? .55 : .32);
         if (!dead && !boss && (e.hp < e.maxHp || e.kind === 'shield' || e.kind === 'charger')) {
           const x = Math.round(p.x - size * .27), y = Math.round(p.y + 1);
@@ -225,7 +240,7 @@ export function createStage(canvas: HTMLCanvasElement, footer?: HTMLElement) {
       const pose = hurt && m.action === 'idle' ? 'hit' : m.action;
       planes.push({ z: p.y, paint() {
         shadow(p, size);
-        const pos = { x: p.x - (hurt && !reduced ? k * 8 : 0), y: p.y - m.lift };
+        const pos = { x: p.x - (hurt && !reduced ? (m.facing ?? 1) * k * 8 : 0), y: p.y - m.lift };
         if (pose === 'run' && !party && !muted) {
           const sign = pos.x > anchors[row].x ? -1 : 1;
           for (let i = 0; i < 4; i++) {
@@ -237,7 +252,7 @@ export function createStage(canvas: HTMLCanvasElement, footer?: HTMLElement) {
         const member = party?.members[row];
         const down = member?.hp === 0;
         if (down) ctx.globalAlpha = .38;
-        art.ally(ctx, id, pos, size, pose, planning ? time : m.age, !!party && pose === 'run' && !reduced);
+        art.ally(ctx, id, pos, size, pose, planning ? time : m.age, !!party && pose === 'run' && !reduced, m.facing);
         ctx.globalAlpha = 1;
         if (member && !down) {
           const width = size * .63, x = p.x - width * .5;
@@ -273,8 +288,10 @@ export function createStage(canvas: HTMLCanvasElement, footer?: HTMLElement) {
       if (lift < 0) continue;
       const min = 12 / camera.scale;
       const size = Math.round(Math.max(min, Math.min(pop.high ? criticalSize : damageSize, (pop.high ? 24 : 18) * k)));
-      const atBoss = boss && Math.abs(pop.x - project(boss, boss.id).x) < k * 72;
-      const x = Math.max(50, Math.min(w - 50, pop.x + (atBoss ? 83 : 0) * k + (pop.lane - 1.5) * k * 8));
+      const screenX = pop.x - shift;
+      if (courseEnd && (screenX < railRight / camera.scale || screenX > w)) continue;
+      const atBoss = boss && Math.abs(screenX - project(boss, boss.id).x) < k * 72;
+      const x = Math.max(50, Math.min(w - 50, screenX + (atBoss ? 83 : 0) * k + (pop.lane - 1.5) * k * 8));
       let y = pop.y - k * ((atBoss ? 97 : 69) + lift * 42);
       for (let attempt = 0; attempt < 3; attempt++) {
         if (!labels.some(p => Math.abs(x - p.x) < size * 2.4 && Math.abs(y - p.y) < size * 1.1)) break;
@@ -289,7 +306,7 @@ export function createStage(canvas: HTMLCanvasElement, footer?: HTMLElement) {
       ctx.strokeText(pop.value, x, y); ctx.fillText(pop.value, x, y);
     }
     ctx.globalAlpha = 1;
-    if (boss?.telegraph && danger) warning(g, danger, boss, now);
+    if (boss?.telegraph && danger) warning(g, danger, boss, now, actors.get(boss.id)?.facing ?? -1);
     ctx.restore();
   }
 

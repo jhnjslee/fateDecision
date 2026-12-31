@@ -79,15 +79,17 @@ export function createEffects() {
   const images = new Map<Fx, HTMLImageElement>();
   for (const key of Object.keys(atlas) as Fx[]) images.set(key, sprite(files['../assets/breakout/fx/' + key + '.png']));
 
-  function fx(ctx: Pen, name: Fx, phase: number, p: Point, k: number) {
+  function fx(ctx: Pen, name: Fx, phase: number, p: Point, k: number, mirror = false) {
     const image = images.get(name);
     if (!image?.naturalWidth || phase < 0 || phase >= 1) return;
     const [w, h, columns, count, x, y] = atlas[name];
     const index = Math.floor(phase * count);
-    if (name === 'lightning') { ctx.save(); ctx.globalCompositeOperation = 'screen'; }
+    if (mirror || name === 'lightning') ctx.save();
+    if (name === 'lightning') ctx.globalCompositeOperation = 'screen';
+    if (mirror) { ctx.translate(Math.round(p.x), 0); ctx.scale(-1, 1); }
     ctx.drawImage(image, index % columns * w, Math.floor(index / columns) * h, w, h,
-      Math.round(p.x - x * k), Math.round(p.y - y * k), Math.round(w * k), Math.round(h * k));
-    if (name === 'lightning') ctx.restore();
+      Math.round((mirror ? 0 : p.x) - x * k), Math.round(p.y - y * k), Math.round(w * k), Math.round(h * k));
+    if (mirror || name === 'lightning') ctx.restore();
   }
 
   function windup(g: Projection, cast: Cast, age: number) {
@@ -99,6 +101,7 @@ export function createEffects() {
     const local = id === 'ward' || id === 'remedy';
     const to = local ? g.crew(cast.row) : g.project(cast.to, cast.targetIds[0]);
     const chest = above(to, k * 30);
+    const mirror = cast.to.x < cast.from.x;
     const size = (strong ? 1.4 : 1) * k;
     const radius = (1.8 - elapsed) * size * 46;
     ellipse(ctx, to.x, to.y, radius, radius * .24, color + '15', color + 'cc', Math.max(1, size * 1.7));
@@ -116,7 +119,7 @@ export function createEffects() {
       const tail = path(from, chest, Math.max(0, elapsed - .15), (id === 'cannon' ? 20 : 100) * k);
       streak(ctx, tail, p, color, k * 3);
       ellipse(ctx, p.x, p.y, size * 6, size * 6, '#211829', color);
-      if (id === 'cannon') fx(ctx, 'muzzle', elapsed * .85, above(from, -34 * k), size);
+      if (id === 'cannon') fx(ctx, 'muzzle', elapsed * .85, above(from, -34 * k), size, mirror);
     } else if (id === 'hook') {
       pull(ctx, from, path(from, chest, elapsed), size);
     } else if (id === 'anchor') {
@@ -129,7 +132,7 @@ export function createEffects() {
       fx(ctx, 'lightning', elapsed * .28, to, size * 1.45);
     } else if (id === 'water' || id === 'mist') {
       const wave = path(g.crew(cast.row), to, elapsed);
-      fx(ctx, id, .08 + elapsed * .27, wave, size * .9);
+      fx(ctx, id, .08 + elapsed * .27, wave, size * .9, mirror);
     } else if (!local && id !== 'slash') {
       const origin = from;
       const pos = path(origin, chest, elapsed);
@@ -143,6 +146,7 @@ export function createEffects() {
     const from = above(crew(event.row), k * 54);
     const to = id === 'ward' || id === 'remedy' ? crew(event.row) : project(event.to, id === 'shot' ? undefined : event.targetIds[0]);
     const chest = above(to, k * 32);
+    const mirror = event.to.x < event.from.x, direction = mirror ? -1 : 1;
     const strong = event.chain === 3;
     const amp = strong ? 1.33 : event.synergy ? 1.12 : .91;
     const scale = k * amp * (muted ? .83 : 1);
@@ -163,21 +167,22 @@ export function createEffects() {
         if (t < 0 || t > 1) continue;
         const spot = project(hit, hit.enemyId);
         ellipse(ctx, spot.x, spot.y, k * (22 + t * 46), k * (6 + t * 11), '#c51f581f', '#ff97b3', k);
-        fx(ctx, 'slash', t, { x: spot.x, y: spot.y - 22 * k }, k * 1.33);
+        fx(ctx, 'slash', t, { x: spot.x, y: spot.y - 22 * k }, k * 1.33, hit.x < event.from.x);
       }
+      ctx.restore();
       return;
     }
     if (event.visualCombo === 'diagonal') {
       for (const hit of event.hits) {
         const spot = project(hit, hit.enemyId);
-        fx(ctx, 'slash', age / .46, { x: spot.x, y: spot.y - 27 * k }, k * 1.27);
+        fx(ctx, 'slash', age / .46, { x: spot.x, y: spot.y - 27 * k }, k * 1.27, hit.x < event.from.x);
       }
     }
     switch (id) {
       case 'slash': {
-        const origin = { x: to.x - 42 * scale, y: to.y + 6 * scale };
-        fx(ctx, 'slash', .13 + age / .39, origin, 1.54 * scale);
-        if (age < .13) streak(ctx, { x: to.x - 57 * scale, y: to.y + 3 }, { x: to.x + 48 * scale, y: to.y - 73 * scale }, color, k * 3);
+        const origin = { x: to.x - direction * 42 * scale, y: to.y + 6 * scale };
+        fx(ctx, 'slash', .13 + age / .39, origin, 1.54 * scale, mirror);
+        if (age < .13) streak(ctx, { x: to.x - direction * 57 * scale, y: to.y + 3 }, { x: to.x + direction * 48 * scale, y: to.y - 73 * scale }, color, k * 3);
         break;
       }
       case 'powder':
@@ -194,7 +199,7 @@ export function createEffects() {
         break;
       case 'shot':
       case 'grapeshot':
-        fx(ctx, 'muzzle', age / .24, above(from, -35 * k), scale);
+        fx(ctx, 'muzzle', age / .24, above(from, -35 * k), scale, mirror);
         if (age < .18) {
           ctx.globalAlpha *= 1 - age / .18;
           if (id === 'shot') {
@@ -205,7 +210,7 @@ export function createEffects() {
         }
         break;
       case 'water':
-        fx(ctx, 'water', .31 + age / .77, { x: to.x + (age - .15) * 90 * k, y: to.y }, scale * 1.4);
+        fx(ctx, 'water', .31 + age / .77, { x: to.x + direction * (age - .15) * 90 * k, y: to.y }, scale * 1.4, mirror);
         break;
       case 'mist': fx(ctx, 'mist', age / .68, to, scale * 1.66); break;
       case 'poison': fx(ctx, 'poison', .06 + age / .72, to, scale * 1.46); break;

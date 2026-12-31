@@ -51,7 +51,7 @@ export const enemies: Record<EnemyKind, { name: string; hp: number; damage: numb
 };
 
 export type Group = readonly [kind: EnemyKind, count: number];
-interface Wave { at: number; groups: readonly Group[] }
+interface Wave { at: number; groups: readonly Group[]; rear?: EnemyKind }
 export interface Stage {
   id: string; name: string; area: Area; duration: number;
   waves: readonly Wave[]; rewards: readonly [SkillId, SkillId, SkillId]; recruit?: CrewId;
@@ -67,7 +67,7 @@ export const stages: readonly Stage[] = [
   ] },
   { id: 'courtyard', name: '안뜰', area: 'courtyard', duration: 74, rewards: ['slash', 'water', 'cannon'], recruit: 'wanderer', waves: [
     { at: 0, groups: [['shield', 1], ['guard', 4]] }, { at: 13, groups: [['charger', 2], ['archer', 1]] },
-    { at: 31, groups: [['prisoner', 1], ['archer', 2]] }, { at: 51, groups: [['shield', 3], ['guard', 2]] },
+    { at: 31, groups: [['prisoner', 1], ['archer', 2]] }, { at: 51, groups: [['shield', 3], ['guard', 2]], rear: 'guard' },
   ] },
   { id: 'gate', name: '성문 경비대', area: 'gate', duration: 79, rewards: ['slash', 'anchor', 'cannon'], recruit: 'giant', waves: [
     { at: 0, groups: [['shield', 2], ['guard', 3]] }, { at: 18, groups: [['charger', 2], ['archer', 1]] },

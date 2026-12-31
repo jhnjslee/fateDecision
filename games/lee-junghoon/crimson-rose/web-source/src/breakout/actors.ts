@@ -85,13 +85,19 @@ export function actorArt() {
     return prepared;
   }
 
-  const paint = (ctx: CanvasRenderingContext2D, id: Actor, index: PoseIndex, p: Point, height: number) => {
+  const paint = (ctx: CanvasRenderingContext2D, id: Actor, index: PoseIndex, p: Point, height: number, mirror = false) => {
     const sprite = prepare(id, index);
     if (!sprite) return;
     const { frame, dx, dy, density } = sprite;
     const k = height / density;
-    ctx.drawImage(frame, Math.round(p.x + dx * k), Math.round(p.y + dy * k),
+    if (mirror) {
+      ctx.save();
+      ctx.translate(Math.round(p.x), 0);
+      ctx.scale(-1, 1);
+    }
+    ctx.drawImage(frame, Math.round((mirror ? 0 : p.x) + dx * k), Math.round(p.y + dy * k),
       Math.round(frame.width * k), Math.round(frame.height * k));
+    if (mirror) ctx.restore();
   };
   return Object.assign(paint, { ready: () => Promise.all([...images.values()].map(image => image.decode())) });
 }

@@ -167,7 +167,7 @@ test('unclaimed result survives reload and settling removes the pending reward',
   const { fightFor, readSession, restoreResult } = await vite.ssrLoadModule('/src/game/grid-combat/session.ts');
   const state = newCampaign();
   assert.ok(replaceGrid(state, 'captain', ['slash','shot','ward','powder','remedy','anchor','cannon','slash',null]));
-  const pendingReward = { stage: 0, timing: timingDefaults, keepDrops: false, marching: true };
+  const pendingReward = { stage: 0, timing: timingDefaults, keepDrops: false, marching: true, continuous: true };
   const fight = fightFor(state, 0, timingDefaults);
   advance(fight, 100);
   const loaded = readSession(JSON.stringify({ ...state, pendingReward }));
@@ -246,7 +246,7 @@ test('fatigue survives a reload, affects starting HP only, and is charged once o
   const state = newCampaign();
   state.unlocked.push('diva');
   state.fatigue = { captain: 90, diva: 55 };
-  const pendingReward = { stage: 0, timing: timingDefaults, keepDrops: false, marching: true };
+  const pendingReward = { stage: 0, timing: timingDefaults, keepDrops: false, marching: true, continuous: true };
   const before = fightFor(state, 0, timingDefaults);
   assert.equal(before.units[0].hp, 148);
   assert.equal(before.units[0].maxHp, 180);
@@ -291,4 +291,59 @@ test('the developer campaign opens all stages, recipes and cards on a separate s
   assert.equal(availableStages(normal), 1);
   assert.equal(normal.copies.slash, 2);
   assert.equal(normal.journal.bloom, undefined);
+});
+
+test('clearing a wave spawns the next pack on the same step while the card clock stays fixed', () => {
+  const stage = { ...stages[0], waves: [{ at: 0, groups: [['guard', 1]] }, { at: 40, groups: [['guard', 2]] }] };
+  const fight = rig(emptyGrid(), { stage, continuous: true });
+  advance(fight, 0);
+  fight.foes[0].hp = 1;
+  fight.units[0].x = .63;
+  fight.foes[0].x = .68;
+  let last = 0;
+  for (let i = 0; i < 120; i++) {
+    advance(fight, .05);
+    assert.ok(fight.units[0].x >= last);
+    assert.ok(fight.foes.length || fight.outcome);
+    last = fight.units[0].x;
+  }
+  const firstKill = fight.log.find(event => event.type === 'skill' && event.hits.some(hit => hit.defeated));
+  const nextWave = fight.log.filter(event => event.type === 'wave').at(1);
+  assert.equal(nextWave.time, firstKill.time);
+  assert.ok(nextWave.time < 40);
+  assert.deepEqual(fight.log.filter(event => event.type === 'slot').slice(0, 3).map(event => event.time), [0, 2, 4]);
+  assert.ok(fight.units[0].x > .81);
+});
+
+test('a rear reinforcement enters behind the crew, pursues to the right and is struck while facing left', () => {
+  const stage = { ...stages[2], waves: [
+    { at: 0, groups: [['guard', 1]] },
+    { at: 50, groups: [['guard', 2]], rear: 'guard' },
+  ] };
+  const fight = rig(emptyGrid(), { stage, continuous: true });
+  advance(fight, 0);
+  fight.foes[0].hp = 1;
+  fight.foes[0].x = .4;
+  while (fight.wave < 2 && fight.time < 5) advance(fight, .05);
+  const unit = fight.units[0];
+  const flanker = fight.foes.find(foe => foe.x < unit.x);
+  assert.ok(flanker);
+  const entry = flanker.x;
+  advance(fight, .1);
+  assert.ok(flanker.x > entry);
+  assert.equal(flanker.facing, 1);
+  assert.equal(unit.facing, -1);
+  for (let i = 0; i < 80 && (unit.skills.basic?.uses ?? 0) < 2; i++) advance(fight, .05);
+  assert.ok(fight.log.some(event => event.type === 'skill' && event.hits.some(hit => hit.enemyId === flanker.id)));
+});
+
+test('previous marching saves with a pending result keep their original timed waves', async () => {
+  const { fightFor, readSession, restoreResult } = await vite.ssrLoadModule('/src/game/grid-combat/session.ts');
+  const state = newCampaign();
+  replaceGrid(state, 'captain', ['slash','shot','ward','powder','remedy','anchor','cannon','slash',null]);
+  const old = fightFor(state, 0, timingDefaults, true, false);
+  advance(old, 100);
+  const pendingReward = { stage: 0, timing: timingDefaults, keepDrops: false, marching: true };
+  const loaded = readSession(JSON.stringify({ ...state, pendingReward }));
+  assert.deepEqual(restoreResult(loaded.campaign, loaded.pending).log, old.log);
 });

@@ -149,8 +149,11 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
     selectedReward = null; skillActions.clear();
     combo = interrupt = undefined; dropUntil = -1;
     content.innerHTML = `<section class="gp-fight">
-      <header class="gp-header"><div><small id="gp-wave"></small><h1>${fight.stage.name}</h1></div>
-        <span id="gp-clock"></span><nav aria-label="전투 조작">${button('speed', '×1', 'aria-label="배속 1배"')}
+      <aside class="gp-battle-rail" aria-label="스테이지와 선원">
+        <div class="gp-stage-name"><small id="gp-wave"></small><h1>${fight.stage.name}</h1></div>
+        <div class="gp-fighters">${fight.units.map(unit => `<button type="button" class="gp-fighter" data-gp="inspect" data-crew="${unit.id}" aria-label="${CREW[unit.id].name} 카드판 보기"></button>`).join('')}</div>
+      </aside>
+      <header class="gp-header"><span id="gp-clock"></span><nav aria-label="전투 조작">${button('speed', '×1', 'aria-label="배속 1배"')}
           ${button('pause', 'Ⅱ', 'aria-label="일시정지" title="일시정지" aria-pressed="false"')}</nav></header>
       <div class="gp-arena"><canvas aria-label="자동 전투 전장"></canvas>
         <div class="gp-notices">
@@ -160,8 +163,8 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
           <div class="gp-signal" id="gp-combo"></div>
           <div class="gp-signal" id="gp-drop"></div>
         </div></div>
-      <footer class="gp-fighters">${fight.units.map(unit => `<button type="button" class="gp-fighter" data-gp="inspect" data-crew="${unit.id}" aria-label="${CREW[unit.id].name} 카드판 보기"></button>`).join('')}</footer></section>`;
-    renderer = createStage(content.querySelector('canvas')!, content.querySelector<HTMLElement>('.gp-fighters')!);
+    </section>`;
+    renderer = createStage(content.querySelector('canvas')!, content.querySelector<HTMLElement>('.gp-battle-rail')!);
     void renderer.ready(fight.stage.area).catch(() => {});
     root.scrollTop = 0; controls.sync(); cue('ready'); raf = requestAnimationFrame(frame);
   }
@@ -192,7 +195,8 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
     if (!active || phase !== 'fight' || !fight || !renderer) return;
     const dt = last ? Math.min(.12, (now - last) / 1000) : 0;
     last = now;
-    const events = paused || document.hidden || dialog.open ? [] : advance(fight, dt * speed);
+    const playing = !paused && !document.hidden && !dialog.open;
+    const events = playing ? advance(fight, dt * speed) : [];
     trackActions(skillActions, events);
     for (const event of events) {
       if (event.type === 'skill' && event.recipe) {
@@ -203,7 +207,7 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
       else if (event.type === 'skill' && event.id !== 'basic' && event.hits.length) cue(event.id === 'slash' ? 'saberWind' : event.id === 'shot' ? 'pistol' : 'blast');
     }
     const { state, party } = scene(fight, stageIndex);
-    renderer.draw(state, renderEvents(fight, events), fight.time, dt, controls.reduced(), Math.max(0, fight.carry), party);
+    renderer.draw(state, renderEvents(fight, events), fight.time, playing ? dt : 0, controls.reduced(), Math.max(0, fight.carry), party);
     if (events.length || fight.time - shownAt >= .1 || shownAt < 0) {
       shownAt = fight.time; renderHud(fight);
     }
@@ -211,7 +215,7 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
       dialog.close(); renderer.dispose(); renderer = undefined;
       phase = 'result';
       if (!trial) {
-        pendingReward = { stage: stageIndex, timing: { ...timing }, keepDrops, marching: true };
+        pendingReward = { stage: stageIndex, timing: { ...timing }, keepDrops, marching: true, continuous: true };
         save();
       }
       cue(fight.outcome === 'win' ? 'waveEnd' : 'loss');
@@ -228,6 +232,17 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
     controls.sync(); refresh();
   }
 
+  function setPaused(value: boolean) {
+    paused = value;
+    const toggle = content.querySelector<HTMLButtonElement>('[data-gp="pause"]');
+    if (!toggle) return;
+    toggle.textContent = paused ? '▶' : 'Ⅱ';
+    toggle.title = paused ? '전투 계속' : '일시정지';
+    toggle.setAttribute('aria-label', toggle.title);
+    toggle.setAttribute('aria-pressed', String(paused));
+    controls.sync();
+  }
+
   function action(node: HTMLButtonElement) {
     const name = node.dataset.gp, id = node.dataset.card, recipe = node.dataset.recipe as RecipeId;
     if (name === 'close') { dialog.close(); controls.sync(); return; }
@@ -238,14 +253,7 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
         node.textContent = '×' + speed;
         node.setAttribute('aria-label', `배속 ${speed}배`);
       }
-      if (name === 'pause') {
-        paused = !paused;
-        node.textContent = paused ? '▶' : 'Ⅱ';
-        node.title = paused ? '전투 계속' : '일시정지';
-        node.setAttribute('aria-label', node.title);
-        node.setAttribute('aria-pressed', String(paused));
-        controls.sync();
-      }
+      if (name === 'pause') setPaused(!paused);
       if (name === 'inspect' && fight) {
         const unit = fight.units.find(unit => unit.id === node.dataset.crew);
         if (unit) modal(CREW[unit.id].name, gridView(fight.boards[unit.id], data, fight.timing, unit.index, undefined, undefined, true));
@@ -440,7 +448,7 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
   dialog.addEventListener('close', () => { draft = undefined; controls.sync(); });
   document.addEventListener('visibilitychange', () => {
     if (active && phase === 'fight' && document.hidden) {
-      paused = true; content.querySelector('[data-gp="pause"]')!.textContent = '전투 계속'; controls.sync();
+      setPaused(true);
     }
   });
 

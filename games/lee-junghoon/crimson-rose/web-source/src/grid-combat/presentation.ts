@@ -1,6 +1,7 @@
 import type { BreakoutEvent, BreakoutSnapshot, CrewId, EnemySnapshot } from '../game/breakout';
 import { crewStats, type Stage } from '../game/grid-combat/catalog';
 import { STEP, type CombatEvent, type Fight } from '../game/grid-combat/combat';
+import { waveOrigin } from '../game/grid-combat/march';
 import type { StageParty } from '../breakout/stage';
 
 export function scene(fight: Fight, stageNumber: number): { state: BreakoutSnapshot; party: StageParty } {
@@ -14,11 +15,15 @@ export function scene(fight: Fight, stageNumber: number): { state: BreakoutSnaps
     telegraph: foe.warning ? { endsAt: foe.warning.until, remaining: 1, maximum: 1 } : null,
   }));
   const progress = Math.min(1, Math.max(0, fight.carry / STEP));
-  const party: StageParty = { members: fight.units.map(unit => ({
-    hp: unit.hp, maxHp: unit.maxHp, shield: unit.shield, walking: unit.walking,
-    point: { x: unit.previous.x + (unit.x - unit.previous.x) * progress,
-      y: unit.previous.y + (unit.y - unit.previous.y) * progress },
-  })) };
+  const party: StageParty = {
+    courseEnd: fight.continuous ? waveOrigin(fight.stage.waves.length - 1) + .31 : undefined,
+    foeFacings: new Map(fight.foes.map(foe => [foe.id, foe.facing])),
+    members: fight.units.map(unit => ({
+      hp: unit.hp, maxHp: unit.maxHp, shield: unit.shield, walking: unit.walking, facing: unit.facing,
+      point: { x: unit.previous.x + (unit.x - unit.previous.x) * progress,
+        y: unit.previous.y + (unit.y - unit.previous.y) * progress },
+    })),
+  };
   const state: BreakoutSnapshot = {
     phase: 'battle', seed: 0, wave: stageNumber + 1, encounter: {
       id: 'entrance', name: fight.stage.name, area: fight.stage.area, minSeconds: 0, timeLimit: fight.stage.duration,

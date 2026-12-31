@@ -31,23 +31,42 @@ export function projectField(view: Viewport, point: Point): Point {
   return { x: left + span * (.27 + .562 * point.x), y: h * (.585 + .346 * point.y) };
 }
 
-export function marchFraming(view: Viewport, footerTop: number) {
+interface MarchCourse {
+  offset: number;
+  railRight: number;
+}
+
+export function followMarch(offset: number, units: readonly { hp: number; point: Point }[], delta: number) {
+  const positions = units.filter(unit => unit.hp > 0).map(unit => unit.point.x);
+  if (!positions.length) return offset;
+  const lead = Math.max(...positions), rear = Math.min(...positions);
+  const target = .72 * lead + .28 * rear - .5;
+  return offset + Math.max(0, target - offset) * (1 - Math.exp(-delta * 6));
+}
+
+export function marchFraming(view: Viewport, footerTop: number, course?: MarchCourse) {
   const { w, h, span, left, scale } = view;
   const bottom = Math.min(h * .93, footerTop / scale - 15 / scale);
   const horizon = Math.min(w < h ? .44 : .48, bottom / h - .24);
   const top = h * (horizon + .065);
-  const size = Math.min(2.22, span / 810, (bottom - top) / 130);
+  const start = course ? Math.min(.43, Math.max(.14, (course.railRight / scale - left) / span + .055)) : .10;
+  const across = course ? .93 - start : .81;
+  const size = Math.min(2.22, span / (course ? 950 : 810), (bottom - top) / 130);
+  const shift = (course?.offset ?? 0) * across * span;
   return {
-    horizon, size,
-    bounds: { minX: left + span * .075, maxX: left + span * .965, top, bottom },
+    horizon, size, shift,
+    bounds: {
+      minX: left + span * (course ? start - .035 : .075) + shift,
+      maxX: left + span * .965 + shift, top, bottom, open: !!course,
+    },
     project: (_view: Viewport, point: Point): Point => ({
-      x: left + span * (.10 + .81 * point.x + .14 * (point.y - .5)),
+      x: left + span * (start + across * point.x + .14 * (point.y - .5)),
       y: top + (bottom - top) * point.y,
     }),
   };
 }
 
-type Placement = Point & { id: number; scale: number; kind: EnemyKind };
+type Placement = Point & { id: number; scale: number; kind: EnemyKind; originX: number };
 // Overlapping hit circles are legal in the simulation. Separate feet in the
 // presentation only, then use those same anchors for bars, blades and effects.
 export function distribute(enemies: readonly EnemySnapshot[], view: Viewport, k: number, project = projectField, bounds?: ReturnType<typeof marchFraming>['bounds']) {
@@ -55,7 +74,7 @@ export function distribute(enemies: readonly EnemySnapshot[], view: Viewport, k:
   const points: Placement[] = enemies.map(e => {
     const p = project(view, e);
     const scale = heights[e.kind] * k * (.88 + e.y * .22);
-    return { id: e.id, kind: e.kind, x: p.x, y: p.y, scale };
+    return { id: e.id, kind: e.kind, x: p.x, y: p.y, scale, originX: p.x };
   });
   for (let round = 0; round < 9; ++round) {
     for (let i = 0; i < points.length; i++) {
@@ -74,7 +93,11 @@ export function distribute(enemies: readonly EnemySnapshot[], view: Viewport, k:
       }
     }
     for (const p of points) {
-      p.x = Math.max(bounds?.minX ?? left + span * .387, Math.min((bounds?.maxX ?? left + span * .94) - p.scale * .19, p.x));
+      const min = bounds?.minX ?? left + span * .387;
+      const max = (bounds?.maxX ?? left + span * .94) - p.scale * .19;
+      // Enemies outside the travelling camera may enter the screen on their own.
+      p.x = Math.max(bounds?.open ? Math.min(min, p.originX) : min,
+        Math.min(bounds?.open ? Math.max(max, p.originX) : max, p.x));
       p.y = Math.max(bounds?.top ?? h * .605, Math.min(bounds?.bottom ?? h * .923, p.y));
     }
   }

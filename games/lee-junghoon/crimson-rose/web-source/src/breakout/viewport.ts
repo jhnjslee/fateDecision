@@ -39,9 +39,11 @@ export function cameraFrame(width: number, height: number, planning: boolean, dp
   return { w, h, scale, span, left: (w - span) / 2, pixelWidth, pixelHeight };
 }
 
-export function backdropFrame(w: number, h: number, imageW: number, imageH: number, floor: number, horizon: number) {
+export function backdropFrame(w: number, h: number, imageW: number, imageH: number, floor: number, horizon: number, progress?: number) {
   // One uniform transform anchored where the wall meets the ground.
-  const scale = Math.max(w / imageW, h * horizon / (imageH * floor), h * (1 - horizon) / (imageH * (1 - floor)));
+  const panorama = progress === undefined ? w : w + Math.min(w * .38, h * .56);
+  const scale = Math.max(panorama / imageW, h * horizon / (imageH * floor), h * (1 - horizon) / (imageH * (1 - floor)));
   const width = imageW * scale, height = imageH * scale;
-  return { x: (w - width) * .5, y: h * horizon - height * floor, width, height };
+  const crop = progress === undefined ? .5 : .16 + .68 * clamp(0, progress, 1);
+  return { x: (w - width) * crop, y: h * horizon - height * floor, width, height };
 }

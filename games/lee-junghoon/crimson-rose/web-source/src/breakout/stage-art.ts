@@ -52,15 +52,15 @@ export function createArt() {
 
   // Register the horizon and lights against each original panorama. No separate
   // vertical scaling of architecture, floor, or reflections at any aspect ratio.
-  function backdrop(ctx: Pen, area: Area, w: number, h: number, time: number, planning: boolean, reduced: boolean, wave: number, horizon = planning ? .54 : .56) {
+  function backdrop(ctx: Pen, area: Area, w: number, h: number, time: number, planning: boolean, reduced: boolean, wave: number, horizon = planning ? .54 : .56, progress?: number) {
     const scene = scenery[area];
     const image = backdrops[area] ??= sprite(scene.url);
     const t = reduced ? 0 : time;
     ctx.fillStyle = '#0b1222';
     ctx.fillRect(0, 0, w, h);
     if (!image.naturalWidth) return;
-    const { width, height, x, y } = backdropFrame(w, h, image.naturalWidth, image.naturalHeight, scene.floor, horizon);
-    const shift = Math.max(0, -x) * (wave === 2 ? .34 : wave === 4 ? -.16 : 0);
+    const { width, height, x, y } = backdropFrame(w, h, image.naturalWidth, image.naturalHeight, scene.floor, horizon, progress);
+    const shift = progress === undefined ? Math.max(0, -x) * (wave === 2 ? .34 : wave === 4 ? -.16 : 0) : 0;
     const edge = Math.floor(x + shift);
     ctx.drawImage(image, edge, Math.floor(y), Math.ceil(width) + 1, Math.ceil(height) + 1);
     const shade = ctx.createLinearGradient(0, 0, 0, h);
@@ -99,18 +99,18 @@ export function createArt() {
   }
 
   function ally(ctx: Pen, crew: CrewId, p: Point, size: number,
-    motion: 'idle' | 'run' | 'windup' | 'attack' | 'cast' | 'hit' | 'down', age: number, stride = false) {
+    motion: 'idle' | 'run' | 'windup' | 'attack' | 'cast' | 'hit' | 'down', age: number, stride = false, facing: -1 | 1 = 1) {
     const index = motion === 'idle' || stride && Math.floor(age * 8) % 2 === 0 ? 0 : motion === 'run' || motion === 'down' ? 1
       : motion === 'windup' || motion === 'hit' ? 2 : 3;
     const breath = motion === 'idle' ? Math.sin(age * 3 + size) * .009 : 0;
-    paint(ctx, crew, index, p, size * (1 + breath));
+    paint(ctx, crew, index, p, size * (1 + breath), facing === -1);
   }
 
-  function foe(ctx: Pen, kind: EnemyKind, p: Point, size: number, pose: Pose, age: number) {
+  function foe(ctx: Pen, kind: EnemyKind, p: Point, size: number, pose: Pose, age: number, facing: -1 | 1 = -1) {
     const walk = pose === 'walk' && kind !== 'jailer';
     const index = pose === 'death' || pose === 'hurt' ? 3 : pose === 'slash' ? 2
       : pose === 'windup' || (walk && Math.floor(age * 6) % 2 === 0) ? 1 : 0;
-    paint(ctx, kind, index, p, size * (walk ? 1 + .025 * Math.sin(age * Math.PI * 6) : 1));
+    paint(ctx, kind, index, p, size * (walk ? 1 + .025 * Math.sin(age * Math.PI * 6) : 1), facing === 1);
   }
 
   function ready(area: Area) {

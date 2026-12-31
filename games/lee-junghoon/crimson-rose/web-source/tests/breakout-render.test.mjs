@@ -8,7 +8,7 @@ const vite = await createServer({
 });
 after(() => vite.close());
 const { cameraFrame, layoutFor, backdropFrame } = await vite.ssrLoadModule('/src/breakout/viewport.ts');
-const { formation, distribute, marchFraming } = await vite.ssrLoadModule('/src/breakout/formation.ts');
+const { formation, distribute, followMarch, marchFraming } = await vite.ssrLoadModule('/src/breakout/formation.ts');
 const { actorMotion, hitStop, marchingActorMotion } = await vite.ssrLoadModule('/src/breakout/motion.ts');
 
 test('desktop composition and ground line survive pixel density and phone rotation', () => {
@@ -80,8 +80,40 @@ test('melee moves to contact and recovers, ranged stays behind, basic hits never
 
 test('marching swings keep the actor’s current feet after recovery', () => {
   const start = { x: 322, y: 625 }, advanced = { x: 594, y: 629 };
-  const cast = { type:'cast', row: 0, column:0, chain: 1, time: 1, endsAt: 1.13, cardId:'slash' };
+  const cast = { type:'cast', row: 0, column:0, chain: 1, time: 1, endsAt: 1.13, cardId:'slash',
+    from: { x: .4, y: .5 }, to: { x: .52, y: .5 } };
   assert.equal(marchingActorMotion(0, start, [], .9, true, false).action, 'run');
   assert.deepEqual(marchingActorMotion(0, start, [cast], 1.14, false, false).feet, start);
   assert.deepEqual(marchingActorMotion(0, advanced, [cast], 1.5, true, false).feet, advanced);
+});
+
+test('marching past the middle scrolls the panorama left, keeps world pivots and leaves the rail clear', () => {
+  const members = x => [{ hp: 100, point: { x, y: .5 } }];
+  assert.equal(followMarch(0, members(.49), .2), 0);
+  const offset = followMarch(0, members(1.4), .2);
+  assert.ok(offset > .5);
+  assert.equal(followMarch(offset, members(.6), .2), offset);
+  for (const [width, height, railRight] of [[1280, 720, 200], [844, 302, 166], [393, 680, 118]]) {
+    const view = cameraFrame(width, height, false);
+    const earlier = marchFraming(view, height, { offset: 0, railRight });
+    const later = marchFraming(view, height, { offset, railRight });
+    const p = { x: 1.4, y: .5 };
+    assert.deepEqual(earlier.project(view, p), later.project(view, p));
+    assert.ok((later.project(view, p).x - later.shift) * view.scale > railRight);
+    const picture = progress => backdropFrame(view.w, view.h, 1942, 809, 496 / 809, earlier.horizon, progress);
+    const start = picture(0), end = picture(1);
+    assert.ok(start.x > end.x);
+    assert.ok(end.x + end.width >= view.w);
+    assert.equal(start.width, end.width);
+    assert.ok(Math.abs(end.width / end.height - 1942 / 809) < 1e-6);
+  }
+});
+
+test('a rearward strike flips the crew pose around the same feet', () => {
+  const foot = {x:645,y:340};
+  const events = [{ type:'basic', row: 0, time:5, from:{x:1.1, y:.52}, to:{x:.96, y:.52} }];
+  const pose = marchingActorMotion(0, foot, events, 5.2, false, false);
+  assert.deepEqual(pose.feet, foot);
+  assert.equal(pose.facing, -1);
+  assert.equal(pose.action, 'attack');
 });

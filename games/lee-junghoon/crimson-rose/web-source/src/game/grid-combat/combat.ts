@@ -1,7 +1,7 @@
 import type { CrewId, EnemyKind, Point } from '../breakout';
 import { CREW } from '../breakout';
 import { rollCard } from './loot';
-import { inBasicReach, marchParty } from './march';
+import { facePoint, inBasicReach, marchParty, waveOrigin } from './march';
 import { bloomPeriod, combinations, recipes, skillName, slotTime, type Boards, type Formation, type Match, type RecipeId, type TimingOptions } from './board';
 import { cards, crewIds, crewStats, enemies, positionStats, rank, type Position, type SkillId, type Stage } from './catalog';
 
@@ -12,7 +12,7 @@ export const attackNames: Record<AttackPattern, string> = {
 };
 export interface SkillStats { uses: number; damage: number; healing: number; shield: number }
 export interface Unit extends Point {
-  lane: number; previous: Point; walking: boolean;
+  lane: number; previous: Point; walking: boolean; facing: -1 | 1;
   id: CrewId; index: number; position: Position; hp: number; maxHp: number; armor: number;
   power: number; damage: number; healing: number; received: number; blocked: number;
   shield: number; shieldUntil: number; downAt: number | null;
@@ -24,7 +24,7 @@ export interface Enemy extends Point {
   armor: number; nextAt: number; swinging: number; stunned: number;
   status: Partial<Record<Status, { until: number; next: number; source: CrewId; power: number }>>;
   warning: { until: number; target: CrewId; pattern: AttackPattern } | null;
-  attacksPrepared: number;
+  attacksPrepared: number; facing: -1 | 1;
 }
 export interface Hit extends Point { enemyId: number; damage: number; defeated: boolean }
 interface EventBase { time: number; text: string }
@@ -39,7 +39,7 @@ export type CombatEvent = EventBase & (
   | { type: 'tick'; status: 'bleed' | 'burn'; hits: Hit[] }
 );
 export interface FightInput {
-  stage: Stage; lootSeed?: number; marching?: boolean; boards: Boards; formation: Formation; timing: TimingOptions;
+  stage: Stage; lootSeed?: number; marching?: boolean; continuous?: boolean; boards: Boards; formation: Formation; timing: TimingOptions;
   levels: Partial<Record<SkillId, number>>; ranks: Partial<Record<CrewId, number>>;
   mastery: Partial<Record<RecipeId, number>>;
   fatigue?: Partial<Record<CrewId, number>>;
@@ -77,7 +77,7 @@ export function createFight(input: FightInput): Fight {
     const active = combinations(setup.boards[id], setup.timing.diagonal);
     const point = unitPoint(position);
     return {
-      ...point, lane: point.y, previous: point, walking: false,
+      ...point, lane: point.y, previous: point, walking: false, facing: 1,
       id, index, position, hp: startingHp, maxHp, armor: stats.armor * bonus.armor,
       power: stats.power * (1 + (level - 1) * GROWTH.crewPower), damage: 0, healing: 0, received: 0, blocked: 0,
       shield: 0, shieldUntil: 0, downAt: null, slot: null, nextSlot: 0,
@@ -92,16 +92,24 @@ export function createFight(input: FightInput): Fight {
   return { ...setup, settled: false, drops: [], time: 0, step: 0, carry: 0, wave: 0, kills: 0, serial: 0, units, foes: [], log: [], outcome: null, reason: null };
 }
 
-function spawn(fight: Fight) {
+function spawn(fight: Fight, advanceWave = false) {
   const pack = fight.stage.waves[fight.wave];
-  if (!pack || !castable(fight.time, pack.at)) return;
+  if (!pack || (!advanceWave && !castable(fight.time, pack.at))) return;
+  const origin = fight.continuous ? waveOrigin(fight.wave) : 0;
+  let rear = fight.continuous ? pack.rear : undefined;
+  const living = fight.units.filter(unit => unit.hp > 0).map(unit => unit.x);
+  const tail = Math.min(...living);
+  const entryEdge = fight.continuous && fight.wave > 0 ? Math.max(...living) + .57 : Infinity;
   let order = 0;
   for (const [kind, count] of pack.groups) {
     const stats = enemies[kind];
     for (let i = 0; i < count; i++, order++) {
-      const ranged = kind === 'archer';
+      const ranged = kind === 'archer', flank = kind === rear;
+      if (flank) rear = undefined;
+      const entry = origin + (ranged ? .93 : .89 + .026 * (order % 3));
+      const x = flank ? Math.max(.06, tail - .14) : Math.min(entry, entryEdge + .014 * (order % 3));
       fight.foes.push({
-        id: ++fight.serial, kind, x: ranged ? .93 : .89 + .026 * (order % 3),
+        id: ++fight.serial, kind, x, facing: flank ? 1 : -1,
         y: .22 + .275 * ((order + fight.wave) % 3), hp: stats.hp, maxHp: stats.hp, armor: stats.armor,
         nextAt: fight.time + (kind === 'charger' ? 2.5 : ranged ? 3.5 + i * .5 : kind === 'jailer' ? 6 : 2.2 + i * .25),
         swinging: 0, stunned: 0, status: {}, warning: null, attacksPrepared: 0,
@@ -129,6 +137,10 @@ function attackEnemy(fight: Fight, foe: Enemy, target: Unit, multiplier = 1) {
   target.hp -= damage;
   target.received += damage;
   foe.swinging = fight.time + .2;
+  if (fight.continuous) {
+    foe.facing = facePoint(foe.facing, foe, target);
+    target.facing = facePoint(target.facing, target, foe);
+  }
   emit(fight, { type: 'harm', text: `${enemies[foe.kind].name} → ${label(target)} ${damage}${absorbed ? ` (보호 ${absorbed})` : ''}`,
     enemy: foe.id, kind: foe.kind, target: target.id, from: { x: foe.x, y: foe.y }, damage, absorbed });
   if (!target.hp) {
@@ -143,7 +155,16 @@ function enemyTurn(fight: Fight, foe: Enemy) {
   const ranged = foe.kind === 'archer', heavy = foe.kind === 'charger' || foe.kind === 'jailer';
   const p = target;
   const marching = fight.marching !== false;
-  if (!ranged) {
+  if (fight.continuous) {
+    const aim = fight.units.find(unit => unit.id === foe.warning?.target && unit.hp > 0) ?? p;
+    foe.facing = facePoint(foe.facing, foe, aim);
+    const dx = p.x - foe.x, spacing = heavy ? .105 : .082;
+    if (!ranged || dx > .18) {
+      const move = Math.min(Math.max(0, Math.abs(dx) - spacing), STEP * (heavy ? .086 : .16));
+      foe.x += Math.sign(dx) * move;
+      foe.y += Math.sign(p.y - foe.y) * Math.min(Math.abs(p.y - foe.y), STEP * .13);
+    }
+  } else if (!ranged) {
     const limit = marching ? p.x + (heavy ? .105 : .082) : heavy ? .57 : .45;
     if (foe.x > limit) foe.x = Math.max(limit, foe.x - STEP * (heavy ? .086 : .16));
     foe.y += Math.sign(p.y - foe.y) * Math.min(Math.abs(p.y - foe.y), STEP * .13);
@@ -170,6 +191,7 @@ function enemyTurn(fight: Fight, foe: Enemy) {
     const victim = pattern === 'sweep' ? targetUnit(fight, foe, true) ?? target : target;
     foe.attacksPrepared++;
     foe.warning = { target: victim.id, until: foe.nextAt, pattern };
+    if (fight.continuous) foe.facing = facePoint(foe.facing, foe, victim);
     emit(fight, { type: 'warning', text: `${attackNames[pattern]} → ${label(victim)} 공격 예고`, enemy: foe.id,
       kind: foe.kind, target: victim.id, from: { x: foe.x, y: foe.y }, until: foe.nextAt });
   } else if ((marching ? Math.abs(foe.x - p.x) <= .109 && Math.abs(foe.y - p.y) < .16 : foe.x < .46)
@@ -241,13 +263,14 @@ function useSkill(fight: Fight, unit: Unit, id: SkillId | 'basic', slot?: number
     }
   } else {
     const alive = fight.foes.filter(foe => foe.hp > 0 && (id !== 'basic' || fight.marching === false || inBasicReach(unit, foe)))
-      .sort((a, b) => a.x - b.x
+      .sort((a, b) => (fight.continuous ? Math.abs(a.x - unit.x) - Math.abs(b.x - unit.x) : a.x - b.x)
       || Math.abs(a.y - to.y) - Math.abs(b.y - to.y) || a.id - b.id);
     if (id === 'anchor') alive.sort((a, b) => Number(!!b.warning) - Number(!!a.warning));
     if (id === 'shot') alive.sort((a, b) => Number(b.kind === 'archer') - Number(a.kind === 'archer') || b.x - a.x);
     const primary = alive[0];
     if (primary) {
       to = { x: primary.x, y: primary.y };
+      if (fight.continuous) unit.facing = facePoint(unit.facing, unit, primary);
       const isArea = id === 'powder' || id === 'cannon' || id === 'water' || recipe === 'rush';
       const near = alive.filter(foe => Math.abs(foe.x - primary.x) < .27 && Math.abs(foe.y - primary.y) < .36);
       const targets = recipe === 'bloom' ? alive : recipe === 'diagonal' ? [...new Set([primary, alive.at(-1)!])]
@@ -272,7 +295,12 @@ function useSkill(fight: Fight, unit: Unit, id: SkillId | 'basic', slot?: number
         if (status) {
           foe.status[status] = { until: fight.time + STATUS_TIME[status], next: fight.time + 1, source: unit.id, power: amount * .16 };
         }
-        if (id === 'water') foe.x = Math.min(.98, foe.x + .1);
+        if (id === 'water') {
+          if (fight.continuous) {
+            const direction = facePoint(unit.facing, unit, foe);
+            foe.x = direction < 0 ? Math.max(.04, foe.x - .1) : Math.min(waveOrigin(fight.wave - 1) + .98, foe.x + .1);
+          } else foe.x = Math.min(.98, foe.x + .1);
+        }
         if (id === 'anchor') {
           if (foe.warning) {
             foe.warning = null;
@@ -319,11 +347,13 @@ function crewTurn(fight: Fight, unit: Unit) {
 function step(fight: Fight) {
   fight.time = fight.step * STEP;
   spawn(fight);
-  if (fight.marching !== false) marchParty(fight.units, fight.foes, fight.wave, fight.step === 0 ? 0 : STEP);
+  if (fight.marching !== false) marchParty(fight.units, fight.foes, fight.wave, fight.step === 0 ? 0 : STEP, fight.continuous);
   for (const foe of fight.foes) damageOverTime(fight, foe);
   for (const unit of fight.units) crewTurn(fight, unit);
   for (const foe of fight.foes) if (foe.hp > 0) enemyTurn(fight, foe);
   fight.foes = fight.foes.filter(foe => foe.hp > 0);
+  if (fight.continuous && !fight.foes.length && fight.units.some(unit => unit.hp > 0)
+      && !castable(fight.time, fight.stage.duration)) spawn(fight, true);
   fight.reason = fight.units.every(unit => !unit.hp) ? 'down'
     : fight.wave === fight.stage.waves.length && !fight.foes.length ? 'clear'
     : castable(fight.time, fight.stage.duration) ? 'timeout' : null;

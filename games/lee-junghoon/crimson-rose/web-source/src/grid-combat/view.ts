@@ -62,7 +62,7 @@ export function gridView(board: Grid, state: Campaign, timing: TimingOptions, of
 }
 
 export function warnings(stage: Stage) {
-  return stage.waves.map((wave, index) => `<li><b>${index + 1} · ${wave.at}초</b>
+  return stage.waves.map((wave, index) => `<li><b>${index + 1}${wave.rear ? ' · 후방 기습' : ''}</b>
     <span>${wave.groups.map(([kind, count]) => enemies[kind].name + ' ×' + count).join(' · ')}</span></li>`).join('');
 }
 

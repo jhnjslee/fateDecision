@@ -16,6 +16,7 @@ export interface Motion {
   action: Action;
   strong: boolean;
   age: number;
+  facing?: -1 | 1;
 }
 
 // Inputs are the actual cast and hit events. Position changes are strictly
@@ -65,26 +66,31 @@ export function actorMotion(
 // The marching party already moved to its target in the simulation. A swing
 // chooses a pose at its current feet and never pulls it back to the spawn slot.
 export function marchingActorMotion(
-  row: number, feet: Point, latest: readonly BreakoutEvent[], now: number, walking: boolean, down: boolean,
+  row: number, feet: Point, latest: readonly BreakoutEvent[], now: number, walking: boolean, down: boolean, facing: -1 | 1 = 1,
 ): Motion {
-  if (down) return { feet, lift: 0, action: 'down', strong: false, age: now };
+  if (down) return { feet, lift: 0, action: 'down', strong: false, age: now, facing };
   const swing = latest.find((event): event is Attack =>
     (event.type === 'cast' || event.type === 'basic') && event.row === row
       && event.time <= now && now - event.time < (event.type === 'cast' ? .32 : .25));
-  if (!swing) return { feet, lift: 0, action: walking ? 'run' : 'idle', strong: false, age: now };
+  if (!swing) return { feet, lift: 0, action: walking ? 'run' : 'idle', strong: false, age: now, facing };
   const contact = swing.type === 'cast' ? swing.endsAt : swing.time + BASIC_CONTACT;
+  const support = swing.type === 'cast' && (swing.cardId === 'ward' || swing.cardId === 'remedy');
+  const dx = swing.to.x - swing.from.x;
   return { feet, lift: 0, action: now < contact ? 'windup' : 'attack',
-    strong: swing.type === 'cast' && swing.chain === 3, age: now - swing.time };
+    strong: swing.type === 'cast' && swing.chain === 3, age: now - swing.time,
+    facing: support || Math.abs(dx) < .012 ? facing : dx < 0 ? -1 : 1 };
 }
 
-export function foeMotion(enemy: EnemySnapshot, feet: Point, victim: Point, now: number, k: number): Point {
+export function foeMotion(enemy: EnemySnapshot, feet: Point, victim: Point, now: number, k: number, facing: -1 | 1 = -1): Point {
   if (enemy.kind === 'archer' || enemy.kind === 'jailer') return feet;
   const distance = enemy.actionUntil - now;
   const ready = enemy.action === 'ready' || enemy.action === 'charge';
   const strike = enemy.action === 'attack';
   if (!ready && !strike || distance <= 0) return feet;
   const factor = ready ? ease((.19 - distance) / .19) : 1 - ease((.18 - distance) / .18);
-  return slide(feet, { x: Math.min(feet.x, victim.x + k * (enemy.kind === 'charger' ? 72 : 50)), y: victim.y - k * 3 }, factor);
+  const contact = victim.x - facing * k * (enemy.kind === 'charger' ? 72 : 50);
+  const x = facing === 1 ? Math.max(feet.x, contact) : Math.min(feet.x, contact);
+  return slide(feet, { x, y: victim.y - k * 3 }, factor);
 }
 
 export function hitStop(events: readonly BreakoutEvent[]): number {

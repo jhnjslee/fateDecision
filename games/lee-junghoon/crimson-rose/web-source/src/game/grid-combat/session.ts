@@ -8,11 +8,12 @@ export interface PendingReward {
   timing: TimingOptions;
   keepDrops: boolean;
   marching?: boolean;
+  continuous?: boolean;
 }
 
-export function fightFor(state: Campaign, stage: number, timing: TimingOptions, marching = true): Fight {
+export function fightFor(state: Campaign, stage: number, timing: TimingOptions, marching = true, continuous = marching): Fight {
   return createFight({
-    stage: stages[stage], marching, lootSeed: lootSeed(state, stage), boards: state.boards,
+    stage: stages[stage], marching, continuous, lootSeed: lootSeed(state, stage), boards: state.boards,
     formation: state.formation, timing, levels: state.levels, mastery: state.mastery, fatigue: state.fatigue,
     ranks: Object.fromEntries(crewIds.map(id => [id, crewLevel(state, id)])),
   });
@@ -33,7 +34,7 @@ export function readSession(raw: string | null) {
     if (options?.diagonal === 'main') timing.diagonal = 'main';
     if (options?.comboMode === 'replace') timing.comboMode = 'replace';
     if (options?.bloomStart === 'ready') timing.bloomStart = 'ready';
-    pending = { stage: saved.stage, timing, keepDrops: saved.keepDrops === true, marching: saved.marching === true };
+    pending = { stage: saved.stage, timing, keepDrops: saved.keepDrops === true, marching: saved.marching === true, continuous: saved.continuous === true };
   } catch {
     return { campaign };
   }
@@ -42,7 +43,7 @@ export function readSession(raw: string | null) {
 
 export function restoreResult(campaign: Campaign, pending: PendingReward): Fight | undefined {
   if (!Object.values(campaign.formation).length) return;
-  const fight = fightFor(campaign, pending.stage, pending.timing, pending.marching === true);
+  const fight = fightFor(campaign, pending.stage, pending.timing, pending.marching === true, pending.continuous === true);
   advance(fight, fight.stage.duration + 1);
   return fight.outcome ? fight : undefined;
 }
