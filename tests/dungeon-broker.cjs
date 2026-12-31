@@ -7,7 +7,7 @@ const js=html.split('<script>').pop().split('</script>')[0]
 function boot(values={}){
  const app={},box={showModal(){this.open=true},close(){this.open=false}}
  const context=vm.createContext({document:{getElementById:id=>id==='box'?box:app},
-  localStorage:{getItem:key=>values[key],setItem:(key,v)=>values[key]=v}})
+  localStorage:{getItem:key=>values[key]??null,setItem:(key,v)=>values[key]=v}})
  const run=code=>vm.runInContext(code,context)
  run('let rng=5;Math.random=()=>((rng=rng*16807%2147483647)/2147483647)')
  run(js)
@@ -61,3 +61,11 @@ check('seal();s.p=2;R()[1].g.warn=1;remedy(1);remedy(1)')
 assert.equal(check('trust(R()[1])'),45)
 assert.equal(check('s.cash'),151)
 console.log('LEGACY / NEGOTIATION / COMPLAINT PASS')
+assert(run("assets.cast.length===36 && new Set(assets.cast.map(p=>p.id)).size===36"))
+assert(run("assets.cast.every(p=>p.src && p.walk && p.idle) && assets.owners.every(o=>o.src)"))
+assert(run("units.length===84 && R().every(t=>units[t.id].id.startsWith(buildings[t.b].id+'_'))"))
+legacy('switchCity()')
+assert.equal(legacy('R().length'),84)
+legacy('switchCity()')
+assert.equal(legacy('R().length'),1)
+console.log('CITY AND SLOT PASS')
