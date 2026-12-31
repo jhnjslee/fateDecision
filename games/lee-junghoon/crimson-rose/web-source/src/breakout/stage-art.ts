@@ -2,7 +2,7 @@ import prison from '../assets/breakout/tidegate.png';
 import courtyard from '../assets/breakout/bastion.png';
 import gate from '../assets/breakout/sunrise.png';
 import { backdropFrame } from './viewport';
-import { actorArt } from './actors';
+import { actorArt, type ActorFlash } from './actors';
 import type { Area, CrewId, EnemyKind, Point } from '../game/breakout';
 
 type Pen = CanvasRenderingContext2D;
@@ -99,18 +99,18 @@ export function createArt() {
   }
 
   function ally(ctx: Pen, crew: CrewId, p: Point, size: number,
-    motion: 'idle' | 'run' | 'windup' | 'attack' | 'cast' | 'hit' | 'down', age: number, stride = false, facing: -1 | 1 = 1) {
+    motion: 'idle' | 'run' | 'windup' | 'attack' | 'cast' | 'hit' | 'down', age: number, stride = false, facing: -1 | 1 = 1, flash?: ActorFlash) {
     const index = motion === 'idle' || stride && Math.floor(age * 8) % 2 === 0 ? 0 : motion === 'run' || motion === 'down' ? 1
       : motion === 'windup' || motion === 'hit' ? 2 : 3;
     const breath = motion === 'idle' ? Math.sin(age * 3 + size) * .009 : 0;
-    paint(ctx, crew, index, p, size * (1 + breath), facing === -1);
+    paint(ctx, crew, index, p, size * (1 + breath), facing === -1, flash);
   }
 
-  function foe(ctx: Pen, kind: EnemyKind, p: Point, size: number, pose: Pose, age: number, facing: -1 | 1 = -1) {
+  function foe(ctx: Pen, kind: EnemyKind, p: Point, size: number, pose: Pose, age: number, facing: -1 | 1 = -1, flash?: ActorFlash) {
     const walk = pose === 'walk' && kind !== 'jailer';
     const index = pose === 'death' || pose === 'hurt' ? 3 : pose === 'slash' ? 2
       : pose === 'windup' || (walk && Math.floor(age * 6) % 2 === 0) ? 1 : 0;
-    paint(ctx, kind, index, p, size * (walk ? 1 + .025 * Math.sin(age * Math.PI * 6) : 1), facing === 1);
+    paint(ctx, kind, index, p, size * (walk ? 1 + .025 * Math.sin(age * Math.PI * 6) : 1), facing === 1, flash);
   }
 
   function ready(area: Area) {

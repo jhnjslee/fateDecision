@@ -37,6 +37,53 @@ function streak(ctx: Pen, from: Point, to: Point, color: string, size: number) {
   line(ctx, from, to, '#fffde5', size * .47);
 }
 
+function bladeArc(ctx: Pen, point: Point, direction: number, size: number, age: number, color: string, reverse = false) {
+  if (age < 0 || age >= .21) return;
+  const t = age / .21, hand = reverse ? -1 : 1;
+  ctx.save();
+  ctx.globalAlpha *= (1 - t) ** 1.3;
+  ctx.translate(point.x, point.y);
+  ctx.scale(direction, hand);
+  ctx.beginPath();
+  ctx.moveTo(-.83 * size, -.54 * size);
+  ctx.quadraticCurveTo(.42 * size, (-.86 + t * .32) * size, .78 * size, .12 * size);
+  ctx.quadraticCurveTo(.51 * size, -.32 * size, -.83 * size, -.54 * size);
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(-.68 * size, -.54 * size);
+  ctx.quadraticCurveTo(.45 * size, -.69 * size, .77 * size, .11 * size);
+  ctx.lineWidth = Math.max(1.3, size * .028);
+  ctx.strokeStyle = '#fff0d7';
+  ctx.stroke();
+  ctx.restore();
+}
+
+function contact(g: Projection, point: Point, direction: number, age: number, color: string, strong = false) {
+  if (age < 0 || age >= .29) return;
+  const { ctx, k, reduced, muted } = g;
+  const t = age / .29;
+  const reach = k * (strong ? 54 : 30);
+  const count = reduced ? 3 : strong && !muted ? 11 : 6;
+  ctx.save();
+  ctx.globalAlpha *= 1 - t;
+  ctx.lineCap = 'square';
+  const center = above(point, 31 * k);
+  for (let i = 0; i < count; i++) {
+    const angle = (i - (count - 1) / 2) * .29;
+    const dx = direction * Math.cos(angle) * reach * (.66 + i % 3 * .19);
+    const dy = Math.sin(angle) * reach - k * 6;
+    const to = { x: center.x + dx * (.16 + t), y: center.y + dy * t + t * t * 17 * k };
+    const from = { x: to.x - dx * (1 - t) * .36, y: to.y - dy * (1 - t) * .36 };
+    line(ctx, from, to, i % 3 === 0 ? '#fff4df' : color, k * (i % 2 ? 2.2 : 1.4));
+  }
+  if (strong) {
+    const radius = (13 + 48 * t) * k;
+    ellipse(ctx, point.x, point.y, radius, radius * .26, color + '16', color, k * 1.3);
+  }
+  ctx.restore();
+}
+
 function path(a: Point, b: Point, t: number, lift = 0): Point {
   return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t - Math.sin(t * Math.PI) * lift };
 }
@@ -70,6 +117,7 @@ export interface Projection {
   ctx: Pen;
   k: number;
   muted: boolean;
+  reduced?: boolean;
   skillViewport?: { w: number; h: number };
   project(p: Point, enemyId?: number): Point;
   crew(row: number): Point;
@@ -157,7 +205,7 @@ export function createEffects() {
     const { ctx, k, muted, project, crew } = g;
     const id = event.cardId;
     const from = above(crew(event.row), k * 54);
-    const to = id === 'ward' || id === 'remedy' ? crew(event.row) : project(event.to, id === 'shot' ? undefined : event.targetIds[0]);
+    const to = id === 'ward' || id === 'remedy' ? crew(event.targetRow ?? event.row) : project(event.to, id === 'shot' ? undefined : event.targetIds[0]);
     const chest = above(to, k * 32);
     const mirror = event.to.x < event.from.x, direction = mirror ? -1 : 1;
     const strong = event.chain === 3;
@@ -181,6 +229,7 @@ export function createEffects() {
         const spot = project(hit, hit.enemyId);
         ellipse(ctx, spot.x, spot.y, k * (22 + t * 46), k * (6 + t * 11), '#c51f581f', '#ff97b3', k);
         skillFx(g, 'slash', t, { x: spot.x, y: spot.y - 22 * k }, k * 1.33, hit.x < event.from.x);
+        if (index < 4) contact(g, spot, hit.x < event.from.x ? -1 : 1, age - index * .045, '#ff83ad', true);
       }
       ctx.restore();
       return;
@@ -189,6 +238,14 @@ export function createEffects() {
       for (const hit of event.hits) {
         const spot = project(hit, hit.enemyId);
         skillFx(g, 'slash', age / .46, { x: spot.x, y: spot.y - 27 * k }, k * 1.27, hit.x < event.from.x);
+        bladeArc(ctx, above(spot, 32 * k), direction, k * 60, age - .065, '#c88cff', true);
+      }
+    }
+    if (g.skillViewport && event.hits.length) {
+      contact(g, to, direction, age, color, strong || id === 'anchor' || id === 'cannon');
+      if (event.visualCombo === 'rush') {
+        bladeArc(ctx, above(to, 28 * k), direction, 75 * k, age, '#ff7894');
+        bladeArc(ctx, above(to, 39 * k), direction, 56 * k, age - .085, '#ffbd84', true);
       }
     }
     switch (id) {
@@ -238,7 +295,12 @@ export function createEffects() {
         break;
       }
       case 'remedy': skillFx(g, 'remedy', .07 + age / .7, to, scale * 1.1); break;
-      case 'ward': skillFx(g, 'ward', age / .51, { x: to.x + 8 * k, y: to.y }, scale * 1.29); break;
+      case 'ward': {
+        const shield = { x: to.x + 8 * k, y: to.y };
+        if (g.skillViewport) ctx.globalAlpha *= .78;
+        fx(ctx, 'ward', age / .51, shield, scale * (g.skillViewport ? 1.78 : 1.29));
+        break;
+      }
       case 'anchor': skillFx(g, 'ground', .07 + age / .56, to, scale); break;
     }
     if (!muted && id !== 'shot' && id !== 'grapeshot' && age < .2 && event.hits.length) {
@@ -254,15 +316,24 @@ export function createEffects() {
       case 'cast': windup(g, event, age); break;
       case 'impact': impact(g, event, age); break;
       case 'basic': {
-        if (age > BASIC_CONTACT + .19) break;
+        if (age > BASIC_CONTACT + (g.skillViewport ? .29 : .19)) break;
         const point = project(event.to, event.hits[0]?.enemyId);
         const flight = age / BASIC_CONTACT;
+        const contactAge = age - BASIC_CONTACT;
+        const direction = event.to.x < event.from.x ? -1 : 1;
         if (event.style === 'projectile' && flight < 1) {
           const from = above(g.crew(event.row), k * 48), to = above(point, k * 28);
           const color = event.crewId === 'diva' ? '#ffafc5' : '#84e6ff';
-          streak(ctx, path(from, to, Math.max(0, flight - .14)), path(from, to, flight), color, k * 1.7);
+          const head = path(from, to, flight);
+          streak(ctx, path(from, to, Math.max(0, flight - .20)), head, color, k * (g.skillViewport ? 3 : 1.7));
+          if (g.skillViewport) ellipse(ctx, head.x, head.y, k * 4, k * 3, '#e9fdff', color, k);
         }
-        fx(ctx, 'spark', (age - BASIC_CONTACT) / .19, above(point, k * 13), k * .58);
+        if (g.skillViewport) {
+          const color = event.style === 'strike' ? '#ffc477' : event.crewId === 'diva' ? '#ffafc5' : '#84e6ff';
+          if (event.style === 'strike') bladeArc(ctx, above(point, 35 * k), direction, k * (event.crewId === 'giant' ? 61 : 45), contactAge, color);
+          contact(g, point, direction, contactAge, color);
+        }
+        fx(ctx, 'spark', contactAge / .19, above(point, k * 13), k * (g.skillViewport ? 1.06 : .58));
         break;
       }
       case 'break': {
@@ -284,18 +355,38 @@ export function createEffects() {
         break;
       }
       case 'harm': {
-        if (age > .34) break;
+        if (age > .46) break;
         const dest = g.victim(event.to, event.targetRow);
         const p = project(event.from, event.enemyId);
         const end = above(dest, 38 * k);
+        const blocked = !event.hpLost && event.absorbed > 0;
+        const heavy = event.kind === 'jailer' && event.damage >= 25;
+        const direction = event.to.x < event.from.x ? -1 : 1;
+        if (g.skillViewport) {
+          const color = blocked ? '#8be4ff' : heavy ? '#ff6142' : '#ff9772';
+          contact(g, dest, direction, age, color, blocked || heavy || event.kind === 'charger');
+          if (!heavy && event.kind !== 'archer') bladeArc(ctx, end, direction, k * (event.kind === 'charger' ? 64 : 40), age, color);
+          if (blocked && age < .22) {
+            const t = age / .22, radius = k * (24 + t * 12);
+            ctx.save();
+            ctx.globalAlpha *= 1 - t;
+            ellipse(ctx, end.x, end.y, radius, radius * 1.25, '#4bafdb32', '#a3f0ff', 2 * k);
+            ctx.restore();
+          }
+        }
         if (age < .11) {
           if (event.kind === 'archer') streak(ctx, above(p, 25 * k), end, '#ff7777', k * 2);
           if (event.kind === 'charger') streak(ctx, above(p, 21 * k), end, '#ff523a', 3 * k);
         }
-        if (event.kind === 'jailer' && event.damage >= 25) {
+        if (heavy) {
           drawChain(ctx, above(p, 76 * k), dest, .8 + age, true, k, 0, 0, p);
-          fx(ctx, 'ground', age / .48, dest, k);
-        } else fx(ctx, 'spark', age / .22, above(dest, 17 * k), k * .78);
+          if (g.skillViewport) {
+            ctx.save();
+            ctx.globalAlpha *= .72;
+            skillFx(g, 'ground', age / .48, dest, k * .86);
+            ctx.restore();
+          } else fx(ctx, 'ground', age / .48, dest, k);
+        } else if (!blocked) fx(ctx, 'spark', age / .22, above(dest, 17 * k), k * (g.skillViewport ? 1.18 : .78));
         break;
       }
     }

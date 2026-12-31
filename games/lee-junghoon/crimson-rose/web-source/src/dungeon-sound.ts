@@ -27,8 +27,35 @@ const voices = {
   summon: ['combat', 460, .29, 'sine', .13, .18], shield: ['combat', 690, .17, 'triangle', .105, .11],
   buff: ['combat', 510, .24, 'sine', .115, .16], absorb: ['combat', 330, .12, 'triangle', .105, .12],
   hit: ['combat', 790, .065, 'noise', .12, .075], fall: ['combat', 162, .14, 'triangle', .11, .15],
+  deckSwing: ['combat', 1220, .11, 'noise', .14, .095],
+  deckBolt: ['combat', 830, .12, 'sine', .058, .11],
+  boltHit: ['combat', 1430, .13, 'noise', .18, .10],
+  steelHit: ['combat', 2250, .12, 'noise', .23, .09],
+  crewHit: ['combat', 590, .17, 'noise', .25, .12],
+  guardClang: ['combat', 2220, .17, 'noise', .24, .12],
+  hammerHit: ['combat', 430, .27, 'noise', .27, .16],
+  powderCrack: ['combat', 920, .25, 'noise', .26, .19],
+  chainSlam: ['combat', 520, .42, 'noise', .31, .32],
+  ironTell: ['combat', 1680, .23, 'noise', .12, .24],
+  rushCut: ['combat', 1800, .24, 'noise', .25, .25],
+  crossCut: ['combat', 2500, .23, 'noise', .22, .25],
+  roseBurst: ['combat', 405, .48, 'noise', .28, .30],
 } satisfies Record<string, Voice>;
 export type DungeonCue = keyof typeof voices;
+type Overtone = readonly [timbre: OscillatorType, pitch: number, end: number, length: number, volume: number, delay?: number];
+const overtones: Partial<Record<DungeonCue, Overtone>> = {
+  steelHit: ['triangle', 375, 172, .095, .11],
+  boltHit: ['sine', 690, 304, .13, .11],
+  crewHit: ['triangle', 162, 61, .15, .23],
+  guardClang: ['sine', 1090, 925, .20, .16],
+  hammerHit: ['triangle', 131, 49, .22, .24],
+  powderCrack: ['triangle', 96, 41, .28, .27],
+  chainSlam: ['triangle', 82, 34, .39, .28],
+  ironTell: ['sine', 454, 636, .20, .12],
+  rushCut: ['triangle', 260, 90, .21, .20, .044],
+  crossCut: ['sine', 1240, 435, .22, .15, .070],
+  roseBurst: ['triangle', 121, 36, .41, .30, .045],
+};
 export const deckVoices = {water:voices.water, wind:voices.wind, land:voices.land, tap:voices.tap};
 
 export function createDungeonSound() {
@@ -112,6 +139,10 @@ export function createDungeonSound() {
         filter.frequency.exponentialRampToValueAtTime(2350, now + .22);
         filter.frequency.exponentialRampToValueAtTime(430, now + length);
         filter.Q.value = .65;
+      } else if (cue === 'deckSwing' || overtones[cue]) {
+        filter.frequency.setValueAtTime(pitch, now);
+        filter.frequency.exponentialRampToValueAtTime(pitch * .42, now + length);
+        filter.Q.value = .72;
       }
       source.connect(filter).connect(gain);
       source.start(now, random()); source.stop(now + length);
@@ -122,7 +153,21 @@ export function createDungeonSound() {
       source.frequency.exponentialRampToValueAtTime(pitch * (cue === 'reveal' ? 1.45 : .6), now + length);
       source.connect(gain); source.start(now); source.stop(now + length);
     }
-    playing.push(now + length);
+    const overtone = overtones[cue];
+    if (overtone) {
+      const [type, startHz, endHz, duration, amount, delay = 0] = overtone;
+      const start = now + delay;
+      const oscillator = current.createOscillator(), body = current.createGain();
+      oscillator.type = type;
+      oscillator.frequency.setValueAtTime(startHz * pitch / frequency, start);
+      oscillator.frequency.exponentialRampToValueAtTime(endHz, start + duration);
+      body.gain.setValueAtTime(.0001, start);
+      body.gain.exponentialRampToValueAtTime(amount, start + .008);
+      body.gain.exponentialRampToValueAtTime(.0001, start + duration);
+      oscillator.connect(body).connect(mix[bus]);
+      oscillator.start(start); oscillator.stop(start + duration);
+    }
+    playing.push(now + Math.max(length, overtone ? overtone[3] + (overtone[5] ?? 0) : 0));
     playing.sort((a, b) => a - b);
   }
 

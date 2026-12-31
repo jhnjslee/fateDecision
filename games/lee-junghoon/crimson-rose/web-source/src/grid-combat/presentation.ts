@@ -66,7 +66,8 @@ export function renderEvents(fight: Fight, events: CombatEvent[]): BreakoutEvent
       };
       result.push({ ...core, type: 'cast', endsAt: time + .13 });
       result.push({ ...core, type: 'impact', time: time + .13, handoff: event.to, hits: event.hits, healed: event.healed,
-        shield: event.shield, damage: event.hits.reduce((sum, hit) => sum + hit.damage, 0) });
+        shield: event.shield, targetRow: event.ally ? indexOf(event.ally) : undefined,
+        damage: event.hits.reduce((sum, hit) => sum + hit.damage, 0) });
     } else if (event.type === 'harm') {
       result.push({ type: 'harm', time, enemyId: event.enemy, kind: event.kind, from: event.from, to: point(event.target), targetRow: indexOf(event.target),
         damage: event.damage + event.absorbed, hpLost: event.damage, absorbed: event.absorbed });

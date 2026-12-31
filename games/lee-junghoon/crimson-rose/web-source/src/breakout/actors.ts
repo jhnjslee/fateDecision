@@ -54,7 +54,23 @@ export function standingSprite(id: CrewId | 'guard'): string {
 
 export type PoseIndex = 0 | 1 | 2 | 3;
 type Actor = keyof typeof strips;
-type Prepared = { frame: HTMLCanvasElement; dx: number; dy: number; density: number };
+export type ActorFlash = { color: string; alpha: number };
+type Prepared = { frame: HTMLCanvasElement; dx: number; dy: number; density: number; masks: Map<string, HTMLCanvasElement> };
+
+function flashMask(sprite: Prepared, color: string) {
+  const cached = sprite.masks.get(color);
+  if (cached) return cached;
+  const mask = document.createElement('canvas');
+  mask.width = sprite.frame.width;
+  mask.height = sprite.frame.height;
+  const ctx = mask.getContext('2d')!;
+  ctx.drawImage(sprite.frame, 0, 0);
+  ctx.globalCompositeOperation = 'source-in';
+  ctx.fillStyle = color;
+  ctx.fillRect(0, 0, mask.width, mask.height);
+  sprite.masks.set(color, mask);
+  return mask;
+}
 export function actorArt() {
   const images = new Map<string, HTMLImageElement>();
   const cache = new Map<string, Prepared>();
@@ -80,24 +96,29 @@ export function actorArt() {
     const pen = frame.getContext('2d')!;
     pen.imageSmoothingQuality = 'high';
     pen.drawImage(image, left, top, right - left, bottom - top, 0, 0, frame.width, frame.height);
-    const prepared = { frame, dx: (left - footX) * ratio, dy: (top - footY) * ratio, density };
+    const prepared: Prepared = { frame, dx: (left - footX) * ratio, dy: (top - footY) * ratio, density, masks: new Map() };
     cache.set(key, prepared);
     return prepared;
   }
 
-  const paint = (ctx: CanvasRenderingContext2D, id: Actor, index: PoseIndex, p: Point, height: number, mirror = false) => {
+  const paint = (ctx: CanvasRenderingContext2D, id: Actor, index: PoseIndex, p: Point, height: number, mirror = false, flash?: ActorFlash) => {
     const sprite = prepare(id, index);
     if (!sprite) return;
     const { frame, dx, dy, density } = sprite;
     const k = height / density;
+    if (mirror || flash) ctx.save();
     if (mirror) {
-      ctx.save();
       ctx.translate(Math.round(p.x), 0);
       ctx.scale(-1, 1);
     }
-    ctx.drawImage(frame, Math.round((mirror ? 0 : p.x) + dx * k), Math.round(p.y + dy * k),
-      Math.round(frame.width * k), Math.round(frame.height * k));
-    if (mirror) ctx.restore();
+    const x = Math.round((mirror ? 0 : p.x) + dx * k), y = Math.round(p.y + dy * k);
+    const width = Math.round(frame.width * k), heightPx = Math.round(frame.height * k);
+    ctx.drawImage(frame, x, y, width, heightPx);
+    if (flash) {
+      ctx.globalAlpha *= flash.alpha;
+      ctx.drawImage(flashMask(sprite, flash.color), x, y, width, heightPx);
+    }
+    if (mirror || flash) ctx.restore();
   };
   return Object.assign(paint, { ready: () => Promise.all([...images.values()].map(image => image.decode())) });
 }

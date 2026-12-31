@@ -10,8 +10,8 @@ import {
 } from '../game/grid-combat/campaign';
 import { canEquip, cards, crewIds, isSkill, skillIds, stages, type Position, type SkillId } from '../game/grid-combat/catalog';
 import { fightFor, readSession, restoreResult, type PendingReward } from '../game/grid-combat/session';
-import { advance, attackNames, type Fight } from '../game/grid-combat/combat';
-import { actionAt, trackActions, type SkillEvent } from './feedback';
+import { advance, attackNames, STEP, type Fight } from '../game/grid-combat/combat';
+import { actionAt, combatBeats, trackActions, type BattleBeat, type SkillEvent } from './feedback';
 import { displayTime, renderEvents, scene } from './presentation';
 import { battleLine, button, gridView, previewChange } from './view';
 import { isResultMetric, resultView, rewardView, type ResultMetric } from './result-view';
@@ -34,6 +34,8 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
   let active = false, trial = false, developer = false, keepDrops = false, paused = false;
   let fight: Fight | undefined, renderer: ReturnType<typeof createStage> | undefined;
   let speed = 1, raf = 0, last = 0, stageIndex = 0;
+  let finishAge = 0;
+  let pendingBeats: BattleBeat[] = [];
   let crew: CrewId = 'captain', pick: string | undefined, focused: string | undefined;
   let note = '', selectedReward: SkillId | null = null, draft: Grid | undefined;
   let pendingReward: PendingReward | undefined;
@@ -157,6 +159,7 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
     fight = fightFor(data, stageIndex, timing);
     phase = 'fight'; root.dataset.phase = phase;
     paused = false; speed = 1; last = 0; shownAt = -1;
+    finishAge = 0; pendingBeats = [];
     selectedReward = null; reportMetric = 'damage'; skillActions.clear();
     combo = interrupt = undefined; dropUntil = -1;
     content.innerHTML = `<section class="gp-fight">
@@ -175,9 +178,13 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
           <div class="gp-signal" id="gp-drop"></div>
         </div></div>
     </section>`;
-    renderer = createStage(content.querySelector('canvas')!, content.querySelector<HTMLElement>('.gp-battle-rail')!);
-    void renderer.ready(fight.stage.area).catch(() => {});
-    root.scrollTop = 0; controls.sync(); cue('ready'); raf = requestAnimationFrame(frame);
+    const arena = createStage(content.querySelector('canvas')!, content.querySelector<HTMLElement>('.gp-battle-rail')!);
+    renderer = arena;
+    renderHud(fight);
+    root.scrollTop = 0; controls.sync(); cue('ready');
+    void arena.ready(fight.stage.area).catch(() => {}).then(() => {
+      if (active && phase === 'fight' && renderer === arena) raf = requestAnimationFrame(frame);
+    });
   }
 
   function renderHud(f: Fight) {
@@ -206,30 +213,42 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
     if (!active || phase !== 'fight' || !fight || !renderer) return;
     const dt = last ? Math.min(.12, (now - last) / 1000) : 0;
     last = now;
-    const playing = !paused && !document.hidden && !dialog.open;
+    const wasFinished = !!fight.outcome;
+    const playing = !document.hidden && (wasFinished || !paused && !dialog.open);
     const events = playing ? advance(fight, dt * speed) : [];
+    if (wasFinished && playing) finishAge += dt;
     trackActions(skillActions, events);
     for (const event of events) {
-      if (event.type === 'skill' && event.recipe) {
-        combo = event; cue('fuse');
-      } else if (event.type === 'warning') cue('heavy');
-      else if (event.type === 'interrupt') { interrupt = { text: event.text, until: event.time + 1.6 }; cue('fuse'); }
+      if (event.type === 'skill' && event.recipe) combo = event;
+      else if (event.type === 'interrupt') { interrupt = { text: event.text, until: event.time + 1.6 }; cue('guardClang'); }
       else if (event.type === 'drop') { dropText = event.text; dropUntil = fight.time + 1.3; cue('treasure'); }
-      else if (event.type === 'skill' && event.id !== 'basic' && event.hits.length) cue(event.id === 'slash' ? 'saberWind' : event.id === 'shot' ? 'pistol' : 'blast');
+      else if (event.type === 'down') cue('fall');
+    }
+    const visuals = renderEvents(fight, events);
+    const reduced = controls.reduced();
+    const tail = Math.min(STEP, Math.max(0, fight.carry)) + finishAge;
+    if (!controls.sound()) pendingBeats = [];
+    else if (playing) {
+      const presentedAt = fight.time + tail;
+      pendingBeats.push(...combatBeats(visuals));
+      const ready = pendingBeats.filter(beat => beat.time <= presentedAt).sort((a, b) => b.priority - a.priority);
+      pendingBeats = pendingBeats.filter(beat => beat.time > presentedAt);
+      for (const beat of ready.slice(0, 3)) cue(beat.cue);
     }
     const { state, party } = scene(fight, stageIndex);
-    renderer.draw(state, renderEvents(fight, events), fight.time, playing ? dt : 0, controls.reduced(), Math.max(0, fight.carry), party);
+    renderer.draw(state, visuals, fight.time + finishAge, playing ? dt : 0, reduced, tail, party);
     if (events.length || fight.time - shownAt >= .1 || shownAt < 0) {
       shownAt = fight.time; renderHud(fight);
     }
-    if (fight.outcome) {
+    if (fight.outcome && !wasFinished && !trial) {
+      pendingReward = { stage: stageIndex, timing: { ...timing }, keepDrops, marching: true, continuous: true,
+        conditionStats: fight.conditionStats };
+      save();
+    }
+    if (fight.outcome && finishAge >= (reduced ? .30 : .60)) {
       dialog.close(); renderer.dispose(); renderer = undefined;
       phase = fight.outcome === 'win' ? 'reward' : 'result';
-      if (!trial) {
-        pendingReward = { stage: stageIndex, timing: { ...timing }, keepDrops, marching: true, continuous: true,
-          conditionStats: fight.conditionStats };
-        save();
-      }
+      pendingBeats = [];
       cue(fight.outcome === 'win' ? 'waveEnd' : 'loss');
       controls.sync();
       refresh();
@@ -237,10 +256,10 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
   }
 
   function leaveBattle() {
-    if (phase !== 'fight') return;
+    if (phase !== 'fight' || fight?.outcome) return;
     cancelAnimationFrame(raf);
     renderer?.dispose(); renderer = undefined;
-    dialog.close(); fight = undefined; phase = 'prep'; paused = false;
+    dialog.close(); fight = undefined; phase = 'prep'; paused = false; pendingBeats = [];
     controls.sync(); refresh();
   }
 
@@ -260,6 +279,7 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
     if (name === 'close') { dialog.close(); controls.sync(); return; }
     if (name === 'title') { controls.exit(); return; }
     if (phase === 'fight') {
+      if (fight?.outcome) return;
       if (name === 'speed') {
         speed = speed === 1 ? 2 : 1;
         node.textContent = '×' + speed;
@@ -474,7 +494,7 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
   });
   dialog.addEventListener('close', () => { draft = undefined; controls.sync(); });
   document.addEventListener('visibilitychange', () => {
-    if (active && phase === 'fight' && document.hidden) {
+    if (active && phase === 'fight' && document.hidden && !fight?.outcome) {
       setPaused(true);
     }
   });
@@ -536,6 +556,7 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
     hide() {
       intro?.dispose(); intro = undefined;
       active = false; cancelAnimationFrame(raf); renderer?.dispose(); renderer = undefined; fight = undefined;
+      pendingBeats = [];
       dialog.close(); pick = focused = undefined;
     },
     music() {
@@ -553,6 +574,7 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
       if (event.key !== 'Escape' || dialog.open || event.repeat) return;
       event.preventDefault();
       if (phase === 'fight') {
+        if (fight?.outcome) return;
         modal('전투 일시정지', `${button('close', '전투 계속', '', true)} ${button('retreat', '정비로 돌아가기')}`); controls.sync();
       } else if (targetPosition) { targetPosition = null; refresh(); }
       else if (pick) { pick = undefined; refresh(); }

@@ -10,6 +10,21 @@ after(() => vite.close());
 const { cameraFrame, layoutFor, backdropFrame } = await vite.ssrLoadModule('/src/breakout/viewport.ts');
 const { formation, distribute, followMarch, marchFraming } = await vite.ssrLoadModule('/src/breakout/formation.ts');
 const { actorMotion, hitStop, marchingActorMotion } = await vite.ssrLoadModule('/src/breakout/motion.ts');
+const { combatBeats } = await vite.ssrLoadModule('/src/grid-combat/feedback.ts');
+
+test('combat sounds separate a swing from contact, a block from damage, and a combo from a basic hit', () => {
+  const beats = combatBeats([
+    { type: 'basic', time: 1, style: 'strike', hits: [{}] },
+    { type: 'basic', time: 2, style: 'projectile', hits: [{}] },
+    { type: 'harm', time: 3, kind: 'guard', hpLost: 0, absorbed: 12, damage: 12 },
+    { type: 'harm', time: 4, kind: 'jailer', hpLost: 30, absorbed: 0, damage: 30 },
+    { type: 'impact', time: 5.13, visualCombo: 'bloom', cardId: 'slash', hits: [{}] },
+  ]);
+  assert.deepEqual(beats.map(beat => beat.cue), ['deckSwing', 'steelHit', 'deckBolt', 'boltHit', 'guardClang', 'chainSlam', 'roseBurst']);
+  assert.ok(beats[1].time > beats[0].time);
+  assert.equal(beats[6].time, 5.13);
+  assert.ok(beats[6].priority > beats[1].priority);
+});
 
 test('desktop composition and ground line survive pixel density and phone rotation', () => {
   for (const [width, height] of [[1280, 720], [1920, 1080], [2560, 1440], [844, 302], [393, 680], [568, 320]]) {

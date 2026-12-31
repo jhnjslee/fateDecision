@@ -169,7 +169,7 @@ export interface Hit extends Point {
 
 export type BreakoutEvent =
   | (SkillEvent & { type: 'cast'; endsAt: number })
-  | (SkillEvent & { type: 'impact'; handoff: Point; hits: Hit[]; damage: number; healed: number; shield: number })
+  | (SkillEvent & { type: 'impact'; handoff: Point; hits: Hit[]; damage: number; healed: number; shield: number; targetRow?: number })
   | (EventBase & { type: 'basic'; style: 'strike' | 'projectile'; crewId: CrewId; row: number; from: Point; to: Point; hits: Hit[] })
   | (EventBase & { type: 'ailment'; status: 'burn' | 'poison'; hits: Hit[] })
   | (EventBase & { type: 'harm'; enemyId: number; kind: EnemyKind; from: Point; to: Point; targetRow?: number; damage: number; hpLost: number; absorbed: number })

@@ -7,6 +7,7 @@ import { createEffects, type Projection } from './effects';
 import { createArt, ellipse, light } from './stage-art';
 
 type Threat = Extract<BreakoutEvent, { type: 'telegraph' }>;
+type Harm = Extract<BreakoutEvent, { type: 'harm' }>;
 type Pose = { enemy: EnemySnapshot; born: number; hit: number; fallen: number; point: Point; facing: -1 | 1 };
 type Damage = Point & { at: number; value: string; color: string; high: boolean; lane: number };
 const patrols: EnemyKind[][] = [
@@ -71,6 +72,8 @@ export function createStage(canvas: HTMLCanvasElement, rail?: HTMLElement) {
       numbers = [];
     }
     ctx.setTransform(canvas.width / frame.w, 0, 0, canvas.height / frame.h, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
     ctx.imageSmoothingEnabled = false;
     return frame;
   }
@@ -134,8 +137,9 @@ export function createStage(canvas: HTMLCanvasElement, rail?: HTMLElement) {
         : actorMotion(row, id, anchors[row], latest, project, now, k, reduced, state.team.hp <= 0);
     });
     const crew = (row: number) => motions[row]?.feet ?? anchors[0];
-    const victim = (point: Point, row?: number) => crew(row ?? state.rows.findIndex(r => Math.abs(r.position.y - point.y) < .03));
-    const g: Projection = { ctx, k, muted, project, crew, victim, skillViewport: party ? { w, h } : undefined };
+    const targetRow = (point: Point, row?: number) => row ?? state.rows.findIndex(r => Math.abs(r.position.y - point.y) < .03);
+    const victim = (point: Point, row?: number) => crew(targetRow(point, row));
+    const g: Projection = { ctx, k, muted, reduced, project, crew, victim, skillViewport: party ? { w, h } : undefined };
     const worldLabel = (point: Point): Point => ({ x: point.x + shift, y: point.y });
     for (const event of events) {
       const at = event.time + (event.type === 'basic' ? BASIC_CONTACT : 0);
@@ -145,18 +149,21 @@ export function createStage(canvas: HTMLCanvasElement, rail?: HTMLElement) {
         const high = event.type === 'impact' && event.chain === 3;
         for (const [n, hit] of event.hits.entries()) {
           const actor = actors.get(hit.enemyId);
-          if (actor) { actor.hit = at; if (hit.defeated) actor.fallen = at; }
+          if (actor && (event.type !== 'ailment' || hit.defeated)) actor.hit = at;
+          if (actor && hit.defeated) actor.fallen = at;
           if (n < (muted ? 1 : high ? 3 : 2) && event.type !== 'ailment') {
             numbers.push({ ...worldLabel(project(hit, hit.enemyId)), at, value: String(hit.damage),
               color: high ? highColor : baseColor, high, lane: (hit.enemyId + n) % 4 });
           }
         }
-        if (event.type === 'impact' && (event.healed || event.shield)) {
-          numbers.push({ ...worldLabel(crew(event.row)), at, value: '+' + (event.healed || event.shield), color: event.healed ? '#7bffa9' : '#88f4ff', high: false, lane: 1 });
-        }
+        if (event.type === 'impact' && (event.healed || event.shield))
+          numbers.push({ ...worldLabel(crew(event.targetRow ?? event.row)), at, value: '+' + (event.healed || event.shield),
+            color: event.healed ? '#7bffa9' : '#88f4ff', high: false, lane: 1 });
       }
       if (event.type === 'harm') {
         if (event.hpLost > 0) numbers.push({ ...worldLabel(victim(event.to, event.targetRow)), at, value: '−' + event.hpLost, color: '#ff7864', high: true, lane: event.enemyId % 3 });
+        else if (event.absorbed > 0) numbers.push({ ...worldLabel(victim(event.to, event.targetRow)), at, value: String(event.absorbed),
+          color: '#a2eaff', high: false, lane: 1 });
         if (event.damage >= 25) tremor = 1;
       }
     }
@@ -195,10 +202,13 @@ export function createStage(canvas: HTMLCanvasElement, rail?: HTMLElement) {
       const size = enemyHeight(e.kind, !!party) * k * (.88 + e.y * .22);
       const knocked = e.action === 'stagger';
       const ageHit = now - hit;
-      const hitEvent = latest.find(ev => ev.type === 'impact' && ev.hits.some(h => h.enemyId === id));
-      const impact = hitEvent?.type === 'impact' ? hitEvent : null;
+      const impact = latest.find((ev): ev is Extract<BreakoutEvent, { type: 'impact' }> =>
+        ev.type === 'impact' && ev.time === hit && ev.hits.some(h => h.enemyId === id));
       const electric = impact?.cardId === 'lightning';
-      const hurt = ageHit >= 0 && ageHit < (electric ? .235 : .145);
+      const hurt = ageHit >= 0 && ageHit < (electric ? .235 : .19);
+      const flash = party && hurt && ageHit < .13 ? {
+        color: electric ? '#adf0ff' : '#ffe0b8', alpha: (1 - ageHit / .13) * (reduced ? .18 : .48),
+      } : undefined;
       if (ageHit >= 0 && ageHit < .29 && !boss && !reduced) {
         const push = impact?.cardId === 'hook' ? -7 : impact?.cardId === 'water' ? 16 : impact?.chain === 3 ? 19 : 6;
         const direction = impact ? Math.sign(impact.to.x - impact.from.x) || 1 : -facing;
@@ -209,14 +219,14 @@ export function createStage(canvas: HTMLCanvasElement, rail?: HTMLElement) {
       p.x -= facing * Math.round(reduced ? 0 : Math.max(0, 1 - age * 4) ** 2 * .045 * span);
       planes.push({ z: p.y, paint() {
         ctx.save();
-        if (dead) ctx.globalAlpha = Math.max(.05, 1 - (now - fallen) / .38);
+        if (dead) ctx.globalAlpha = Math.max(.05, Math.min(1, (.38 - (now - fallen)) / .12));
         shadow(p, size);
         if (!dead && e.action === 'charge') ellipse(ctx, p.x, p.y, size * .55, size * .11, '#ff44003c', '#ff5a44');
         const pose = dead ? 'death' : e.telegraph || (e.bossSkillAt !== null && e.bossSkillAt - now < 1.2 && !knocked && !striking) ? 'windup' : knocked || hurt && !boss ? 'hurt' : striking ? 'slash'
           : e.action === 'advance' || e.action === 'charge' ? 'walk' : e.action === 'ready' && e.actionUntil > now ? 'windup' : 'idle';
         const timer = dead ? now - fallen : knocked ? .16 : hurt ? now - hit : e.telegraph && danger
           ? Math.min(.73, (now - danger.time) * .44) : striking ? Math.max(0, .48 + now - e.actionUntil) : time + e.id;
-        art.foe(ctx, e.kind, p, size, pose, timer, facing);
+        art.foe(ctx, e.kind, p, size, pose, timer, facing, flash);
         if (hurt && !muted) light(ctx, { x: p.x, y: p.y - size * .47 }, size * .52, electric ? '#8bdcff' : '#ffae73', electric ? .55 : .32);
         if (!dead && !boss && (e.hp < e.maxHp || e.kind === 'shield' || e.kind === 'charger')) {
           const x = Math.round(p.x - size * .27), y = Math.round(p.y + 1);
@@ -236,11 +246,18 @@ export function createStage(canvas: HTMLCanvasElement, rail?: HTMLElement) {
       const m = motions[row], p = m.feet;
       const depth = framing ? .91 + .16 * party!.members[row].point.y : 1;
       const size = heights[id] * (planning ? 1.07 : 1) * k * depth;
-      const hurt = latest.find(e => e.type === 'harm' && e.hpLost && victim(e.to, e.targetRow) === p && now - e.time < .16);
-      const pose = hurt && m.action === 'idle' ? 'hit' : m.action;
+      const harm = latest.find((event): event is Harm => event.type === 'harm' && event.hpLost > 0
+        && targetRow(event.to, event.targetRow) === row && event.time <= now);
+      const ageHit = harm ? now - harm.time : Infinity;
+      const hurt = ageHit < .21;
+      const pose = hurt && (party || m.action === 'idle') ? 'hit' : m.action;
       planes.push({ z: p.y, paint() {
+        ctx.save();
         shadow(p, size);
-        const pos = { x: p.x - (hurt && !reduced ? (m.facing ?? 1) * k * 8 : 0), y: p.y - m.lift };
+        const facing = m.facing ?? 1;
+        const side = harm ? Math.sign(harm.from.x - harm.to.x) || facing : facing;
+        const recoil = hurt && !reduced ? Math.sin(Math.PI * (ageHit / .21) ** .56) * k * (harm!.damage >= 25 ? 15 : 8) : 0;
+        const pos = { x: p.x - side * recoil, y: p.y - m.lift };
         if (pose === 'run' && !party && !muted) {
           const sign = pos.x > anchors[row].x ? -1 : 1;
           for (let i = 0; i < 4; i++) {
@@ -251,9 +268,15 @@ export function createStage(canvas: HTMLCanvasElement, rail?: HTMLElement) {
         if (m.strong && pose === 'windup' && !muted) light(ctx, p, size * .76, '#ffbd76', .33, .32);
         const member = party?.members[row];
         const down = member?.hp === 0;
-        if (down) ctx.globalAlpha = .38;
-        art.ally(ctx, id, pos, size, pose, planning ? time : m.age, !!party && pose === 'run' && !reduced, m.facing);
-        ctx.globalAlpha = 1;
+        const flash = party && ageHit < .15 ? { color: '#ff967e', alpha: (1 - ageHit / .15) * (reduced ? .18 : .49) } : undefined;
+        if (down) {
+          const fall = reduced ? 1 : Math.min(1, ageHit / .25);
+          ctx.save();
+          ctx.translate(p.x - side * size * fall * .24, p.y - size * fall * .22);
+          ctx.rotate(-side * 1.34 * fall);
+          art.ally(ctx, id, { x: 0, y: 0 }, size, 'hit', 0, false, facing, flash);
+          ctx.restore();
+        } else art.ally(ctx, id, pos, size, pose, planning ? time : m.age, !!party && pose === 'run' && !reduced, facing, flash);
         if (member && !down) {
           const width = size * .63, x = p.x - width * .5;
           ctx.fillStyle = '#0e1723';
@@ -262,6 +285,7 @@ export function createStage(canvas: HTMLCanvasElement, rail?: HTMLElement) {
           ctx.fillRect(x, p.y + 2, width * member.hp / member.maxHp, 3.2 * k);
         }
         if ((member?.shield ?? state.team.shield) > 0) ellipse(ctx, p.x, p.y - size * .45, size * .42, size * .55, '#3995ea0d', '#6feaff91', k * 1.5);
+        ctx.restore();
       } });
     });
     planes.sort((a, b) => a.z - b.z).forEach(item => item.paint());
