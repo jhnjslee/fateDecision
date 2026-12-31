@@ -72,7 +72,10 @@
 .gp-floor-formation h2,.gp-board-header h2 {
   color:#ffebc4; text-shadow:0 2px 5px #100c14; font-size:var(--type-section-size,19px);
 }
-.gp-floor-formation h2 { margin:0 0 clamp(19px,3.1dvh,32px); text-align:center }
+.gp-floor-formation h2 {
+  margin:0 0 clamp(19px,3.1dvh,32px); text-align:center;
+  transform:translateY(calc(var(--floor-row) * -.22));
+}
 .gp-floorboards :is(.gp-positions,.gp-floor-editor .gp-grid-wrap) {
   width:calc(100% - var(--floor-depth)); transform:skewX(calc(-1 * var(--floor-lean))); transform-origin:left bottom;
 }
@@ -310,10 +313,11 @@
     inset-inline:1px; font-size:calc(var(--type-caption-compact,12px) - 2px);
     white-space:normal; overflow-wrap:anywhere; background:#262029e8;
   }
-  .gp-scene-footer .gp-crew-tabs button { gap:3px }
-  .gp-scene-footer .gp-crew-tabs button b { font-size:var(--type-caption-compact,12px) }
+  .gp-scene-footer .gp-crew-tabs { gap:3px }
+  #breakout .gp-scene-footer .gp-crew-tabs button { gap:2px; padding-inline:3px }
+  #pages #breakout .gp-scene-footer .gp-crew-tabs button b { font-size:calc(var(--type-caption-compact,12px) - 1px) }
   .gp-condition { width:10px; height:10px }
-  #breakout .gp-scene-footer .gp-crew-tabs .rb-face-icon { width:18px }
+  #breakout .gp-scene-footer .gp-crew-tabs .rb-face-icon { width:16px }
 }
 @media (orientation:portrait) {
   .gp-refit { --floor-row:clamp(36px,8.8dvh,68px); --floor-lean:11deg }
