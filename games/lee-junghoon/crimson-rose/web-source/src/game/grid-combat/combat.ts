@@ -14,7 +14,7 @@ export interface SkillStats { uses: number; damage: number; healing: number; shi
 export interface Unit extends Point {
   lane: number; previous: Point; walking: boolean; facing: -1 | 1;
   id: CrewId; index: number; position: Position; hp: number; maxHp: number; armor: number;
-  power: number; damage: number; healing: number; received: number; blocked: number;
+  power: number; damage: number; bossDamage: number; healing: number; received: number; blocked: number;
   shield: number; shieldUntil: number; downAt: number | null;
   slot: number | null; nextSlot: number; nextAt: number; basicAt: number; active: Match[];
   bloomAt: number | null; last: string; skills: Record<string, SkillStats>;
@@ -79,7 +79,7 @@ export function createFight(input: FightInput): Fight {
     return {
       ...point, lane: point.y, previous: point, walking: false, facing: 1,
       id, index, position, hp: startingHp, maxHp, armor: stats.armor * bonus.armor,
-      power: stats.power * (1 + (level - 1) * GROWTH.crewPower), damage: 0, healing: 0, received: 0, blocked: 0,
+      power: stats.power * (1 + (level - 1) * GROWTH.crewPower), damage: 0, bossDamage: 0, healing: 0, received: 0, blocked: 0,
       shield: 0, shieldUntil: 0, downAt: null, slot: null, nextSlot: 0,
       nextAt: slotTime(setup.timing, index, 0), basicAt: 1.05 + index * .12, active,
       bloomAt: !active.some(c => c.recipe === 'bloom') ? null
@@ -205,6 +205,7 @@ function hit(fight: Fight, unit: Unit, foe: Enemy, amount: number, pierce: numbe
   const damage = Math.min(foe.hp, Math.max(1, whole(amount - foe.armor * (1 - pierce))));
   foe.hp -= damage;
   unit.damage += damage;
+  if (foe.kind === 'jailer') unit.bossDamage += damage;
   stat.damage += damage;
   if (!foe.hp) {
     fight.kills++;

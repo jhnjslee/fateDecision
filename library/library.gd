@@ -236,13 +236,14 @@ func launch_web(web_url: String, local_web_path: String) -> void:
 	if OS.has_feature("web") and not local_web_path.is_empty():
 		var opened := bool(JavaScriptBridge.eval("""
 			(() => {
-				if (!["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)) return false;
+				const target = %s;
+				const gameUrl = new URL(target.path, location.href);
+				const localHost = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+				if (!localHost && gameUrl.href !== new URL("index.html", target.url).href) return false;
 				if (document.getElementById("local-web-game")) return true;
-
-				const gameUrl = new URL(%s, location.href);
 				const gameView = document.createElement("dialog");
 				gameView.id = "local-web-game";
-				gameView.setAttribute("aria-label", "로컬 웹게임");
+				gameView.setAttribute("aria-label", "웹게임");
 				gameView.style.cssText = "position:fixed;inset:0;width:100%%;height:100%%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#101722;color:white;box-sizing:border-box";
 				const layout = document.createElement("div");
 				layout.style.cssText = "height:100%%;display:flex;flex-direction:column";
@@ -260,22 +261,22 @@ func launch_web(web_url: String, local_web_path: String) -> void:
 				gameView.showModal();
 
 				fetch(gameUrl, { method: "HEAD" }).then(response => {
-					if (!response.ok) throw new Error("Missing local game");
+					if (!response.ok) throw new Error("Missing game build");
 					if (!gameView.isConnected) return;
 					const frame = document.createElement("iframe");
-					frame.title = "로컬 웹게임";
+					frame.title = "웹게임";
 					frame.style.cssText = "border:0;width:100%%;flex:1;min-height:0";
 					frame.src = gameUrl.href;
 					layout.append(frame);
 					frame.focus();
 				}).catch(() => {
 					const status = document.createElement("p");
-					status.textContent = "로컬 웹게임 빌드를 찾을 수 없습니다.";
+					status.textContent = "웹게임 빌드를 찾을 수 없습니다.";
 					layout.append(status);
 				});
 				return true;
 			})()
-		""" % JSON.stringify(local_web_path), true))
+		""" % JSON.stringify({"path": local_web_path, "url": web_url}), true))
 		if opened:
 			return
 	if not web_url.begins_with("https://") or OS.shell_open(web_url) != OK:

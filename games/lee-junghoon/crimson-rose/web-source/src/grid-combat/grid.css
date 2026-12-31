@@ -19,7 +19,7 @@
 }
 .gp-panel { border:1px solid var(--gp-line); background:#101b2af5; min-width:0; padding:clamp(8px,1vw,20px) }
 .gp-positions { width:min(78%,380px); display:grid; grid-template-columns:1fr 1fr; align-items:center; text-align:center; gap:6px }
-.gp-positions button,.gp-grid button,.gp-card,.gp-fighter,.gp-loot button {
+.gp-positions button,.gp-grid button,.gp-card,.gp-fighter {
   background:#111c2c; color:#ffedd1; border:1px solid var(--rarity,var(--gp-line)); border-radius:0;
   min-width:0; min-height:0; padding:4px; font:inherit; cursor:pointer;
 }
@@ -27,7 +27,6 @@
 .gp-positions .rb-face-icon,.gp-crew-tabs .rb-face-icon { width:30px; }
 .gp-crew-tabs button { display:inline-flex; align-items:center; gap:5px; padding-inline:8px }
 .gp-controls > span { color:#abc2d4 }
-.gp-result summary { cursor:pointer; color:#eed6a6; padding:3px }
 .gp-grid-wrap { position:relative; max-width:460px; }
 .gp-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
 .gp-grid button { min-height:75px; aspect-ratio:1.31; display:grid; grid-template-rows:auto 1fr auto; justify-items:center; align-items:center; font-size:var(--type-caption-size,13px); }
@@ -49,10 +48,10 @@
 .gp-match-list button { display:flex; gap:5px; align-items:center; text-align:left; white-space:normal; padding:4px 8px }
 .gp-match-list button span { display:block }
 .gp-match-list .rb-icon { width:26px }
-.gp-inventory,.gp-loot { display:flex; flex-wrap:wrap; gap:6px; margin-top:7px }
-.gp-card,.gp-loot button { display:grid; gap:4px; align-items:center; justify-items:center; min-width:105px; padding:6px }
-.gp-card small,.gp-loot small,.gp-loot span { font-size:var(--type-caption-size,13px) }
-.gp-card .rb-icon,.gp-loot .rb-icon { width:35px }
+.gp-inventory { display:flex; flex-wrap:wrap; gap:6px; margin-top:7px }
+.gp-card { display:grid; gap:4px; align-items:center; justify-items:center; min-width:105px; padding:6px }
+.gp-card small { font-size:var(--type-caption-size,13px) }
+.gp-card .rb-icon { width:35px }
 .gp-card[aria-disabled=true] { opacity:.65 }
 .gp-content button[aria-pressed=true],.gp-dialog button[aria-pressed=true] { outline:2px solid #f7d591; outline-offset:-2px; background-color:#26364a }
 .gp-options > div { display:flex; flex-wrap:wrap; gap:7px; background:#1b2b3e; padding:8px }
@@ -65,12 +64,7 @@
 .gp-book-row b { display:flex; gap:5px; align-items:center; color:var(--rarity,#ffedd1) }
 .gp-book-row .rb-icon { width:25px; }
 .gp-summary { display:grid; grid-template-columns:repeat(auto-fit,minmax(215px,1fr)); gap:10px }
-.gp-result { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); gap:8px; }
-.gp-result ol { padding-inline-start:1.4em }
-.gp-log { max-height:48dvh; overflow:auto; line-height:1.65 }
-.gp-log time { color:var(--gp-cyan); font-variant-numeric:tabular-nums }
 @media (max-width:760px) {
-  .gp-result { grid-template-columns:1fr }
   .gp-grid button { min-height:59px; }
 }
 @media (max-width:530px) {
@@ -93,5 +87,3 @@
 @media (max-height:520px) {
   .gp-footer { position:static; }
 }
-
-.gp-result .gp-log { padding:0; list-style:none; }

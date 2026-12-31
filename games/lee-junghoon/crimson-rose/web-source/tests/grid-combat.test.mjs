@@ -347,3 +347,48 @@ test('previous marching saves with a pending result keep their original timed wa
   const loaded = readSession(JSON.stringify({ ...state, pendingReward }));
   assert.deepEqual(restoreResult(loaded.campaign, loaded.pending).log, old.log);
 });
+
+test('the report counts actual boss HP lost from direct and periodic hits, and effective healing for the caster', () => {
+  const stage = { ...stages.at(-1), waves: [{ at: 0, groups: [['jailer', 1], ['guard', 1]] }] };
+  const boards = newCampaign().boards;
+  boards.captain = ['slash', 'slash', 'slash', null, null, null, null, null, null];
+  boards.diva = ['remedy', 'remedy', 'remedy', 'remedy', null, null, null, null, null];
+  const fight = rig(boards.captain, { stage, boards, formation: { captain: 'F2', diva: 'B2' },
+    fatigue: { captain: 50 } });
+  advance(fight, 0);
+  const [captain, diva] = fight.units;
+  assert.equal(diva.healing, 18);
+  assert.equal(captain.healing, 0);
+  assert.ok(captain.bossDamage > 0);
+  const earlyDamage = captain.bossDamage;
+  advance(fight, 1.1);
+  assert.ok(fight.log.some(event => event.type === 'tick' && event.status === 'bleed'));
+  assert.ok(captain.bossDamage > earlyDamage);
+  const boss = fight.foes.find(foe => foe.kind === 'jailer');
+  const teamBossDamage = () => fight.units.reduce((total, unit) => total + unit.bossDamage, 0);
+  assert.equal(teamBossDamage(), boss.maxHp - boss.hp);
+  boss.hp = 1;
+  const before = teamBossDamage();
+  advance(fight, 3);
+  assert.equal(teamBossDamage() - before, 1);
+  assert.ok(fight.units.every(unit => unit.damage >= unit.bossDamage));
+});
+
+test('a confirmed reward choice survives reload and is still granted only once at settlement', async () => {
+  const { fightFor, readSession, restoreResult } = await vite.ssrLoadModule('/src/game/grid-combat/session.ts');
+  const state = newCampaign();
+  replaceGrid(state, 'captain', ['slash','shot','ward','powder','remedy','anchor','cannon','slash',null]);
+  const snapshot = { stage: 0, timing: timingDefaults, keepDrops: false, marching: true, continuous: true };
+  const pending = choice => readSession(JSON.stringify({ ...state, pendingReward: { ...snapshot, choice } }));
+  assert.equal(pending(undefined).pending.choice, undefined);
+  assert.equal(pending('lightning').pending.choice, undefined);
+  const saved = pending('shot');
+  assert.equal(saved.pending.choice, 'shot');
+  assert.equal(saved.campaign.copies.shot, state.copies.shot);
+  const fight = restoreResult(saved.campaign, saved.pending);
+  const cardsBefore = saved.campaign.copies.shot;
+  const automatic = rollDrops(saved.campaign, 0, fight).filter(id => id === 'shot').length;
+  assert.ok(collect(saved.campaign, 0, fight, saved.pending.choice));
+  assert.equal(saved.campaign.copies.shot, cardsBefore + automatic + 1);
+  assert.equal(collect(saved.campaign, 0, fight, saved.pending.choice), false);
+});

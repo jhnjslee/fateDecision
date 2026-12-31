@@ -13,7 +13,8 @@ import { fightFor, readSession, restoreResult, type PendingReward } from '../gam
 import { advance, attackNames, type Fight } from '../game/grid-combat/combat';
 import { actionAt, trackActions, type SkillEvent } from './feedback';
 import { displayTime, renderEvents, scene } from './presentation';
-import { battleLine, button, gridView, previewChange, resultView } from './view';
+import { battleLine, button, gridView, previewChange } from './view';
+import { isResultMetric, resultView, rewardView, type ResultMetric } from './result-view';
 import { prep, type PrepPanel } from './prep-view';
 import { introSaveKey, showPrisonIntro } from './prison-intro';
 import './grid.css';
@@ -27,7 +28,7 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
   const sound = createDungeonSound();
   const cue = (key: Parameters<typeof sound.play>[0]) => { if (controls.sound()) sound.play(key); };
   let campaign = newCampaign(), data = campaign, timing = { ...timingDefaults };
-  let phase: 'intro' | 'prep' | 'fight' | 'result' = 'prep';
+  let phase: 'intro' | 'prep' | 'fight' | 'reward' | 'result' = 'prep';
   let intro: ReturnType<typeof showPrisonIntro> | undefined;
   let introSeen = false;
   let active = false, trial = false, developer = false, keepDrops = false, paused = false;
@@ -36,6 +37,7 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
   let crew: CrewId = 'captain', pick: string | undefined, focused: string | undefined;
   let note = '', selectedReward: SkillId | null = null, draft: Grid | undefined;
   let pendingReward: PendingReward | undefined;
+  let reportMetric: ResultMetric = 'damage';
   let search = '', onlyAvailable = false, shownAt = -1;
   let panel: PrepPanel = 'stage', targetSlot: number | null = null, targetPosition: Position | null = null;
   const skillActions = new Map<CrewId, SkillEvent>();
@@ -75,10 +77,17 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
       if (searchDetails && (searchOpen || search || onlyAvailable)) searchDetails.open = true;
       filters();
       drawPreview();
+    } else if (phase === 'reward' && fight) {
+      const drops = trial ? [] : rollDrops(data, stageIndex, fight, keepDrops);
+      content.innerHTML = rewardView(fight, data, drops, selectedReward, trial);
     } else if (phase === 'result' && fight) {
-      content.innerHTML = resultView(fight, data, stageIndex, rollDrops(data, stageIndex, fight, keepDrops), trial, selectedReward);
+      const retainedDrops = fight.outcome === 'loss' && !trial ? rollDrops(data, stageIndex, fight, keepDrops) : [];
+      content.innerHTML = resultView(fight, trial, reportMetric, retainedDrops);
     }
-    if (phaseBefore !== phase) root.scrollTop = 0;
+    if (phaseBefore !== phase) {
+      root.scrollTop = 0;
+      content.querySelector<HTMLElement>('[data-post-heading]')?.focus({ preventScroll: true });
+    }
   }
 
   function modal(title: string, html: string) {
@@ -146,7 +155,7 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
     fight = fightFor(data, stageIndex, timing);
     phase = 'fight'; root.dataset.phase = phase;
     paused = false; speed = 1; last = 0; shownAt = -1;
-    selectedReward = null; skillActions.clear();
+    selectedReward = null; reportMetric = 'damage'; skillActions.clear();
     combo = interrupt = undefined; dropUntil = -1;
     content.innerHTML = `<section class="gp-fight">
       <aside class="gp-battle-rail" aria-label="스테이지와 선원">
@@ -213,7 +222,7 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
     }
     if (fight.outcome) {
       dialog.close(); renderer.dispose(); renderer = undefined;
-      phase = 'result';
+      phase = fight.outcome === 'win' ? 'reward' : 'result';
       if (!trial) {
         pendingReward = { stage: stageIndex, timing: { ...timing }, keepDrops, marching: true, continuous: true };
         save();
@@ -262,8 +271,23 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
       if (name === 'retreat') leaveBattle();
       return;
     }
+    if (phase === 'reward' && fight) {
+      if (name === 'reward' && isSkill(id) && fight.stage.rewards.includes(id)) {
+        selectedReward = id; refresh();
+      } else if (name === 'confirm-reward' && selectedReward) {
+        if (pendingReward) {
+          pendingReward = { ...pendingReward, choice: selectedReward };
+          save();
+        }
+        phase = 'result';
+        cue('treasure'); refresh();
+      }
+      return;
+    }
     if (phase === 'result' && fight) {
-      if (name === 'reward' && isSkill(id)) { selectedReward = id; refresh(); }
+      if (name === 'metric' && isResultMetric(node.dataset.metric)) {
+        reportMetric = node.dataset.metric; refresh();
+      }
       if (name === 'settle') {
         if (!trial && !collect(data, stageIndex, fight, selectedReward, keepDrops)) return;
         if (!trial && fight.outcome === 'win') {
@@ -359,10 +383,10 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
     if (!active || phase === 'intro' || !target || target.disabled) return;
     const before = dialog.open;
     const selector = `[data-gp="${target.dataset.gp}"]` +
-      Object.entries(target.dataset).filter(([key]) => ['crew', 'slot', 'position', 'card', 'matchKey'].includes(key))
+      Object.entries(target.dataset).filter(([key]) => ['crew', 'slot', 'position', 'card', 'matchKey', 'metric'].includes(key))
         .map(([key, value]) => `[data-${key === 'matchKey' ? 'match-key' : key}="${value}"]`).join('');
     action(target);
-    if (!before && !dialog.open && !target.isConnected && phase === 'prep') root.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
+    if (!before && !dialog.open && !target.isConnected && (phase === 'prep' || phase === 'reward' || phase === 'result')) root.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
   });
   root.addEventListener('input', event => {
     if (!(event.target instanceof HTMLInputElement)) return;
@@ -466,7 +490,8 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
       campaign = saved.campaign;
       pendingReward = saved.pending;
       data = campaign; timing = { ...timingDefaults }; phase = 'prep'; trial = false; keepDrops = false;
-      paused = false; note = ''; crew = 'captain'; selectedReward = null; panel = 'stage'; targetSlot = targetPosition = null;
+      paused = false; note = ''; crew = 'captain'; selectedReward = null; reportMetric = 'damage';
+      panel = 'stage'; targetSlot = targetPosition = null;
       stageIndex = Math.min(campaign.cleared, stages.length - 1);
       if (developer) {
         trial = true;
@@ -479,8 +504,9 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
       if (pendingReward) {
         fight = restoreResult(campaign, pendingReward);
         if (fight) {
-          phase = 'result'; stageIndex = pendingReward.stage;
-          timing = pendingReward.timing; keepDrops = pendingReward.keepDrops;
+          selectedReward = fight.outcome === 'win' ? pendingReward.choice ?? null : null;
+          phase = fight.outcome === 'win' && !selectedReward ? 'reward' : 'result';
+          stageIndex = pendingReward.stage; timing = pendingReward.timing; keepDrops = pendingReward.keepDrops;
         } else {
           pendingReward = undefined;
         }

@@ -1,6 +1,6 @@
 import { timingDefaults, type TimingOptions } from './board';
 import { availableStages, crewLevel, lootSeed, readCampaign, type Campaign } from './campaign';
-import { crewIds, stages } from './catalog';
+import { crewIds, isSkill, stages, type SkillId } from './catalog';
 import { advance, createFight, type Fight } from './combat';
 
 export interface PendingReward {
@@ -9,6 +9,7 @@ export interface PendingReward {
   keepDrops: boolean;
   marching?: boolean;
   continuous?: boolean;
+  choice?: SkillId;
 }
 
 export function fightFor(state: Campaign, stage: number, timing: TimingOptions, marching = true, continuous = marching): Fight {
@@ -34,7 +35,9 @@ export function readSession(raw: string | null) {
     if (options?.diagonal === 'main') timing.diagonal = 'main';
     if (options?.comboMode === 'replace') timing.comboMode = 'replace';
     if (options?.bloomStart === 'ready') timing.bloomStart = 'ready';
-    pending = { stage: saved.stage, timing, keepDrops: saved.keepDrops === true, marching: saved.marching === true, continuous: saved.continuous === true };
+    const choice = isSkill(saved.choice) && stages[saved.stage].rewards.includes(saved.choice) ? saved.choice : undefined;
+    pending = { stage: saved.stage, timing, keepDrops: saved.keepDrops === true,
+      marching: saved.marching === true, continuous: saved.continuous === true, choice };
   } catch {
     return { campaign };
   }

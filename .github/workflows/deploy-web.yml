@@ -1,4 +1,4 @@
-name: Deploy Godot web demo
+name: Deploy web game library
 
 on:
   push:
@@ -52,6 +52,19 @@ jobs:
           for extension in html wasm pck; do
             test -s "build/web/index.$extension"
           done
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: games/lee-junghoon/crimson-rose/web-source/package-lock.json
+      - name: Build Crimson Rose Pirate
+        working-directory: games/lee-junghoon/crimson-rose/web-source
+        run: |
+          set -euo pipefail
+          npm ci
+          output="$GITHUB_WORKSPACE/build/web/web-games/crimson-rose"
+          npm run build -- --base ./ --outDir "$output"
+          test -s "$output/index.html"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/web

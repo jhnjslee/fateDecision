@@ -2,7 +2,7 @@ import { CREW, type CrewId } from '../game/breakout';
 import { face, icon } from '../breakout/cards';
 import { bloomPeriod, combinations, recipeIds, recipes, skillName, slotTime, type Grid, type Match, type RecipeId, type TimingOptions } from '../game/grid-combat/board';
 import { buyPrice, equipped, maxCardLevel, previewGrid, sellPrice, spare, upgradeCost, type Campaign } from '../game/grid-combat/campaign';
-import { cards, crewIds, enemies, rarityNames, skillIds, stages, type SkillId, type Stage } from '../game/grid-combat/catalog';
+import { cards, crewIds, enemies, rarityNames, skillIds, type SkillId, type Stage } from '../game/grid-combat/catalog';
 import type { Fight, Unit } from '../game/grid-combat/combat';
 import type { SkillEvent } from './feedback';
 import { displayTime } from './presentation';
@@ -149,33 +149,5 @@ export function battleLine(unit: Unit, fight: Fight, action?: SkillEvent) {
     </span>`;
 }
 
-const skillTitle = (id: string) => id === 'basic' ? '기본 공격'
+export const skillTitle = (id: string) => id === 'basic' ? '기본 공격'
   : Object.hasOwn(recipes, id) ? recipes[id as RecipeId].name : cards[id as SkillId]?.name ?? id;
-
-export function resultView(fight: Fight, state: Campaign, stage: number, drops: SkillId[], trial: boolean, selected: SkillId | null) {
-  const won = fight.outcome === 'win';
-  const goal = state.goal ? requirements(state.goal) : {};
-  return `<header class="gp-header"><div><small>${fight.stage.name}${trial ? ' · 모의 훈련' : ''}</small>
-    <h1>${won ? '승리' : '패배'}</h1></div>${button('settle', won && !trial ? '보상 받고 정비' : '배치로 돌아가기',
-      disabled(won && !trial && !selected), true)}</header>
-    <div class="gp-result">
-      <section class="gp-panel"><h2>전투 기록</h2>
-        <p>${fight.wave} / ${fight.stage.waves.length} 웨이브 · ${displayTime(fight.time)}초 · ${fight.kills} 처치
-        ${fight.reason === 'timeout' ? ' · 시간 초과' : fight.reason === 'down' ? ' · 전원 전투 불능' : ''}</p>
-        ${fight.units.map(unit => `<details><summary>${CREW[unit.id].name} · 피해 ${unit.damage} · 치유 ${unit.healing} · 받은 피해 ${unit.received} · 흡수 ${unit.blocked}</summary>
-          <ul>${Object.entries(unit.skills).map(([id, stats]) =>
-            `<li>${skillTitle(id)} · ${stats.uses}회 · 피해 ${stats.damage}${stats.healing ? ` · 치유 ${stats.healing}` : ''}${stats.shield ? ` · 보호막 ${stats.shield}` : ''}</li>`).join('')}</ul></details>`).join('')}
-        <details open><summary>주요 행동 기록</summary><ul class="gp-log">
-        ${fight.log.filter(event => event.text).map(event => `<li><time>${displayTime(event.time)}초</time> ${event.text}</li>`).join('')}</ul></details>
-      </section>
-      <section class="gp-panel"><h2>전리품</h2>
-        <p>${trial ? '훈련 보상은 본편에 반영되지 않습니다.' : drops.length ? '자동 수집 · ' +
-          skillIds.filter(id => drops.includes(id)).map(id => `${cards[id].name} ×${drops.filter(drop => drop === id).length}`).join(' · ')
-          : '획득 카드 없음'}</p>
-        ${won && !trial ? `<h3>카드 한 장 선택</h3><div class="gp-loot">
-          ${stages[stage].rewards.map(id => `<button type="button" data-gp="reward" data-card="${id}" data-rarity="${cards[id].rarity}" ${pressed(id === selected)}>
-            ${icon(id)}<b>${cards[id].name}</b><span>${rarityNames[cards[id].rarity]} · ${state.copies[id] ? `보유 ${state.copies[id]} / 장착 ${equipped(state,id)}` : '새 카드'}</span>
-            ${goal[id] ? `<small>수집 목표 · ${Math.min(goal[id]!, (state.copies[id] ?? 0) + 1 + drops.filter(drop => drop === id).length)} / ${goal[id]}장</small>` : ''}</button>`).join('')}</div>` : ''}
-      </section>
-    </div>`;
-}

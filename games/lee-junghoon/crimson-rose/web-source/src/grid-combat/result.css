@@ -1,0 +1,154 @@
+#breakout[data-phase=reward]:has(.gp-reward-screen) {
+  height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+#breakout[data-phase=reward] .gp-content { padding:0 }
+.gp-reward-screen {
+  --reward-scene:url('../assets/breakout/tidegate.png');
+  min-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  display:grid; align-content:center; justify-items:center; gap:clamp(8px,1.8dvh,22px);
+  padding:clamp(10px,2.2vw,34px);
+  background:linear-gradient(#10111bbb,#17111ce8), var(--reward-scene) center 56%/cover;
+}
+.gp-reward-screen[data-area=courtyard] { --reward-scene:url('../assets/breakout/bastion.png') }
+.gp-reward-screen[data-area=gate] { --reward-scene:url('../assets/breakout/sunrise.png') }
+.gp-reward-screen header { text-align:center }
+.gp-reward-screen h1 { color:#fce1a8; font-size:var(--type-screen-size,26px) }
+.gp-reward-screen header small { color:#dec4a1 }
+[data-post-heading]:focus { outline:none }
+.gp-reward-draft {
+  width:min(100%,920px); display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(6px,2.7vw,38px);
+  padding-block:6px 3px;
+}
+#breakout .gp-prize-card {
+  min-width:0; cursor:pointer; position:relative; text-align:left;
+  display:grid; grid-template-rows:auto auto 1fr auto; align-items:stretch; padding:4px;
+  border:1px solid #977757; background:#33232b; color:#fff1d8;
+  box-shadow:0 4px 0 #0e0b13; transition:transform 150ms, border-color 150ms;
+}
+#breakout .gp-prize-card:hover { border-color:#e1b881 }
+#breakout .gp-prize-card[aria-pressed=true] {
+  border-color:#ffe1a1; outline:2px solid #f1c678; outline-offset:0; transform:translateY(-5px);
+  background:#684636;
+}
+#breakout .gp-prize-card:focus-visible { outline:2px solid #ffe3a6; outline-offset:2px }
+@media (prefers-reduced-motion:reduce) { #breakout .gp-prize-card { transition:none } }
+.gp-prize-art {
+  height:clamp(108px,30dvh,262px); position:relative; display:grid; place-items:center; overflow:hidden;
+  background:radial-gradient(ellipse at center,#342338,#16131f 79%);
+}
+#breakout .gp-prize-art .rb-icon { width:auto; height:94%; max-width:100%; aspect-ratio:1; image-rendering:pixelated }
+.gp-prize-rank,.gp-prize-check {
+  position:absolute; top:4px; padding:2px 5px; background:#14111bed;
+  font-size:var(--type-caption-compact,12px); line-height:1.2;
+}
+.gp-prize-rank { left:4px; color:var(--rarity,#e5d0ac); border-left:2px solid var(--rarity,#e5d0ac) }
+.gp-prize-check { right:4px; color:#261a17; background:#f5d18b }
+.gp-prize-name {
+  display:block; padding:6px 5px; text-align:center; color:#ffe7bf; background:#3b2630;
+  font-size:var(--type-skill-size,17px); border-block:1px solid #ac8358;
+}
+.gp-prize-description,.gp-prize-count {
+  min-width:0; display:grid; align-content:start; gap:2px;
+  padding:clamp(5px,1.1vw,13px); background:#e0c69e; color:#322019; text-align:left;
+  font-size:var(--type-body-size,15px); line-height:1.45; word-break:keep-all; overflow-wrap:anywhere;
+  --pirate-type-color-body:#332119;
+  --pirate-type-color-caption:#573924;
+  --pirate-type-color-heading:#332119;
+  --pirate-type-color-active:#653326;
+}
+.gp-prize-description { min-height:5em }
+.gp-prize-count { font-size:var(--type-caption-compact,12px) }
+.gp-prize-count { border-top:1px solid #ad8560; background:#cdb18a }
+.gp-prize-count span { color:#68402c }
+.gp-reward-drops { text-align:center; margin:0; font-size:var(--type-caption-size,13px); color:#e9cfaa }
+.gp-reward-screen footer .gp-button { min-width:154px }
+@media (orientation:landscape) and (max-height:480px) {
+  .gp-reward-screen { gap:4px; padding:6px 7px 8px }
+  .gp-reward-screen h1 { font-size:var(--type-stage-compact,20px) }
+  .gp-reward-draft { width:min(100%,588px); gap:7px }
+  .gp-prize-art { height:clamp(50px,21dvh,108px) }
+  .gp-prize-name { padding-block:3px; font-size:var(--type-skill-compact,16px) }
+  .gp-prize-description,.gp-prize-count { padding:4px 5px; font-size:var(--type-caption-compact,12px); line-height:1.3 }
+  .gp-prize-description { min-height:4em }
+  .gp-reward-screen footer .gp-button { min-height:29px }
+  .gp-reward-drops { font-size:var(--type-caption-compact,12px) }
+}
+@media (max-width:480px) {
+  .gp-reward-draft { gap:5px }
+  .gp-prize-name { padding:4px 2px; font-size:var(--type-caption-size,13px) }
+  .gp-prize-art { height:auto; aspect-ratio:1 }
+  .gp-prize-description,.gp-prize-count { font-size:var(--type-caption-compact,12px); padding-inline:4px }
+}
+
+.gp-report { width:min(100%,1280px); margin:0 auto; padding:clamp(7px,2vw,24px) }
+.gp-report-header {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;
+  margin-bottom:clamp(9px,2vw,23px); padding:0 0 9px; border-bottom:1px solid #8c7154;
+}
+.gp-report-header h1 { font-size:var(--type-screen-size,26px); color:#ffde9e }
+.gp-report[data-outcome=loss] h1 { color:#ffafa2 }
+.gp-report-header h1 span { color:#f2e0ca; font-size:var(--type-section-size,19px); margin-left:4px }
+.gp-report-header small { color:#d5be9e }
+.gp-result { display:grid; grid-template-columns:minmax(0,2.2fr) minmax(220px,1fr); align-items:start; gap:clamp(8px,2vw,21px) }
+.gp-compare,.gp-report-record {
+  background:#1a1722; border:1px solid #82694f; min-width:0;
+  padding:clamp(8px,1.6vw,20px);
+}
+.gp-stat-tabs { display:flex; flex-wrap:wrap; gap:4px; margin:0 0 10px }
+#breakout .gp-stat-tabs button {
+  min-height:32px; padding:3px 7px; border:1px solid #876a52; border-image:none;
+  background:#2b222b; color:#ffe7c3; font-size:var(--type-caption-size,13px);
+}
+#breakout .gp-stat-tabs button[aria-pressed=true] {
+  background:#594033; outline:2px solid #f0cd8d; outline-offset:-2px;
+}
+.gp-stat-figure {
+  --chart-crew:clamp(85px,23%,158px); --chart-number:7ch; --chart-gap:7px;
+  margin:0; --chart-ink:#db685e;
+}
+.gp-stat-figure[data-metric=bossDamage] { --chart-ink:#b082dc }
+.gp-stat-figure[data-metric=healing] { --chart-ink:#72c5a0 }
+.gp-stat-figure[data-metric=received] { --chart-ink:#e6ab68 }
+.gp-stat-figure[data-metric=blocked] { --chart-ink:#74bae0 }
+.gp-stat-figure figcaption {
+  display:flex; justify-content:space-between; align-items:center; padding:6px 0; gap:5px; color:#fff0d7;
+}
+.gp-stat-figure figcaption b { color:#ffe0ad }
+.gp-stat-empty { margin:0; padding:4px 0; color:#d6c3a1 }
+.gp-stat-rows { display:grid; row-gap:3px; list-style:none; margin:0; padding:0 }
+.gp-stat-row,.gp-stat-scale {
+  display:grid; grid-template-columns:var(--chart-crew) minmax(0,1fr) var(--chart-number); gap:var(--chart-gap); align-items:center;
+}
+.gp-stat-row {
+  min-height:clamp(34px,7dvh,64px); padding:4px 0; border-bottom:1px solid #4f423f;
+}
+.gp-stat-crew { display:flex; align-items:center; gap:5px; color:#fff0d5; white-space:nowrap }
+.gp-stat-crew .rb-face-icon { width:clamp(22px,3vw,46px); flex:none; border:1px solid #947150 }
+.gp-stat-track {
+  position:relative; height:clamp(14px,2.7dvh,25px); margin:0; overflow:hidden;
+  border-inline-start:1px solid #ad8e77;
+  background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 1px),#62524e calc(25% - 1px) 25%), #30252e;
+}
+.gp-stat-track span { display:block; width:var(--share); height:100%; background:var(--chart-ink); box-shadow:inset 0 -2px #0e111b47 }
+.gp-stat-row data { color:#fff0d3; text-align:right; font-variant-numeric:tabular-nums }
+.gp-stat-scale { margin-top:5px; color:#d3ba9b; font-size:var(--type-caption-compact,12px) }
+.gp-stat-scale > div { display:flex; justify-content:space-between; font-variant-numeric:tabular-nums }
+.gp-report-record h2 { margin-bottom:6px; color:#ffe0ac }
+.gp-report-totals { margin:8px 0; display:grid; gap:3px }
+.gp-report-totals div { display:flex; justify-content:space-between; gap:8px; color:#ead6b5 }
+.gp-report-totals dd { margin:0; font-variant-numeric:tabular-nums; color:#fff0d5 }
+.gp-report-record details { border-top:1px solid #5e4a47 }
+.gp-report-record summary { cursor:pointer; padding:6px 0; color:#f1d5a2 }
+.gp-report-record ul { margin:4px 0 6px; padding-inline-start:18px }
+.gp-report-record .gp-log { list-style:none; padding:0; max-height:33dvh; overflow:auto; line-height:1.45 }
+.gp-log li { padding-block:2px }
+.gp-log time { color:#9ad8d4; font-variant-numeric:tabular-nums }
+@media (max-width:720px) {
+  .gp-result { grid-template-columns:1fr }
+  .gp-stat-figure { --chart-number:6ch; --chart-gap:4px }
+}
+@media (max-width:390px) {
+  .gp-stat-figure { --chart-crew:83px }
+  .gp-stat-crew b { font-size:var(--type-caption-size,13px) }
+  .gp-stat-scale div span:nth-child(even) { display:none }
+}
