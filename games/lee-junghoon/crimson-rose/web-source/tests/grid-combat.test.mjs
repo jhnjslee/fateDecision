@@ -97,9 +97,20 @@ test('targeting follows formation and offsets follow party index independently',
   assert.deepEqual(chunked.log, fight.log);
 });
 
+test('a new campaign starts with empty boards and its starter cards in inventory', () => {
+  const state = readCampaign(null);
+  assert.ok(Object.values(state.boards).every(board => board.length === 9 && board.every(slot => slot === null)));
+  assert.equal(spare(state, 'slash'), 2);
+  assert.equal(spare(state, 'powder'), 1);
+  assert.ok(place(state, 'captain', 0, 'slash'));
+  assert.ok(place(state, 'captain', 3, 'powder'));
+  assert.deepEqual(readCampaign(JSON.stringify(state)).boards.captain, state.boards.captain);
+});
+
 test('inventory prevents overbooking across boards, preserves equipped copies and restores presets and discoveries', () => {
   const state = newCampaign();
   assert.equal(place(state, 'captain', 4, 'lightning'), false);
+  assert.ok(place(state, 'captain', 0, 'slash'));
   assert.equal(place(state, 'captain', 1, 'slash'), true);
   assert.equal(place(state, 'captain', 2, 'slash'), false);
   state.gold = 300;

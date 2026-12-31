@@ -160,12 +160,14 @@ export function prep(view: PrepView) {
           }).join('')}
         </div>
       </div>
-      <span class="gp-note" role="status">${targetPosition ? '배치할 동료를 선택하세요' : note}</span>
-      <div class="gp-scene-actions">
+      <div class="gp-scene-message">
+        <span class="gp-note" role="status">${targetPosition ? '배치할 동료를 선택하세요' : note}</span>
         ${targetPosition ? button('cancel-position', '취소') : ''}
-        ${!targetPosition && panel === 'cards' ? button('unseat', '해제', disabled(!position)) : ''}
-        ${!targetPosition && state.fatigue[crew] ? button('rest', '휴식 ' + restCost,
-          `title="금화 ${restCost} · ${CREW[crew].name}의 피로도를 0으로 회복" data-pirate-tooltip ${disabled(state.gold < restCost)}`) : ''}
+      </div>
+      <div class="gp-scene-actions">
+        ${panel === 'cards' ? button('unseat', '해제', disabled(!position || !!targetPosition)) : ''}
+        ${state.fatigue[crew] ? button('rest', '휴식 ' + restCost,
+          `title="금화 ${restCost} · ${CREW[crew].name}의 피로도를 0으로 회복" data-pirate-tooltip ${disabled(state.gold < restCost || !!targetPosition)}`) : ''}
         ${button('fight', '전투 시작', disabled(!party.length), true)}
       </div>
     </footer></section>`;

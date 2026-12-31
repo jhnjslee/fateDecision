@@ -25,8 +25,6 @@ export interface Campaign {
 
 export function newCampaign(): Campaign {
   const boards: Boards = { captain: emptyGrid(), diva: emptyGrid(), wanderer: emptyGrid(), giant: emptyGrid() };
-  boards.captain[0] = 'slash';
-  boards.captain[3] = 'powder';
   return {
     version: 1, gold: 12, cleared: 0, attempts: 0, unlocked: ['captain'], formation: { captain: 'F2' },
     copies: { slash: 2, anchor: 1, powder: 1, ward: 1, remedy: 1, shot: 1, cannon: 1 },
@@ -227,7 +225,6 @@ export function readCampaign(raw: string | null): Campaign {
       state.mastery[id] = bounded(record(saved.mastery)[id], 99999);
     }
     state.formation = {};
-    state.boards.captain = emptyGrid();
     for (const id of state.unlocked) {
       const pos = record(saved.formation)[id];
       if (positions.includes(pos as Position) && !Object.values(state.formation).includes(pos as Position)) putCrew(state, id, pos as Position);

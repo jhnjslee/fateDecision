@@ -220,7 +220,7 @@
 .gp-combo-swatch { display:inline-block; width:13px; height:5px; background:var(--trace) }
 
 .gp-scene-footer {
-  display:grid; grid-template-columns:minmax(0,auto) minmax(0,1fr) auto;
+  position:relative; display:grid; grid-template-columns:minmax(0,1fr) auto;
   align-items:center; gap:10px; min-width:0;
 }
 .gp-crew-strip,.gp-scene-actions { display:flex; align-items:center; gap:6px; min-width:0 }
@@ -233,7 +233,15 @@
 .gp-scene-footer .gp-crew-tabs button span:not(.rb-face-icon) { display:grid; gap:2px; white-space:nowrap }
 .gp-scene-footer .gp-crew-tabs small { color:#e0c59c; font-size:var(--type-caption-compact,12px) }
 .gp-scene-footer .gp-crew-tabs button[data-seated=false] .rb-face-icon { filter:saturate(.45) }
-.gp-scene-footer .gp-note { color:#ffe1a9; text-shadow:0 2px 4px #000; font-size:var(--type-caption-size,13px); }
+.gp-scene-message {
+  position:absolute; inset:auto auto calc(100% + 3px) 0; z-index:3;
+  display:flex; align-items:center; gap:6px; max-width:100%;
+  padding:3px 6px; background:#211923f5; border-left:2px solid #b48a5d;
+  pointer-events:none;
+}
+.gp-scene-message:has(.gp-note:empty) { display:none }
+.gp-scene-message .gp-note { flex:0 1 auto; min-width:0; color:#ffe1a9; font-size:var(--type-caption-size,13px); }
+#breakout .gp-scene-message .gp-button { min-height:23px; padding-block:2px; pointer-events:auto }
 .gp-scene-actions { justify-content:flex-end; white-space:nowrap }
 @media (orientation:landscape) and (max-height:480px) {
   .gp-refit { --pad:6px; --formation-row:clamp(35px,15dvh,60px); --board-row:clamp(40px,17dvh,65px); gap:6px }
@@ -247,9 +255,7 @@
   .gp-scene-footer .rb-face-icon { width:23px }
 }
 @media (max-width:900px) {
-  .gp-scene-footer { grid-template-columns:minmax(0,1fr) auto; gap:4px }
-  .gp-scene-footer .gp-note { grid-column:1/-1; grid-row:2; margin-top:-4px }
-  .gp-scene-footer .gp-note:empty { display:none }
+  .gp-scene-footer { gap:4px }
 }
 @media (orientation:portrait), (max-width:540px) {
   .gp-refit { --formation-row:clamp(41px,9dvh,70px); --board-row:clamp(45px,10dvh,73px); }

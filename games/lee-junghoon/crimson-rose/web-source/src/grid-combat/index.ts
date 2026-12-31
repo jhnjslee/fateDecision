@@ -68,6 +68,7 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
     const phaseBefore = root.dataset.phase;
     root.dataset.phase = phase;
     if (phase === 'prep') {
+      const scrollTop = root.scrollTop;
       const prior = content.querySelector<HTMLElement>('.gp-tray');
       const scroll = prior?.dataset.panel === panel ? prior.querySelector('.gp-tray-body')?.scrollTop : undefined;
       const searchOpen = prior?.querySelector<HTMLDetailsElement>('.gp-card-search')?.open;
@@ -77,6 +78,7 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
       if (searchDetails && (searchOpen || search || onlyAvailable)) searchDetails.open = true;
       filters();
       drawPreview();
+      if (phaseBefore === phase) root.scrollTop = scrollTop;
     } else if (phase === 'reward' && fight) {
       const drops = trial ? [] : rollDrops(data, stageIndex, fight, keepDrops);
       content.innerHTML = rewardView(fight, data, drops, selectedReward, trial);
