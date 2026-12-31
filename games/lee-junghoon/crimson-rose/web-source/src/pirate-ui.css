@@ -503,3 +503,10 @@ input.pirate-toggle:checked,
   filter: none;
   opacity: 1;
 }
+
+#pirate-tooltip {
+  color:#382016;
+  --type-color-body:#382016;
+  --pirate-type-color-body:#382016;
+  text-shadow:none;
+}

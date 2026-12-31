@@ -5,7 +5,7 @@ import { createDungeonSound } from '../dungeon-sound';
 import { CREW, type CrewId } from '../game/breakout';
 import { combinations, recipeIds, recipes, timingDefaults, type Grid, type RecipeId, type TimingOptions } from '../game/grid-combat/board';
 import {
-  availableStages, buy, collect, exchange, newCampaign, place, putCrew, previewGrid, quickGrid, replaceGrid, rollDrops,
+  availableStages, buy, collect, exchange, newCampaign, newDeveloperCampaign, place, putCrew, previewGrid, quickGrid, replaceGrid, restCrew, rollDrops,
   saveKey, sell, spare, upgrade,
 } from '../game/grid-combat/campaign';
 import { canEquip, cards, crewIds, isSkill, skillIds, stages, type Position, type SkillId } from '../game/grid-combat/catalog';
@@ -30,14 +30,14 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
   let phase: 'intro' | 'prep' | 'fight' | 'result' = 'prep';
   let intro: ReturnType<typeof showPrisonIntro> | undefined;
   let introSeen = false;
-  let active = false, trial = false, keepDrops = false, paused = false;
+  let active = false, trial = false, developer = false, keepDrops = false, paused = false;
   let fight: Fight | undefined, renderer: ReturnType<typeof createStage> | undefined;
   let speed = 1, raf = 0, last = 0, stageIndex = 0;
   let crew: CrewId = 'captain', pick: string | undefined, focused: string | undefined;
   let note = '', selectedReward: SkillId | null = null, draft: Grid | undefined;
   let pendingReward: PendingReward | undefined;
   let search = '', onlyAvailable = false, shownAt = -1;
-  let panel: PrepPanel = 'stage', targetSlot: number | null = null;
+  let panel: PrepPanel = 'stage', targetSlot: number | null = null, targetPosition: Position | null = null;
   const skillActions = new Map<CrewId, SkillEvent>();
   let combo: SkillEvent | undefined;
   let interrupt: { text: string; until: number } | undefined;
@@ -69,7 +69,7 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
       const prior = content.querySelector<HTMLElement>('.gp-tray');
       const scroll = prior?.dataset.panel === panel ? prior.querySelector('.gp-tray-body')?.scrollTop : undefined;
       const searchOpen = prior?.querySelector<HTMLDetailsElement>('.gp-card-search')?.open;
-      content.innerHTML = prep({ state: data, stageIndex, crew, timing, pick, focused, targetSlot, panel, note, trial, keepDrops });
+      content.innerHTML = prep({ state: data, stageIndex, crew, timing, pick, focused, targetSlot, targetPosition, panel, note, trial, developer, keepDrops });
       if (scroll) content.querySelector('.gp-tray-body')!.scrollTop = scroll;
       const searchDetails = content.querySelector<HTMLDetailsElement>('.gp-card-search');
       if (searchDetails && (searchOpen || search || onlyAvailable)) searchDetails.open = true;
@@ -129,7 +129,7 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
   function changeToTrial(value: boolean) {
     trial = value;
     stageIndex = 0; crew = 'captain'; pick = focused = undefined; note = '';
-    panel = value ? 'options' : 'stage'; targetSlot = null;
+    panel = value ? 'options' : 'stage'; targetSlot = targetPosition = null;
     data = value ? newCampaign() : campaign;
     if (value) {
       data.unlocked = [...crewIds];
@@ -267,26 +267,36 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
       }
       return;
     }
+    if (name !== 'crew' && name !== 'position') targetPosition = null;
     switch (name) {
       case 'stage-info': panel = 'stage'; pick = undefined; targetSlot = null; refresh(); break;
-      case 'crew-menu': case 'cards': panel = 'cards'; refresh(); break;
+      case 'cards': panel = 'cards'; refresh(); break;
       case 'favorites': panel = 'favorites'; refresh(); break;
       case 'options': panel = 'options'; refresh(); break;
-      case 'crew':
+      case 'crew': {
         crew = node.dataset.crew as CrewId; panel = 'cards'; pick = focused = undefined; targetSlot = null;
-        refresh(); break;
-      case 'position': {
-        const position = node.dataset.position as Position;
-        const occupant = data.unlocked.find(id => data.formation[id] === position);
-        if (occupant && panel === 'stage') {
-          crew = occupant; panel = 'cards'; pick = focused = undefined; targetSlot = null; refresh();
-        } else {
-          panel = 'cards';
-          remember(() => putCrew(data, crew, position));
-        }
+        const destination = targetPosition;
+        targetPosition = null;
+        if (destination) remember(() => putCrew(data, crew, destination));
+        else refresh();
         break;
       }
+      case 'position': {
+        const position = node.dataset.position as Position;
+        targetPosition = targetPosition === position ? null : position;
+        pick = focused = undefined;
+        targetSlot = null;
+        refresh();
+        break;
+      }
+      case 'cancel-position': refresh(); break;
       case 'unseat': remember(() => putCrew(data, crew, null)); break;
+      case 'rest':
+        if (restCrew(data, crew)) {
+          note = CREW[crew].name + ' · 피로 회복';
+          save(); refresh();
+        }
+        break;
       case 'card':
         if (isSkill(id) && canEquip(id, crew) && spare(data, id) > 0) {
           pick = pick === 'card:' + id ? undefined : 'card:' + id;
@@ -296,13 +306,12 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
       case 'slot': dropOn(Number(node.dataset.slot)); break;
       case 'equip-target': if (targetSlot !== null && pick?.startsWith('card:')) dropOn(targetSlot); break;
       case 'return-card': if (pick?.startsWith('slot:')) remember(() => place(data, crew, Number(pick!.slice(5)), null)); break;
-      case 'highlight': focused = node.dataset.matchKey; refresh(); break;
+      case 'combos':
+        panel = panel === 'combos' ? 'cards' : 'combos'; focused = pick = undefined; targetSlot = null; refresh(); break;
+      case 'highlight': focused = focused === node.dataset.matchKey ? undefined : node.dataset.matchKey; refresh(); break;
       case 'book': panel = 'book'; refresh(); break;
       case 'hold': panel = 'manage'; refresh(); break;
-      case 'summary':
-        modal('파티 카드판', `<div class="gp-summary">${crewIds.filter(id => data.formation[id]).map((id, index) =>
-          `<section><h3>${CREW[id].name} · ${data.formation[id]}</h3>${gridView(data.boards[id], data, timing, index, undefined, undefined, true)}</section>`).join('')}</div>`);
-        break;
+      case 'summary': panel = 'party'; refresh(); break;
       case 'favorite':
         data.favorite = data.favorite.includes(recipe) ? data.favorite.filter(id => id !== recipe) : [...data.favorite, recipe];
         save(); refresh(); break;
@@ -342,8 +351,8 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
     if (!active || phase === 'intro' || !target || target.disabled) return;
     const before = dialog.open;
     const selector = `[data-gp="${target.dataset.gp}"]` +
-      Object.entries(target.dataset).filter(([key]) => ['crew', 'slot', 'position', 'card'].includes(key))
-        .map(([key, value]) => `[data-${key}="${value}"]`).join('');
+      Object.entries(target.dataset).filter(([key]) => ['crew', 'slot', 'position', 'card', 'matchKey'].includes(key))
+        .map(([key, value]) => `[data-${key === 'matchKey' ? 'match-key' : key}="${value}"]`).join('');
     action(target);
     if (!before && !dialog.open && !target.isConnected && phase === 'prep') root.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
   });
@@ -357,7 +366,12 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
   root.addEventListener('change', event => {
     const input = event.target as HTMLInputElement | HTMLSelectElement;
     switch (input.dataset.change) {
-      case 'stage': stageIndex = Number(input.value); panel = 'stage'; pick = undefined; targetSlot = null; break;
+      case 'stage': {
+        const selected = Number(input.value);
+        if (!Number.isInteger(selected) || selected < 0 || selected >= (trial ? stages.length : availableStages(data))) return;
+        stageIndex = selected; panel = 'stage'; pick = focused = undefined; targetSlot = targetPosition = null;
+        break;
+      }
       case 'cycle': timing.cycle = Number(input.value) as TimingOptions['cycle']; break;
       case 'start': timing.start = Number(input.value) as TimingOptions['start']; break;
       case 'diagonal': timing.diagonal = input.value as TimingOptions['diagonal']; break;
@@ -431,9 +445,10 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
   });
 
   return {
-    show() {
+    show(openDeveloper = false) {
       if (active) return;
       active = true;
+      developer = openDeveloper;
       let raw: string | null = null;
       try {
         raw = localStorage.getItem(saveKey);
@@ -443,8 +458,16 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
       campaign = saved.campaign;
       pendingReward = saved.pending;
       data = campaign; timing = { ...timingDefaults }; phase = 'prep'; trial = false; keepDrops = false;
-      paused = false; note = ''; crew = 'captain'; selectedReward = null; panel = 'stage'; targetSlot = null;
+      paused = false; note = ''; crew = 'captain'; selectedReward = null; panel = 'stage'; targetSlot = targetPosition = null;
       stageIndex = Math.min(campaign.cleared, stages.length - 1);
+      if (developer) {
+        trial = true;
+        stageIndex = 0;
+        pendingReward = undefined;
+        data = newDeveloperCampaign();
+        refresh(); root.focus({ preventScroll: true }); controls.sync();
+        return;
+      }
       if (pendingReward) {
         fight = restoreResult(campaign, pendingReward);
         if (fight) {
@@ -494,7 +517,8 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
       event.preventDefault();
       if (phase === 'fight') {
         modal('전투 일시정지', `${button('close', '전투 계속', '', true)} ${button('retreat', '정비로 돌아가기')}`); controls.sync();
-      } else if (pick) { pick = undefined; refresh(); }
+      } else if (targetPosition) { targetPosition = null; refresh(); }
+      else if (pick) { pick = undefined; refresh(); }
       else if (phase === 'prep' && panel !== 'stage') { panel = 'stage'; targetSlot = null; refresh(); }
       else if (phase === 'prep') controls.exit();
     },

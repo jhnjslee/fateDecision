@@ -8,7 +8,7 @@ after(() => vite.close());
 const { combinations, emptyGrid, timingDefaults } = await vite.ssrLoadModule('/src/game/grid-combat/board.ts');
 const { advance, createFight } = await vite.ssrLoadModule('/src/game/grid-combat/combat.ts');
 const { stages } = await vite.ssrLoadModule('/src/game/grid-combat/catalog.ts');
-const { availableStages, buy, collect, equipped, exchange, newCampaign, place, putCrew, quickGrid, readCampaign,
+const { availableStages, buy, collect, equipped, exchange, newCampaign, newDeveloperCampaign, place, putCrew, quickGrid, readCampaign, restCrew, restCost,
   replaceGrid, rollDrops, sell, spare, upgrade } = await vite.ssrLoadModule('/src/game/grid-combat/campaign.ts');
 
 const { actionAt, trackActions } = await vite.ssrLoadModule('/src/grid-combat/feedback.ts');
@@ -239,4 +239,56 @@ test('the pre-movement storage format replays an unclaimed reward with the old p
   const restored = restoreResult(loaded.campaign, loaded.pending);
   assert.deepEqual(restored.log, old.log);
   assert.equal(restored.units[0].x, .318);
+});
+
+test('fatigue survives a reload, affects starting HP only, and is charged once on settlement', async () => {
+  const { fightFor, readSession, restoreResult } = await vite.ssrLoadModule('/src/game/grid-combat/session.ts');
+  const state = newCampaign();
+  state.unlocked.push('diva');
+  state.fatigue = { captain: 90, diva: 55 };
+  const pendingReward = { stage: 0, timing: timingDefaults, keepDrops: false, marching: true };
+  const before = fightFor(state, 0, timingDefaults);
+  assert.equal(before.units[0].hp, 148);
+  assert.equal(before.units[0].maxHp, 180);
+  assert.deepEqual(state.fatigue, { captain: 90, diva: 55 });
+  advance(before, 100);
+  assert.equal(before.outcome, 'loss');
+
+  const loaded = readSession(JSON.stringify({ ...state, pendingReward }));
+  const restored = restoreResult(loaded.campaign, loaded.pending);
+  assert.deepEqual(restored.log, before.log);
+  assert.ok(collect(loaded.campaign, 0, restored, null));
+  assert.deepEqual(loaded.campaign.fatigue, { captain: 100, diva: 20 });
+  assert.equal(collect(loaded.campaign, 0, restored, null), false);
+  assert.equal(loaded.campaign.fatigue.diva, 20);
+});
+
+test('rest spends gold only on a tired unlocked crew member and leaves other crew unchanged', () => {
+  const state = newCampaign();
+  state.fatigue.captain = 20;
+  assert.equal(restCrew(state, 'diva'), false);
+  assert.equal(state.gold, 12);
+  assert.equal(restCrew(state, 'captain'), true);
+  assert.equal(state.fatigue.captain, 0);
+  assert.equal(state.gold, 12 - restCost);
+  assert.equal(restCrew(state, 'captain'), false);
+  state.gold = 0;
+  state.fatigue.captain = 20;
+  assert.equal(restCrew(state, 'captain'), false);
+  assert.equal(state.fatigue.captain, 20);
+  const { fatigue, ...oldSave } = state;
+  assert.equal(readCampaign(JSON.stringify(oldSave)).fatigue.captain, 0);
+});
+
+test('the developer campaign opens all stages, recipes and cards on a separate state', () => {
+  const dev = newDeveloperCampaign();
+  const normal = newCampaign();
+  assert.equal(availableStages(dev), stages.length);
+  assert.deepEqual(dev.unlocked, ['captain', 'diva', 'wanderer', 'giant']);
+  assert.ok(Object.values(dev.copies).every(count => count >= 36));
+  assert.ok(Object.values(dev.journal).every(level => level === 3));
+  assert.ok(replaceGrid(dev, 'captain', full()));
+  assert.equal(availableStages(normal), 1);
+  assert.equal(normal.copies.slash, 2);
+  assert.equal(normal.journal.bloom, undefined);
 });

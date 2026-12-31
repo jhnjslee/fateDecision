@@ -365,3 +365,17 @@ body[data-page='breakout'] .landscape-hint { display:none }
 @media (max-width:740px) and (orientation:landscape) {
   .rb-hud { grid-template-columns:minmax(max-content,1fr) 1fr auto }
 }
+
+.rb-developer-frame {
+  position:absolute; left:50%; top:50%; width:min(100%,calc(100svh * 1.777)); aspect-ratio:1672/941;
+  transform:translate(-50%,-50%); z-index:3; pointer-events:none;
+}
+.rb-developer-frame .rb-developer {
+  position:absolute; top:71.7%; left:55.5%; width:20%; height:max(33px,7.6%); min-width:max-content;
+  transform:translate(-50%,-50%); pointer-events:auto; padding-inline:10px;
+  white-space:nowrap; --pirate-button-edge:8px 12px;
+}
+@media (orientation:portrait) {
+  .rb-developer-frame { width:172%; transform:translate(-39%,-50%) }
+  .rb-developer-frame .rb-developer { left:55%; width:19% }
+}

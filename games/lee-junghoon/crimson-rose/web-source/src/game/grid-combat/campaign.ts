@@ -7,6 +7,10 @@ import type { Fight } from './combat';
 export const saveKey = 'crimson-rose-crew.grid-combat.v03';
 export const upgradeCost = 10;
 export const maxCardLevel = 5;
+export const fatigueCap = 100;
+export const restCost = 6;
+const fatiguePerBattle = 20;
+const benchRecovery = 35;
 export type Knowledge = 0 | 1 | 2 | 3;
 type Counts = Partial<Record<SkillId, number>>;
 export interface Campaign {
@@ -16,6 +20,7 @@ export interface Campaign {
   goal: RecipeId | null; favorite: RecipeId[];
   xp: Partial<Record<CrewId, number>>; mastery: Partial<Record<RecipeId, number>>;
   presets: Partial<Record<CrewId, Grid>>;
+  fatigue: Partial<Record<CrewId, number>>;
 }
 
 export function newCampaign(): Campaign {
@@ -25,8 +30,25 @@ export function newCampaign(): Campaign {
   return {
     version: 1, gold: 12, cleared: 0, attempts: 0, unlocked: ['captain'], formation: { captain: 'F2' },
     copies: { slash: 2, anchor: 1, powder: 1, ward: 1, remedy: 1, shot: 1, cannon: 1 },
-    boards, levels: {}, journal: { rush: 1 }, goal: null, favorite: [], xp: {}, mastery: {}, presets: {},
+    boards, levels: {}, journal: { rush: 1 }, goal: null, favorite: [], xp: {}, mastery: {}, presets: {}, fatigue: {},
   };
+}
+
+export function newDeveloperCampaign(): Campaign {
+  const state = newCampaign();
+  state.cleared = stages.length;
+  state.unlocked = [...crewIds];
+  state.copies = Object.fromEntries(skillIds.map(id => [id, 36]));
+  for (const id of recipeIds) state.journal[id] = 3;
+  state.gold = 180;
+  return state;
+}
+
+export function restCrew(state: Campaign, id: CrewId): boolean {
+  if (!state.unlocked.includes(id) || !state.fatigue[id] || state.gold < restCost) return false;
+  state.gold -= restCost;
+  state.fatigue[id] = 0;
+  return true;
 }
 
 export function equipped(state: Campaign, id: SkillId, except?: CrewId): number {
@@ -151,6 +173,11 @@ export function collect(state: Campaign, stage: number, fight: Fight, choice: Sk
   for (const id of items) state.copies[id] = (state.copies[id] ?? 0) + 1;
   state.attempts++;
   fight.settled = true;
+  const deployed = new Set(fight.units.map(unit => unit.id));
+  for (const id of state.unlocked) {
+    const change = deployed.has(id) ? fatiguePerBattle : -benchRecovery;
+    state.fatigue[id] = Math.min(fatigueCap, Math.max(0, (state.fatigue[id] ?? 0) + change));
+  }
   if (fight.outcome !== 'win') return true;
   state.gold += 18 + stage * 6;
   state.cleared = Math.max(state.cleared, stage + 1);
@@ -205,6 +232,7 @@ export function readCampaign(raw: string | null): Campaign {
       const pos = record(saved.formation)[id];
       if (positions.includes(pos as Position) && !Object.values(state.formation).includes(pos as Position)) putCrew(state, id, pos as Position);
       state.xp[id] = bounded(record(saved.xp)[id], 99999);
+      state.fatigue[id] = bounded(record(saved.fatigue)[id], fatigueCap);
       replaceGrid(state, id, gridFrom(record(saved.boards)[id]));
       if (Array.isArray(record(saved.presets)[id])) state.presets[id] = gridFrom(record(saved.presets)[id]);
     }

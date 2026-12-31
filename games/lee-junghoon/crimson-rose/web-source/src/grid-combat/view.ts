@@ -20,16 +20,45 @@ export function timeOf(match: Match, timing: TimingOptions, index: number, state
     : displayTime(slotTime(timing, index, match.slot)) + '초';
 }
 
-export function gridView(board: Grid, state: Campaign, timing: TimingOptions, offset: number, highlighted?: string, pick?: string, readonly = false) {
+export function comboLabel(match: Match) {
+  return recipes[match.recipe].name + (match.recipe === 'rush' ? ' · ' + (Math.floor(match.cells[0] / 3) + 1) + '행'
+    : match.recipe === 'diagonal' ? (match.cells[0] === 0 ? ' ↘' : ' ↙') : '');
+}
+
+function comboLines(active: readonly Match[], focused?: string) {
+  if (!active.length) return '';
+  const paths = active.map(match => {
+    const points = match.cells.map(cell => [50 + cell % 3 * 100, 66 + Math.floor(cell / 3) * 100]);
+    const bloom = match.recipe === 'bloom';
+    const path = bloom ? 'M 15 14 H 285 V 287 H 15 Z' : 'M ' + points.map(point => point.join(' ')).join(' L ');
+    return `<g data-combo="${match.key}" data-muted="${!!focused && focused !== match.key}">
+      <path d="${path}" pathLength="100" vector-effect="non-scaling-stroke"/>
+      ${bloom ? '<circle cx="150" cy="150" r="42" pathLength="100" vector-effect="non-scaling-stroke"/>' : points.map(([x, y]) => `<circle class="gp-combo-knot" cx="${x}" cy="${y}" r="4"/>`).join('')}
+    </g>`;
+  }).join('');
+  return `<svg class="gp-combo-lines" viewBox="0 0 300 300" preserveAspectRatio="none" aria-hidden="true">${paths}</svg>`;
+}
+
+interface FloorGrid {
+  target: number | null;
+  trace: boolean;
+}
+
+export function gridView(board: Grid, state: Campaign, timing: TimingOptions, offset: number, highlighted?: string, pick?: string, readonly = false, floor?: FloorGrid) {
   const active = combinations(board, timing.diagonal);
   const marker = active.find(match => match.key === highlighted) ?? active.find(match => match.recipe === 'bloom') ?? active[0];
+  const visible = floor?.trace ? active.filter(match => !highlighted || match.key === highlighted) : [];
   return `<div class="gp-grid-wrap"><div class="gp-grid">${board.map((id, slot) => `
     <button type="button" data-gp="slot" data-slot="${slot}" ${readonly ? 'disabled' : id ? 'draggable="true"' : ''}
-      ${pressed(pick === 'slot:' + slot)} data-match="${!!marker?.cells.includes(slot)}" ${id ? `data-rarity="${cards[id].rarity}" title="${cards[id].description}" data-pirate-tooltip` : ''}
+      ${pressed(pick === 'slot:' + slot || floor?.target === slot)}
+      data-match="${floor ? visible.some(match => match.cells.includes(slot)) : !!marker?.cells.includes(slot)}"
+      ${id ? `data-rarity="${cards[id].rarity}" title="${cards[id].description}" data-pirate-tooltip` : ''}
       aria-label="${slot + 1}번 · ${displayTime(slotTime(timing, offset, slot))}초 · ${id ? skillName(id, state.levels[id]) : '빈칸'}">
-      <span class="gp-slot-time"><b>${slot + 1}</b><span>${displayTime(slotTime(timing, offset, slot))}초</span></span>
-      ${id ? next(id, state) : '<i>+</i>'}</button>`).join('')}</div>
-    ${marker ? `<div class="gp-connect" data-shape="${marker.recipe}" data-start="${marker.cells[0]}" aria-hidden="true"></div>` : ''}</div>`;
+      ${floor ? id ? `<div class="gp-skill-tile">${icon(id)}<b>${skillName(id, state.levels[id])}</b></div>` : '<i>+</i>'
+        : `<span class="gp-slot-time"><b>${slot + 1}</b><span>${displayTime(slotTime(timing, offset, slot))}초</span></span>
+          ${id ? next(id, state) : '<i>+</i>'}`}</button>`).join('')}</div>
+    ${floor ? floor.trace ? comboLines(active, highlighted) : ''
+      : marker ? `<div class="gp-connect" data-shape="${marker.recipe}" data-start="${marker.cells[0]}" aria-hidden="true"></div>` : ''}</div>`;
 }
 
 export function warnings(stage: Stage) {

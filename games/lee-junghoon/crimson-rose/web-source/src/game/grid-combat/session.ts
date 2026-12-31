@@ -13,7 +13,7 @@ export interface PendingReward {
 export function fightFor(state: Campaign, stage: number, timing: TimingOptions, marching = true): Fight {
   return createFight({
     stage: stages[stage], marching, lootSeed: lootSeed(state, stage), boards: state.boards,
-    formation: state.formation, timing, levels: state.levels, mastery: state.mastery,
+    formation: state.formation, timing, levels: state.levels, mastery: state.mastery, fatigue: state.fatigue,
     ranks: Object.fromEntries(crewIds.map(id => [id, crewLevel(state, id)])),
   });
 }

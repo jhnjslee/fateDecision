@@ -70,7 +70,7 @@ const ship = mountShip(shipCanvas, shipStations, document.querySelector<HTMLCanv
   y: Number(keys.has('KeyS') || keys.has('ArrowDown')) - Number(keys.has('KeyW') || keys.has('ArrowUp')),
 }), (destination) => showPage('expedition-hub', false, destination));
 
-function showPage(next: string, returning = false, destination: Parameters<typeof expeditionLobby.open>[0] = 'dungeon') {
+function showPage(next: string, returning = false, destination: Parameters<typeof expeditionLobby.open>[0] = 'dungeon', developer = false) {
   if (deckHost && (next === 'home' || next === 'title')) {
     deckHost.dispatchEvent(new Event('voyage:back'));
     return;
@@ -87,7 +87,7 @@ function showPage(next: string, returning = false, destination: Parameters<typeo
   page = next;
   document.body.dataset.page = next;
   for (const entry of screens) entry.hidden = entry !== screen;
-  if (next === 'breakout') breakout.show();
+  if (next === 'breakout') breakout.show(developer);
   if (next === 'title') syncStartLabel();
   if (next === 'dungeon') dungeon.show(expeditionLaunch);
   if (next === 'expedition-hub') expeditionLobby.open(destination);
@@ -151,7 +151,7 @@ function changeSetting<K extends keyof Profile['settings']>(key: K, value: Profi
 
 document.addEventListener('click', event => {
   const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-page]');
-  if (button?.dataset.page && !button.disabled) showPage(button.dataset.page, button.hasAttribute('data-menu-back'));
+  if (button?.dataset.page && !button.disabled) showPage(button.dataset.page, button.hasAttribute('data-menu-back'), undefined, button.hasAttribute('data-developer'));
 });
 
 function setSound(sound: boolean) {
