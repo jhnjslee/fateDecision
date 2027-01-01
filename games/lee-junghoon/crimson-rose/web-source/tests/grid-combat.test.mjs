@@ -7,7 +7,7 @@ const vite = await createServer({ configFile: false, optimizeDeps: { noDiscovery
 after(() => vite.close());
 const { combinations, emptyGrid, timingDefaults } = await vite.ssrLoadModule('/src/game/grid-combat/board.ts');
 const { advance, createFight } = await vite.ssrLoadModule('/src/game/grid-combat/combat.ts');
-const { stages } = await vite.ssrLoadModule('/src/game/grid-combat/catalog.ts');
+const { entranceBeforeSwarm, stages } = await vite.ssrLoadModule('/src/game/grid-combat/catalog.ts');
 const { availableStages, buy, collect, equipped, exchange, newCampaign, newDeveloperCampaign, place, putCrew, quickGrid, readCampaign, restCrew, restCost,
   replaceGrid, rollDrops, sell, spare, upgrade } = await vite.ssrLoadModule('/src/game/grid-combat/campaign.ts');
 
@@ -28,7 +28,7 @@ test('a crew HUD shows the real combo through a simultaneous basic attack and th
 });
 
 const rig = (board, options = {}) => createFight({
-  stage: { ...stages[0], duration: 105, waves: [...stages[0].waves, { at: 99, groups: [['guard', 2]] }] },
+  stage: { ...entranceBeforeSwarm, duration: 105, waves: [...entranceBeforeSwarm.waves, { at: 99, groups: [['guard', 2]] }] },
   boards: { ...newCampaign().boards, captain: board }, formation: { captain: 'F2' },
   timing: timingDefaults, levels: {}, ranks: {}, mastery: {}, ...options,
 });
@@ -174,17 +174,48 @@ test('four independent boards fit 36 owned copies and use any rank', () => {
   assert.deepEqual(fight.units.map(unit => unit.active.length), [4,4,4,4]);
 });
 
+test('the entrance opens with a crowd and starter explosives can clear the four packs', async () => {
+  const { fightFor } = await vite.ssrLoadModule('/src/game/grid-combat/session.ts');
+  const state = newCampaign();
+  const opening = fightFor(state, 0, timingDefaults);
+  advance(opening, 0);
+  assert.equal(opening.foes.length, 8);
+  assert.ok(opening.foes.every(foe => foe.kind === 'guard' && foe.hp === 12));
+  assert.ok(new Set(opening.foes.map(foe => foe.x)).size > 3);
+  advance(opening, 3);
+  const firstStrike = opening.log.find(event => event.type === 'skill' && event.id === 'basic');
+  assert.ok(firstStrike.hits[0].defeated);
+
+  assert.ok(replaceGrid(state, 'captain', ['slash','powder','cannon',null,null,null,null,null,null]));
+  const fight = fightFor(state, 0, timingDefaults);
+  advance(fight, fight.stage.duration);
+  assert.equal(fight.outcome, 'win');
+  assert.equal(fight.kills, 42);
+  assert.ok(fight.log.some(event => event.type === 'skill' && event.id === 'powder'
+    && event.hits.filter(hit => hit.defeated).length === 5));
+
+  const corridor = fightFor(newCampaign(), 1, timingDefaults);
+  advance(corridor, 0);
+  assert.equal(corridor.foes.length, 4);
+  assert.equal(corridor.foes[0].hp, 49);
+});
+
 test('unclaimed result survives reload and settling removes the pending reward', async () => {
   const { fightFor, readSession, restoreResult } = await vite.ssrLoadModule('/src/game/grid-combat/session.ts');
   const state = newCampaign();
   assert.ok(replaceGrid(state, 'captain', ['slash','shot','ward','powder','remedy','anchor','cannon','slash',null]));
-  const pendingReward = { stage: 0, timing: timingDefaults, keepDrops: false, marching: true, continuous: true };
+  const pendingReward = { stage: 0, timing: timingDefaults, keepDrops: false, marching: true, continuous: true,
+    conditionStats: true, entranceSwarm: true };
   const fight = fightFor(state, 0, timingDefaults);
   advance(fight, 100);
   const loaded = readSession(JSON.stringify({ ...state, pendingReward }));
   assert.equal(loaded.campaign.attempts, 0);
   const restored = restoreResult(loaded.campaign, loaded.pending);
   assert.deepEqual(restored.log, fight.log);
+  const old = fightFor(state, 0, timingDefaults, true, true, true, entranceBeforeSwarm);
+  advance(old, 100);
+  const oldSave = readSession(JSON.stringify({ ...state, pendingReward: { ...pendingReward, entranceSwarm: undefined } }));
+  assert.deepEqual(restoreResult(oldSave.campaign, oldSave.pending).log, old.log);
   assert.deepEqual(rollDrops(loaded.campaign, 0, restored), rollDrops(state, 0, fight));
   assert.ok(collect(loaded.campaign, 0, restored, 'slash'));
   const settled = readSession(JSON.stringify(loaded.campaign));
@@ -244,7 +275,7 @@ test('the pre-movement storage format replays an unclaimed reward with the old p
   const { fightFor, readSession, restoreResult } = await vite.ssrLoadModule('/src/game/grid-combat/session.ts');
   const state = newCampaign();
   const pendingReward = { stage: 0, timing: timingDefaults, keepDrops: false };
-  const old = fightFor(state, 0, timingDefaults, false);
+  const old = fightFor(state, 0, timingDefaults, false, false, false, entranceBeforeSwarm);
   advance(old, 100);
   const loaded = readSession(JSON.stringify({ ...state, pendingReward }));
   const restored = restoreResult(loaded.campaign, loaded.pending);
@@ -257,9 +288,10 @@ test('fatigue affects starting HP, power and armor and is charged once across a 
   const state = newCampaign();
   state.unlocked.push('diva');
   state.fatigue = { captain: 90, diva: 55 };
-  const pendingReward = { stage: 0, timing: timingDefaults, keepDrops: false, marching: true, continuous: true, conditionStats: true };
+  const pendingReward = { stage: 0, timing: timingDefaults, keepDrops: false, marching: true, continuous: true,
+    conditionStats: true, entranceSwarm: true };
   const before = fightFor(state, 0, timingDefaults);
-  const previousRules = fightFor(state, 0, timingDefaults, true, true, false);
+  const previousRules = fightFor(state, 0, timingDefaults, true, true, false, entranceBeforeSwarm);
   assert.equal(before.units[0].power, previousRules.units[0].power * .88);
   assert.equal(before.units[0].armor, previousRules.units[0].armor * .90);
   assert.equal(before.units[0].hp, 148);
@@ -271,7 +303,7 @@ test('fatigue affects starting HP, power and armor and is charged once across a 
   const loaded = readSession(JSON.stringify({ ...state, pendingReward }));
   const restored = restoreResult(loaded.campaign, loaded.pending);
   assert.deepEqual(restored.log, before.log);
-  const oldSave = readSession(JSON.stringify({ ...state, pendingReward: { ...pendingReward, conditionStats: undefined } }));
+  const oldSave = readSession(JSON.stringify({ ...state, pendingReward: { ...pendingReward, conditionStats: undefined, entranceSwarm: undefined } }));
   advance(previousRules, 100);
   assert.deepEqual(restoreResult(oldSave.campaign, oldSave.pending).log, previousRules.log);
   assert.ok(collect(loaded.campaign, 0, restored, null));
@@ -375,7 +407,7 @@ test('previous marching saves with a pending result keep their original timed wa
   const { fightFor, readSession, restoreResult } = await vite.ssrLoadModule('/src/game/grid-combat/session.ts');
   const state = newCampaign();
   replaceGrid(state, 'captain', ['slash','shot','ward','powder','remedy','anchor','cannon','slash',null]);
-  const old = fightFor(state, 0, timingDefaults, true, false);
+  const old = fightFor(state, 0, timingDefaults, true, false, false, entranceBeforeSwarm);
   advance(old, 100);
   const pendingReward = { stage: 0, timing: timingDefaults, keepDrops: false, marching: true };
   const loaded = readSession(JSON.stringify({ ...state, pendingReward }));
@@ -412,7 +444,8 @@ test('a confirmed reward choice survives reload and is still granted only once a
   const { fightFor, readSession, restoreResult } = await vite.ssrLoadModule('/src/game/grid-combat/session.ts');
   const state = newCampaign();
   replaceGrid(state, 'captain', ['slash','shot','ward','powder','remedy','anchor','cannon','slash',null]);
-  const snapshot = { stage: 0, timing: timingDefaults, keepDrops: false, marching: true, continuous: true };
+  const snapshot = { stage: 0, timing: timingDefaults, keepDrops: false, marching: true, continuous: true,
+    conditionStats: true, entranceSwarm: true };
   const pending = choice => readSession(JSON.stringify({ ...state, pendingReward: { ...snapshot, choice } }));
   assert.equal(pending(undefined).pending.choice, undefined);
   assert.equal(pending('lightning').pending.choice, undefined);

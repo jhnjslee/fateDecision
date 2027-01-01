@@ -105,12 +105,13 @@ function spawn(fight: Fight, advanceWave = false) {
   const entryEdge = fight.continuous && fight.wave > 0 ? Math.max(...living) + .57 : Infinity;
   let order = 0;
   for (const [kind, count] of pack.groups) {
-    const stats = enemies[kind];
+    const stats = fight.stage.enemyStats?.[kind] ?? enemies[kind];
     for (let i = 0; i < count; i++, order++) {
       const ranged = kind === 'archer', flank = kind === rear;
       if (flank) rear = undefined;
       const entry = origin + (ranged ? .93 : .89 + .026 * (order % 3));
-      const x = flank ? Math.max(.06, tail - .14) : Math.min(entry, entryEdge + .014 * (order % 3));
+      const rankOffset = Math.floor(order / 3) * (fight.stage.rankSpacing ?? 0);
+      const x = flank ? Math.max(.06, tail - .14) : Math.min(entry, entryEdge + .014 * (order % 3)) + rankOffset;
       fight.foes.push({
         id: ++fight.serial, kind, x, facing: flank ? 1 : -1,
         y: .22 + .275 * ((order + fight.wave) % 3), hp: stats.hp, maxHp: stats.hp, armor: stats.armor,
@@ -132,7 +133,8 @@ function targetUnit(fight: Fight, foe: Enemy, back = foe.kind === 'archer'): Uni
 }
 
 function attackEnemy(fight: Fight, foe: Enemy, target: Unit, multiplier = 1) {
-  const raw = Math.max(1, whole(enemies[foe.kind].damage * multiplier - target.armor * .63));
+  const power = (fight.stage.enemyStats?.[foe.kind] ?? enemies[foe.kind]).damage;
+  const raw = Math.max(1, whole(power * multiplier - target.armor * .63));
   const absorbed = Math.min(raw, target.shield);
   target.shield -= absorbed;
   target.blocked += absorbed;

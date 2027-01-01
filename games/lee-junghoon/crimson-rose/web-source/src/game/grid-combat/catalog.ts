@@ -41,7 +41,8 @@ export function canEquip(id: SkillId, crew: CrewId) {
   return !owner || owner === crew;
 }
 
-export const enemies: Record<EnemyKind, { name: string; hp: number; damage: number; armor: number; interval: number }> = {
+interface EnemyStats { hp: number; damage: number; armor: number }
+export const enemies: Record<EnemyKind, EnemyStats & { name: string; interval: number }> = {
   guard: { name: '일반 선원', hp: 49, damage: 8, armor: 2, interval: 3.1 },
   prisoner: { name: '정예 선원', hp: 165, damage: 17, armor: 5, interval: 3.8 },
   shield: { name: '방패병', hp: 71, damage: 11, armor: 15, interval: 3.4 },
@@ -55,12 +56,31 @@ interface Wave { at: number; groups: readonly Group[]; rear?: EnemyKind }
 export interface Stage {
   id: string; name: string; area: Area; duration: number;
   waves: readonly Wave[]; rewards: readonly [SkillId, SkillId, SkillId]; recruit?: CrewId;
+  enemyStats?: Partial<Record<EnemyKind, EnemyStats>>;
+  rankSpacing?: number;
 }
-export const stages: readonly Stage[] = [
-  { id: 'entrance', name: '감옥 입구', area: 'prison', duration: 65, rewards: ['slash', 'shot', 'remedy'], recruit: 'diva', waves: [
+export const entranceBeforeSwarm: Stage = {
+  id: 'entrance', name: '감옥 입구', area: 'prison', duration: 65, rewards: ['slash', 'shot', 'remedy'], recruit: 'diva', waves: [
     { at: 0, groups: [['guard', 3]] }, { at: 9, groups: [['charger', 1]] },
     { at: 24, groups: [['guard', 2], ['archer', 1]] }, { at: 47, groups: [['prisoner', 1], ['guard', 2]] },
-  ] },
+  ],
+};
+export const stages: readonly Stage[] = [
+  {
+    ...entranceBeforeSwarm, duration: 74, rankSpacing: .058,
+    enemyStats: {
+      guard: { hp: 12, damage: 4, armor: 1 },
+      charger: { hp: 32, damage: 19, armor: 3 },
+      archer: { hp: 17, damage: 9, armor: 1 },
+      prisoner: { hp: 37, damage: 10, armor: 2 },
+    },
+    waves: [
+      { at: 0, groups: [['guard', 8]] },
+      { at: 10, groups: [['guard', 9], ['charger', 1]] },
+      { at: 23, groups: [['guard', 10], ['archer', 1]] },
+      { at: 37, groups: [['guard', 12], ['prisoner', 1]] },
+    ],
+  },
   { id: 'corridor', name: '수감자 통로', area: 'prison', duration: 70, rewards: ['slash', 'water', 'cannon'], waves: [
     { at: 0, groups: [['guard', 3], ['shield', 1]] }, { at: 14, groups: [['charger', 2]] },
     { at: 32, groups: [['archer', 2], ['shield', 1]] }, { at: 52, groups: [['prisoner', 1], ['guard', 3]] },

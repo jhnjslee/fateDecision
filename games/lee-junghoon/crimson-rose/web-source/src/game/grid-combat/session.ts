@@ -1,6 +1,6 @@
 import { timingDefaults, type TimingOptions } from './board';
 import { availableStages, crewLevel, lootSeed, readCampaign, type Campaign } from './campaign';
-import { crewIds, isSkill, stages, type SkillId } from './catalog';
+import { crewIds, entranceBeforeSwarm, isSkill, stages, type SkillId, type Stage } from './catalog';
 import { advance, createFight, type Fight } from './combat';
 
 export interface PendingReward {
@@ -10,12 +10,14 @@ export interface PendingReward {
   marching?: boolean;
   continuous?: boolean;
   conditionStats?: boolean;
+  entranceSwarm?: boolean;
   choice?: SkillId;
 }
 
-export function fightFor(state: Campaign, stage: number, timing: TimingOptions, marching = true, continuous = marching, conditionStats = true): Fight {
+export function fightFor(state: Campaign, stage: number, timing: TimingOptions, marching = true, continuous = marching,
+  conditionStats = true, stageBalance: Stage = stages[stage]): Fight {
   return createFight({
-    stage: stages[stage], marching, continuous, conditionStats, lootSeed: lootSeed(state, stage), boards: state.boards,
+    stage: stageBalance, marching, continuous, conditionStats, lootSeed: lootSeed(state, stage), boards: state.boards,
     formation: state.formation, timing, levels: state.levels, mastery: state.mastery, fatigue: state.fatigue,
     ranks: Object.fromEntries(crewIds.map(id => [id, crewLevel(state, id)])),
   });
@@ -39,7 +41,7 @@ export function readSession(raw: string | null) {
     const choice = isSkill(saved.choice) && stages[saved.stage].rewards.includes(saved.choice) ? saved.choice : undefined;
     pending = { stage: saved.stage, timing, keepDrops: saved.keepDrops === true,
       marching: saved.marching === true, continuous: saved.continuous === true,
-      conditionStats: saved.conditionStats === true, choice };
+      conditionStats: saved.conditionStats === true, entranceSwarm: saved.entranceSwarm === true, choice };
   } catch {
     return { campaign };
   }
@@ -48,8 +50,9 @@ export function readSession(raw: string | null) {
 
 export function restoreResult(campaign: Campaign, pending: PendingReward): Fight | undefined {
   if (!Object.values(campaign.formation).length) return;
+  const stageBalance = pending.stage === 0 && !pending.entranceSwarm ? entranceBeforeSwarm : stages[pending.stage];
   const fight = fightFor(campaign, pending.stage, pending.timing, pending.marching === true,
-    pending.continuous === true, pending.conditionStats === true);
+    pending.continuous === true, pending.conditionStats === true, stageBalance);
   advance(fight, fight.stage.duration + 1);
   return fight.outcome ? fight : undefined;
 }
