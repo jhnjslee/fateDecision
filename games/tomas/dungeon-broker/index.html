@@ -30,21 +30,47 @@ dialog:has(.world){width:min(94vw,93vh);padding:10px}.world,.district,.inside{po
 .center .district{flex:none;align-self:center;width:min(100%,calc(59vh * var(--ratio)))}
 .center .region{margin:0;padding:3px 7px}
 @keyframes pace{0%,100%{left:3%}50%{left:55%}}
-.district .journey .sprite{animation:gait 1.2s steps(1) infinite,facing 8s steps(1,end) infinite}
-@keyframes facing{0%,100%{transform:scaleX(1)}50%{transform:scaleX(-1)}}@media(prefers-reduced-motion:reduce){.journey img{display:block}.sprite{display:none}}@media(max-width:600px){.region{padding:2px;font-size:10px}.district{min-width:545px}.center{overflow:auto}.flat>span:first-child{font-size:10px}}
-@keyframes gait{0%{background-position:0% 0%}1.6666666666666667%{background-position:11.11111111111111% 0%}3.3333333333333335%{background-position:22.22222222222222% 0%}5%{background-position:33.333333333333336% 0%}6.666666666666667%{background-position:44.44444444444444% 0%}8.333333333333334%{background-position:55.55555555555556% 0%}10%{background-position:66.66666666666667% 0%}11.666666666666666%{background-position:77.77777777777777% 0%}13.333333333333334%{background-position:88.88888888888889% 0%}15%{background-position:100% 0%}16.666666666666668%{background-position:0% 20%}18.333333333333332%{background-position:11.11111111111111% 20%}20%{background-position:22.22222222222222% 20%}21.666666666666668%{background-position:33.333333333333336% 20%}23.333333333333332%{background-position:44.44444444444444% 20%}25%{background-position:55.55555555555556% 20%}26.666666666666668%{background-position:66.66666666666667% 20%}28.333333333333332%{background-position:77.77777777777777% 20%}30%{background-position:88.88888888888889% 20%}31.666666666666668%{background-position:100% 20%}33.333333333333336%{background-position:0% 40%}35%{background-position:11.11111111111111% 40%}36.666666666666664%{background-position:22.22222222222222% 40%}38.333333333333336%{background-position:33.333333333333336% 40%}40%{background-position:44.44444444444444% 40%}41.666666666666664%{background-position:55.55555555555556% 40%}43.333333333333336%{background-position:66.66666666666667% 40%}45%{background-position:77.77777777777777% 40%}46.666666666666664%{background-position:88.88888888888889% 40%}48.333333333333336%{background-position:100% 40%}50%{background-position:0% 60%}51.666666666666664%{background-position:11.11111111111111% 60%}53.333333333333336%{background-position:22.22222222222222% 60%}55%{background-position:33.333333333333336% 60%}56.666666666666664%{background-position:44.44444444444444% 60%}58.333333333333336%{background-position:55.55555555555556% 60%}60%{background-position:66.66666666666667% 60%}61.666666666666664%{background-position:77.77777777777777% 60%}63.333333333333336%{background-position:88.88888888888889% 60%}65%{background-position:100% 60%}66.66666666666667%{background-position:0% 80%}68.33333333333333%{background-position:11.11111111111111% 80%}70%{background-position:22.22222222222222% 80%}71.66666666666667%{background-position:33.333333333333336% 80%}73.33333333333333%{background-position:44.44444444444444% 80%}75%{background-position:55.55555555555556% 80%}76.66666666666667%{background-position:66.66666666666667% 80%}78.33333333333333%{background-position:77.77777777777777% 80%}80%{background-position:88.88888888888889% 80%}81.66666666666667%{background-position:100% 80%}83.33333333333333%{background-position:0% 100%}85%{background-position:11.11111111111111% 100%}86.66666666666667%{background-position:22.22222222222222% 100%}88.33333333333333%{background-position:33.333333333333336% 100%}90%{background-position:44.44444444444444% 100%}91.66666666666667%{background-position:55.55555555555556% 100%}93.33333333333333%{background-position:66.66666666666667% 100%}95%{background-position:77.77777777777777% 100%}96.66666666666667%{background-position:88.88888888888889% 100%}98.33333333333333%{background-position:100% 100%}}</style><div id=app></div><dialog id=box></dialog><script>
+.journey .sprite{animation:gait 1.2s steps(1) infinite,facing 8s steps(1,end) infinite}
+@keyframes facing{0%,100%{transform:scaleX(var(--dir))}50%{transform:scaleX(calc(-1 * var(--dir)))}}@media(prefers-reduced-motion:reduce){.journey img{display:block}.sprite{display:none}}@media(max-width:600px){.region{padding:2px;font-size:10px}.district{min-width:545px}.center{overflow:auto}.flat>span:first-child{font-size:10px}}
+@keyframes gait{0%{background-position:0% 0%}1.6666666666666667%{background-position:11.11111111111111% 0%}3.3333333333333335%{background-position:22.22222222222222% 0%}5%{background-position:33.333333333333336% 0%}6.666666666666667%{background-position:44.44444444444444% 0%}8.333333333333334%{background-position:55.55555555555556% 0%}10%{background-position:66.66666666666667% 0%}11.666666666666666%{background-position:77.77777777777777% 0%}13.333333333333334%{background-position:88.88888888888889% 0%}15%{background-position:100% 0%}16.666666666666668%{background-position:0% 20%}18.333333333333332%{background-position:11.11111111111111% 20%}20%{background-position:22.22222222222222% 20%}21.666666666666668%{background-position:33.333333333333336% 20%}23.333333333333332%{background-position:44.44444444444444% 20%}25%{background-position:55.55555555555556% 20%}26.666666666666668%{background-position:66.66666666666667% 20%}28.333333333333332%{background-position:77.77777777777777% 20%}30%{background-position:88.88888888888889% 20%}31.666666666666668%{background-position:100% 20%}33.333333333333336%{background-position:0% 40%}35%{background-position:11.11111111111111% 40%}36.666666666666664%{background-position:22.22222222222222% 40%}38.333333333333336%{background-position:33.333333333333336% 40%}40%{background-position:44.44444444444444% 40%}41.666666666666664%{background-position:55.55555555555556% 40%}43.333333333333336%{background-position:66.66666666666667% 40%}45%{background-position:77.77777777777777% 40%}46.666666666666664%{background-position:88.88888888888889% 40%}48.333333333333336%{background-position:100% 40%}50%{background-position:0% 60%}51.666666666666664%{background-position:11.11111111111111% 60%}53.333333333333336%{background-position:22.22222222222222% 60%}55%{background-position:33.333333333333336% 60%}56.666666666666664%{background-position:44.44444444444444% 60%}58.333333333333336%{background-position:55.55555555555556% 60%}60%{background-position:66.66666666666667% 60%}61.666666666666664%{background-position:77.77777777777777% 60%}63.333333333333336%{background-position:88.88888888888889% 60%}65%{background-position:100% 60%}66.66666666666667%{background-position:0% 80%}68.33333333333333%{background-position:11.11111111111111% 80%}70%{background-position:22.22222222222222% 80%}71.66666666666667%{background-position:33.333333333333336% 80%}73.33333333333333%{background-position:44.44444444444444% 80%}75%{background-position:55.55555555555556% 80%}76.66666666666667%{background-position:66.66666666666667% 80%}78.33333333333333%{background-position:77.77777777777777% 80%}80%{background-position:88.88888888888889% 80%}81.66666666666667%{background-position:100% 80%}83.33333333333333%{background-position:0% 100%}85%{background-position:11.11111111111111% 100%}86.66666666666667%{background-position:22.22222222222222% 100%}88.33333333333333%{background-position:33.333333333333336% 100%}90%{background-position:44.44444444444444% 100%}91.66666666666667%{background-position:55.55555555555556% 100%}93.33333333333333%{background-position:66.66666666666667% 100%}95%{background-position:77.77777777777777% 100%}96.66666666666667%{background-position:88.88888888888889% 100%}98.33333333333333%{background-position:100% 100%}}
+:root{--gold:#edc680;--edge:#756444;--deep:#0c2123;--ink:#f5ecda}
+body{background:radial-gradient(ellipse at top,#1b4341,#071719 80%);color:var(--ink);min-height:100vh;font:15px/1.55 "Malgun Gothic",sans-serif}
+header,footer,article,dialog,.landing>div,.homes,.news{background:linear-gradient(135deg,#153534,#0c2023);border:1px solid var(--edge);border-radius:9px;color:var(--ink);box-shadow:0 5px 15px #0003}
+header,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 15px}
+header{justify-content:space-between;margin-bottom:12px}
+footer{margin-top:12px;justify-content:center}
+main{align-items:start;gap:14px}
+article,dialog{padding:16px;scrollbar-color:#90754b var(--deep)}
+h1,h2,h3,b,.news{color:var(--gold)} h1,h2,h3{font-family:Batang,serif;margin:4px 0 10px}
+header h2{margin:0;font-size:20px}
+button:not(.flat,.region,.inside,.portrait){background:#1c4140;border:1px solid #516c60;color:var(--ink);border-radius:5px;padding:8px 11px;font-weight:600}
+button:is(.gold,.on):not(:disabled),button:not(.flat,.inside,.portrait):hover:enabled{background:var(--gold);color:#302313;border-color:#ffe1a6}
+button:disabled{opacity:.48}
+.landing{min-height:calc(100vh - 32px);display:grid;place-items:center;background:linear-gradient(90deg,#041616bf,#07191640),var(--sky) center/cover;border:1px solid var(--edge);border-radius:12px}
+.landing>div{padding:clamp(22px,5vw,68px);text-align:center;box-shadow:0 0 0 5px #0b1b1bd9,0 20px 80px #000a}
+.landing h1{font-size:clamp(26px,4vw,56px);margin:15px 0}
+.landing small{letter-spacing:3px;color:#c8ae79}
+.landing button{display:block;width:84%;margin:10px auto;font-size:16px;min-height:44px}
+.homes{margin-top:10px;padding:10px}.homes button{width:100%;text-align:left;margin:2px 0}
+.news{padding:6px 10px;margin-bottom:5px;text-align:center}
+.lesson .flat,.lesson .region{pointer-events:none;opacity:.65}
+.step1 .region:first-child,.step2 .flat:nth-child(3){pointer-events:auto;opacity:1;outline:3px solid #ffda75;outline-offset:-3px;box-shadow:0 0 16px #ffcc49}
+.lesson .inside{pointer-events:none}
+.stage .journey .sprite{animation:gait 1.2s steps(1) infinite}
+@media(min-width:950px){article{max-height:68vh}.center .district{width:min(100%,calc(53vh * var(--ratio)))}}
+</style><div id=app></div><dialog id=box></dialog><script>
 const $=id=>document.getElementById(id),pick=a=>a[Math.floor(Math.random()*a.length)],rows=s=>s.split('|').map(x=>x.split(' ')),B=(t,a,c='',d=false)=>`<button class="${c}" onclick="${a}" ${d?'disabled':''}>${t}</button>`,line='<hr>',br='<br>',key='brokerCity31'
 const race=rows('슬라임 100 습기 어둠 몸이_마르지_않는_집이요.|유령 90 조용 어둠 발소리에도_깜짝_놀라요.|밴시 240 방음 꼭대기 울음이_새면_곤란해요.|오크가족 200 넓음 튼튼 애들이_뛰어놀_공간이_필요해요.|미믹 100 보물 어둠 금화_냄새가_그립네요.|뱀파이어 180 어둠 조그만소리 햇살은_사양하겠소.|골렘 220 튼튼 넓음 바닥이_꺼지면_안_된다.|새끼용 250 넓음 햇볕 날개를_쭉_펼치고_싶어요.|늑대인간 170 튼튼 방음 문과_벽이_단단해야_해요.')
 race[5][3]='조용'
 const jobs=rows('무직 0.7 저렴|광부 1 튼튼|학자 1.1 조용|음악가 1 방음|귀족 1.6 고급'),traits=rows('절약형 저렴|사치형 고급|예민형 조용|사교형 이웃|독립형 독립|안정형 튼튼'),names=['까마귀 탑','석조 주택','통나무집','버섯집','보물 창고'],owners=['도굴 · 수익형','모크 · 안정형','굴리 · 보수형','포포 · 투자형','금니 · 까다로운형'],works=rows('암막 어둠 30 1 10|습도조절 습기 40 1 15|방음 방음 60 1 25|바닥보강 튼튼 80 2 30|공간확장 넓음 120 2 40|고급인테리어 고급 150 2 50')
 const seed=rows('0 3 230 방음 꼭대기 햇볕|0 2 150 조용|0 1 130 튼튼|1 2 160 어둠 조용 방음|1 1 190 튼튼 넓음|2 1 180 넓음 햇볕 튼튼|3 2 90 조용 햇볕|3 1 80 습기 어둠|4 1 100 보물 어둠 넓음')
 let s,i=4,m=-1,q=0,save=true
-function init(random=false){s={canReturn:!!s?.canReturn,day:1,p:0,cash:0,total:0,rep:3,x:0,n:0,renew:0,out:0,rank:1,retry:1,seen:{},known:{},log:[],hist:[],guests:[],city:true,rooms:newCity(),random};setup();tab=0;morning()}
+function init(random=false,lesson=0){overview=true;s={lesson,canReturn:!!s?.canReturn,day:1,p:0,cash:0,total:0,rep:3,x:0,n:0,renew:0,out:0,rank:1,retry:1,seen:{},known:{},log:[],hist:[],guests:[],city:true,rooms:newCity(),random};setup();tab=0;morning()}
 const R=()=>s.rooms,H=address,N=g=>g.pid==null?race[g.a][0]:people[g.pid]+' · '+race[g.a][0],adj=neighbors,cap=()=>[0,4,6,10,16,24,32,40][s.rank]+Number(!!s.desk.desk),count=()=>R().filter(t=>t.reg).length,free=h=>!h.household&&h.reg&&!h.g&&!h.build,level=()=>Math.min(50,1+Math.floor((Math.sqrt(7225+60*s.x)-85)/30)),log=t=>s.log.push(s.day+'일 · '+t),xp=(v,t)=>{s.x+=v;log(t+' +'+v+' EXP')},rep=v=>{let a=s.rep;s.rep=Math.min(5,Math.max(0,a+v));if(a!=s.rep)log('평판 '+a+' → '+s.rep)},money=(v,t)=>{s.cash+=v;log(t+' '+(v>=0?'+':'')+v+'G')},fee=(v,t)=>{s.total+=v;money(v,t)}
 function problem(g,h){return [!h.tags.includes(race[g.a][2])&&'필수 '+race[g.a][2]+' 부족',h.r>g.max&&'예산 초과',h.ban.includes(g.a)&&'집주인 거절'].filter(Boolean).join(' · ')}
 function make(a,j,k){return {a,j,k,max:Math.round(race[a][1]*jobs[j][1]),day:s.day}}
 function morning(){tab=0;s.p=0;m=-1;q=0;s.start=[s.log.length,s.cash,s.x,s.rep];marketDay();lifeEvents();let pool=R().filter(h=>!h.reg&&!h.household);s.offer=[];if(!s.random&&s.day==1)s.offer=s.city?[1,0]:[4,3];else while(pool.length&&s.offer.length<3){let h=pick(pool);s.offer.push(h.id);pool.splice(pool.indexOf(h),1)}
-i=s.offer[0]??0;R().forEach(h=>{h.w=pick(works.filter(w=>!h.tags.includes(w[1]))) });draw()}
+if(s.lesson){s.offer=[2];R()[2].r=70}i=s.offer[0]??0;R().forEach(h=>{h.w=pick(works.filter(w=>!h.tags.includes(w[1]))) });draw()}
 // City data. Floor lists run from roof to cellar, with -1 directly below 1.
 const districts=[
  ['아카데미 지구','도서관 · 마법학교',5,115,'석조 주택|푸른 달 기숙사|은방울 연립|현자의 별관|마법사 저택','313 321 313 21 21'],
@@ -95,11 +121,12 @@ function profile(id){
 function catalog(){
  popup('<h2>주민 명부 · 36명</h2><small>인물을 눌러 초상과 걷는 모습을 확인하세요.</small><div class=cast>'+assets.cast.map((p,id)=>B('<img src="'+url(p.idle)+'">'+p.name+br+'<small>'+p.species+' · '+p.job+'</small>','profile('+id+')')).join('')+'</div>')
 }
+const facesLeft=new Set([2,4,6,9,15,17,19,22,25,26,29,31,32,33,34,35])
 function walker(t){
  const id=t.g?.pid??t.local
  if(id==null)return ''
  const p=assets.cast[id]
- return '<span class=journey data-id="'+p.id+'"><span class=sprite style="background-image:url('+url(p.walk)+')"></span><img src="'+url(p.idle)+'"></span>'
+ return '<span class=journey data-id="'+p.id+'"><span class=sprite style="--dir:'+(facesLeft.has(id)?-1:1)+';background-image:url('+url(p.walk)+')"></span><img src="'+url(p.idle)+'"></span>'
 }
 function cutaway(z){
  const area=assets.zones[z]
@@ -162,26 +189,20 @@ function newCity(){
  const rooms=[]
  districts.forEach((d,z)=>{
   const blocks=city.filter(c=>c.zone===z)
-  const vacant=blocks.flatMap(b=>b.floors.map(f=>[b,f])).sort((a,b)=>a[1]-b[1])
-  const empty=z===0?[[blocks[0],1],[blocks[0],2],[blocks[1],1],[blocks[2],-1],[blocks[4],1]]:vacant.slice(0,d[2])
   for(const block of blocks)for(const f of block.floors){
-   const id=rooms.length,b=city.indexOf(block),open=empty.some(([c,n])=>c===block&&n===f)
+   const id=rooms.length,b=city.indexOf(block)
    const tags=new Set(types[id%9].split(' '))
    tags.add(['조용','고급','어둠','보물','튼튼','습기','넓음'][z])
    if(f<0){tags.add('습기');tags.add('어둠')}
    if(f===block.floors[0])tags.add('꼭대기')
    if(tags.has('어둠'))tags.delete('햇볕')
-   let h={id,b,f,z,r:d[3]+(f-1)*15+(b%3)*5,tags:[...tags],ban:b%5===3?[7]:[],household:!open}
+   let h={id,b,f,z,r:d[3]+(f-1)*15+(b%3)*5,tags:[...tags],ban:b%5===3?[7]:[],household:false}
    if(id===0)Object.assign(h,{r:160,tags:['어둠','조용','방음','꼭대기']})
    if(id===1)Object.assign(h,{r:190,tags:['넓음','튼튼']})
    if(id===2)h.tags=['습기','어둠','조용']
    rooms.push(h)
   }
  })
- for(const [id,pid] of [[2,0],[13,25],[23,8],[68,17]]) {
-  let h=rooms.find(h=>h.id>=id&&h.household&&!h.local)
-  h.local=pid
- }
  return rooms
 }
 const zoneOf=h=>h.z??0, ownerId=h=>s.city?city[h.b].owner:h.b
@@ -211,7 +232,7 @@ function resident(pid){
  return {...make(a,j,pid===12?5:pid===20?2:pid%traits.length),pid,gender:(a===6?pid%4!==3:pid%4===3)?'남':'여',asked:[]}
 }
 function afternoon(){
- s.p=1;q=0
+ s.p=1;q=0;if(s.lesson===4){s.lesson=5;s.guests=[resident(0)];consult();return}
  const used=new Set([...R().map(h=>h.g?.pid??h.local),...s.guests.map(g=>g.pid)])
  const referrals=s.referral||0
  const n=(s.rep>=4?3:s.rep<=1?1:2)+referrals
@@ -230,6 +251,7 @@ function ask(k){
  if(!g||s.p!==1||k<0||k>3)return
  g.asked??=[]
  if(g.asked.includes(k)||g.asked.length>=tune.questions+Number(!!s.desk.tea))return
+ if(s.lesson){if(k!==s.lesson-5)return;s.lesson++}
  g.asked.push(k);g.ask=true;draw()
 }
 function questions(g,h){
@@ -257,9 +279,9 @@ function pin(){
  else s.pins.push(i)
  draw()
 }
-function choose(id){overview=false;i=id;tab=0;draw()}
+function choose(id){if(s.lesson){if(s.lesson!==2||id!==2)return;s.lesson=3}overview=false;i=id;tab=0;draw()}
 let tab=0
-function district(z){choose((R().find(t=>t.z===z&&t.id===i)||R().find(t=>t.z===z&&(t.reg||s.offer.includes(t.id)))||R().find(t=>t.z===z)).id)}
+function district(z){if(s.lesson===1){if(z!==0)return;s.lesson=2;overview=false;draw();return}choose((R().find(t=>t.z===z&&t.id===i)||R().find(t=>t.z===z&&(t.reg||s.offer.includes(t.id)))||R().find(t=>t.z===z)).id)}
 function occupied(t){return t.household||t.g}
 function environment(t){
  let issues=[]
@@ -298,7 +320,11 @@ function seal(){
  let h=R()[i],g=s.guests[q]
  if(s.p!==1||m>=0||!free(h)||!g||!g.ask||problem(g,h))return
  const c=contract(h,g)
- s.contracts.push(c);closeBox();deal();popup(certificate(c,false))
+ if(s.lesson&&s.lesson!==7)return
+ const guided=s.lesson===7
+ if(guided){s.lesson=0;s.p=2;overview=false}
+ s.contracts.push(c);closeBox();deal()
+ popup((guided?'<h2>08 / 08　루미 입주 완료</h2>수수료 70G를 받았습니다. 이제 저녁 관리를 시작하세요.':'')+certificate(c,false))
 }
 function archive(){popup('<h2>계약서 보관함</h2>'+([...s.contracts].reverse().map(c=>certificate(c,false)).join(line)||'아직 날인한 계약서가 없습니다.'))}
 
@@ -353,14 +379,18 @@ function disturbance(h){
  if(env.includes('진동'))return '진동'
  return ''
 }
+const marketEvents=[null,null,['입학철',[0],10],['공방 증설',[4],8],['수로 범람',[5],-15],['왕실 축제',[3],10],['다리 개통',[2,5],5],['몬스터 출몰',[6],-10]]
 function marketDay(){
  if(!s.city||s.day===1)return
- const z=(s.day*3)%7
- s.index[z]=Math.min(25,Math.max(-20,s.index[z]+(s.day%2?10:-10)))
- for(const h of R().filter(t=>!t.reg&&!t.household&&t.z===z)){
-  h.base??=h.r;h.r=Math.round(h.base*(100+s.index[z])/100)
+ const [event,zones,delta]=marketEvents[s.day]
+ for(const z of zones){
+  s.index[z]+=delta
+  for(const h of R().filter(t=>!t.reg&&!occupied(t)&&t.z===z)){
+   h.base??=h.r;h.r=Math.round(h.base*(100+s.index[z])/100)
+  }
  }
- log(districts[z][0]+' · '+(s.day%2?'축제 수요 증가':'비수기')+' / 미등록 매물 시세 '+s.index[z]+'%')
+ s.news=event+'　·　'+zones.map(z=>districts[z][0]).join(' / ')+' '+(delta>0?'+':'')+delta+'%'
+ log(s.news)
 }
 function consult(){tab=0;q=Math.min(q,Math.max(0,s.guests.length-1));let g=s.guests[q];if(g&&!g.met){g.met=true;[race[g.a][0],jobs[g.j][0],traits[g.k][0]].forEach((x,k)=>{if(!s.seen[x]){s.seen[x]=1;xp(k?3:5,'첫 상담 '+x)}})}draw()}
 function record(g,t){s.hist.push(s.day+'일 (방문 '+g.day+'일) '+N(g)+' '+jobName(g)+' '+traitName(g)+' / '+race[g.a][2]+' ≤ '+g.max+'G → '+t)}
@@ -386,10 +416,30 @@ if(!--g.left){
 if(!g.fight&&!g.again){g.again=true;g.left=3;fee(Math.round(g.r/2),H(h)+' 갱신');xp(5,'재계약');s.renew++}else{delete h.g;log(H(h)+' 계약 종료');continue}}log(H(h)+' 잔여 '+g.left+'밤')}
 draw()}
 function popup(t){$('box').innerHTML=t+line+B('닫기','closeBox()');$('box').showModal()}function closeBox(){$('box').close()}
-function register(){let h=R()[i];if(s.p||h.household||h.reg||count()>=cap()||!s.offer.includes(i))return;h.reg=true;if(!h.first){xp(5,H(h)+' 등록');h.first=h.r}skip()}
+function register(){let h=R()[i];if(s.p||h.household||h.reg||count()>=cap()||!s.offer.includes(i))return;if(s.lesson===3)s.lesson=4;h.reg=true;if(!h.first){xp(5,H(h)+' 등록');h.first=h.r}skip()}
 function skip(){s.offer=s.offer.filter(x=>x!=i);i=s.offer[0]??i;draw()}
 function next(){if(!s.p){s.offer=[];tab=0;s.wait=[];i=R().find(free)?.id??i;afternoon();return}if(s.p==1){while(s.guests.length)hold();s.guests=s.wait;s.wait=[];s.p=2;tab=0;m=-1;draw()}else if(s.p==2){m=-1;night()}else if(s.p==3){s.p=4;draw()}else if(s.day<7&&s.rep){s.day++;morning()}else reset()}
-function reset(){popup('<h2>처음부터 시작</h2>기존 회차 대신 7개 지역, 84세대의 새 도시에서 영업을 시작합니다.'+line+B('안내 모드','closeBox();init();atlas()','gold')+B('무작위 모드','closeBox();init(true);atlas()'))}
+
+function saved(){
+ try{return !!JSON.parse(localStorage.getItem(key)||localStorage.getItem('broker16c'))?.s?.rooms?.length}catch{return false}
+}
+function home(){
+ $('app').innerHTML='<section class=landing style="--sky:url('+url(assets.world)+')"><div><small>황혼시　 /　 중개 협회　　 V3.3</small><h1>던전 부동산 중개인</h1><p>일곱 지역, 여든네 집. 첫 이웃을 맞이하세요.</p>'+B('새 게임','reset()','gold')+B('이어하기','restore()','',!saved())+B('게임 안내','help()')+'</div></section>'
+}
+function reset(){
+ popup('<h2>첫 영업을 시작하세요</h2>84세대가 모두 비어 있습니다.'+line+(saved()?'<p class=no>시작하면 기존 회차를 덮어씁니다.</p>':'')+B('튜토리얼 진행','closeBox();init(false,1)','gold')+B('튜토리얼 건너뛰기','closeBox();init()')+B('무작위 시작','closeBox();init(true)'))
+}
+function lessonView(){
+ const k=s.lesson,g=s.guests[0],h=R()[2]
+ const tasks=['','아카데미 지구를 선택하세요.','석조 주택 지하 1층을 누르세요.','집주인의 의뢰를 등록하세요.','첫 손님 루미를 맞이하세요.','월세 예산을 물어보세요.','꼭 필요한 조건을 확인하세요.','계약서를 작성하고 날인하세요.']
+ const actions=['','','',B('의뢰 등록','register()','gold'),B('루미 맞이하기','next()','gold'),B('예산 확인','ask(0)','gold'),B('필수 조건 확인','ask(1)','gold'),B('계약서 작성','confirmDeal()','gold')]
+ const detail=k<3?'지도에서 금빛 테두리를 찾으세요.':interior(h)+'석조 주택 · 지하 1층'+line+'월세 70G　·　습기 / 어둠'
+ $('app').innerHTML='<header><h2>첫 계약　 /　 0'+k+' of 08</h2>'+B('시작 화면','home()')+'</header><main class="lesson step'+k+'"><article>'+(g?guestCard(g):portrait(h))+'<h3>'+tasks[k]+'</h3>'+(k>=6?'예산 '+g.max+'G'+br:'')+(k>=7?'필수 조건　'+race[g.a][2]+br:'')+actions[k]+'</article><section class=center>'+(k===1?worldMap():cutaway(0))+'</section><article><h3>중개 수첩</h3>'+detail+'</article></main>'
+}
+function listings(h){
+ const list=R().filter(t=>overview?s.offer.includes(t.id)||t.reg:t.z===h.z)
+ return '<div class=homes><h3>'+(overview?'의뢰 및 관리 주택':districts[h.z][0])+'</h3>'+(list.map(t=>B(H(t)+'　'+(t.g||t.household?tenant(t):s.offer.includes(t.id)?'신규 의뢰':t.reg?'중개 중':'공실'),'choose('+t.id+')',t.id===i?'on':'')).join('')||'지도에서 지역을 선택하세요.')+'</div>'
+}
 function book(){popup('<h2>중개 수첩</h2>'+[race,jobs,traits].map((a,k)=>'<h3>'+['종족 · 필수 / 선호','직업 · 배율 / 선호','성격 · 선호'][k]+'</h3>'+a.filter(x=>s.seen[x[0]]).map(x=>x.slice(k?0:0,k?3:4).join(' ')).join(br)).join('')+'<h3>매물 · 최초 월세</h3>'+R().filter(h=>h.first).map(h=>H(h)+' '+h.first+'G').join(br)+'<h3>이웃 관계</h3>'+Object.values(s.known).join(br)+'<h3>상담 기록</h3>'+s.hist.join(br))}
 function art(n,c=''){return '<button aria-label="'+race[n][0]+' 일러스트" class="art '+(n===1||n===6?"male ":"")+c+'" style="background-position:'+n%3*50+'% '+Math.floor(n/3)*50+'%" onclick="showArt('+n+')"></button>'}
 function showArt(n){popup('<h2>'+race[n][0]+'</h2>'+art(n,'large')+B('‹ 이전','showArt('+(n+8)%9+')')+B('목록','gallery()')+B('다음 ›','showArt('+(n+1)%9+')'))}
@@ -397,12 +447,13 @@ function gallery(){popup('<h2>입주자 일러스트</h2><div class=gallery>'+ra
 function inspectRoom(){let t=R()[i];popup('<h2>'+H(t)+'</h2>'+interior(t,'large')+t.tags.join(' · '))}
 function oldRoom(t,extra=''){return '<div '+(extra=='preview'?'role=button tabindex=0 aria-label="실내 확대" onclick="inspectRoom()" onkeydown="if(event.keyCode==13||event.keyCode==32){event.preventDefault();inspectRoom()} "':'')+' class="room '+extra+'" style="--rx:'+layout(t)%3*50+'%;--ry:'+Math.floor(layout(t)/3)*50+'%">'+walker(t)+'</div>'}
 function draw(){setup();try{localStorage.setItem(key,JSON.stringify({s,i,q,m}))}catch{save=false}
+if(s.lesson){overview=s.lesson===1;return lessonView()}
 let h=R()[i],p=s.p,g=p==1?s.guests[q]:p==2&&m>=0?R()[m].g:null,offer=s.offer.includes(i),end=p==4&&(s.day==7||!s.rep),left='',right='',queue='',title=['오전','오후','저녁','야간','마감'][p],action=['임차인 맞이','저녁 관리','밤 보내기','보고서 보기','다음 날'][p],pic=portrait(h)
-if(!p){left=pic+'<h2>'+ownerName(h)+'</h2>'+(s.city?occupations[ownerId(h)]:'집주인')+' · 신뢰 '+trust(h)+line+(offer?'“'+H(h)+'을 맡아 주시겠소? 월세는 '+h.r+'G로 부탁하오.”'+line+B('등록 수락','register()','gold',count()>=cap())+B('거절','skip()')+(count()>=cap()?'<p class=no>한도 도달 · 등록 공실을 선택해 의뢰를 종료하세요.</p>':''):free(h)?'등록된 집이오. 좋은 손님을 부탁하오.':'아래 의뢰를 살펴본 뒤 오후로 넘어가세요.')
-queue=s.offer.map(x=>B(H(R()[x]),'i='+x+';draw()',i==x?'on':'')).join('')}
+if(!p){left=pic+'<h2>'+ownerName(h)+'</h2>'+(s.city?occupations[ownerId(h)]:'집주인')+' · 신뢰 '+trust(h)+line+(offer?'“'+H(h)+'을 맡아 주시겠소? 월세는 '+h.r+'G로 부탁하오.”'+line+B('등록 수락','register()','gold',count()>=cap())+B('거절','skip()')+(count()>=cap()?'<p class=no>한도 도달 · 등록 공실을 선택해 의뢰를 종료하세요.</p>':''):free(h)?'등록된 집이오. 좋은 손님을 부탁하오.':'오른쪽 의뢰를 살펴본 뒤 오후로 넘어가세요.')
+if(!s.city)queue=s.offer.map(x=>B(H(R()[x]),'choose('+x+')')).join('')}
 if(p==1){left=g?guestCard(g)+questions(g,h)+line+B(g.day==s.day?'내일로 보류':'대기 종료','hold()')+B('돌려보내기',`finish('거절')`):'<h2>상담 완료</h2>저녁으로 넘어가세요.'
 queue=s.guests.map((t,x)=>B(N(t)+(t.day<s.day?' · 어제':''),'q='+x+';consult()',q==x?'on':'')).join('')}
-if(p==2)left='<h2>이사 중개</h2>입주 세대를 선택하고 이사 신청을 누른 뒤 목적지를 고르세요.'+line+(g?N(g)+' · 예산 '+g.max+'G'+br+B('이사 취소','m=-1;draw()'):R().filter(t=>t.g).map(t=>B((t.g.warn?'⚠ ':'')+H(t)+' '+N(t.g),'i='+t.id+';draw()')).join(''))
+if(p==2)left='<h2>이사 중개</h2>입주 세대를 선택하고 이사 신청을 누른 뒤 목적지를 고르세요.'+line+(g?N(g)+' · 예산 '+g.max+'G'+br+B('이사 취소','m=-1;draw()'):R().filter(t=>t.g).map(t=>B((t.g.warn?'⚠ ':'')+H(t)+' '+N(t.g),'choose('+t.id+')')).join(''))
 if(p>=3){left='<h2>'+(end?(!s.rep?'평판 소진':s.total>=1200?'목표 달성!':'7일 종료 · 목표 미달'):p==3?'야간 정산':'일일 보고')+'</h2>'+line+'자금 '+s.start[1]+' → '+s.cash+'G'+br+'EXP '+s.start[2]+' → '+s.x+br+'평판 '+s.start[3]+' → '+s.rep+line+'누적 신규 '+s.n+'건'+br+'갱신 '+s.renew+'건 · 퇴거 '+s.out+'건'+line+'수수료 '+s.total+'G'+br+'기타 순수입 '+(s.cash-s.total)+'G';right='<h3>오늘의 기록</h3><div style="max-height:370px;overflow:auto">'+(s.log.slice(s.start[0]).join(br)||'변동 없음')+'</div>'}
 if(p<3){right='<small>소유주　/　'+ownerName(h)+' · 신뢰 '+trust(h)+'</small><h2>'+H(h)+'</h2>월세 <b>'+h.r+'G</b>'+line+h.tags.join(' · ')+br+'제한　'+(h.ban.map(x=>race[x][0]).join(', ')||'없음')+line
 right+=interior(h,'preview');if(h.g)right+=guestCard(h.g)+N(h.g)+' · '+h.g.left+'밤 남음'+(h.g.warn?'<p class=no>민원 발생 · 연속 다툼 시 퇴거</p>':'')+(p==2&&m<0?B('이사 신청','m=i;draw()'):'')
@@ -413,11 +464,12 @@ else if(!p){right+=B('공실 의뢰 종료',`popup('등록을 해제할까요?'+
 let w=h.w;if(s.day>1&&w)right+=line+'집주인 제안 · '+w[0]+br+'집주인 부담 '+w[2]+'G / '+w[3]+'일'+br+'+ '+w[1]+(w[1]=='어둠'?' · 햇볕 제거':'')+br+'월세 → '+(h.r+ +w[4])+'G'+br+B('공사 수락','build()');if(s.rank>1&&s.day>1){right+=br+works.map((w,k)=>k<5&&!h.tags.includes(w[1])?B(w[0]+' +'+w[4]+'G '+w[3]+'일','R()[i].w=works['+k+'];build()'):'').join('');}else right+=line+'<small>직접 공사 제안 · 2급부터</small>'}
 if(g&&free(h)){let e=problem(g,h);right+=line;right+=p==1&&!g.ask?'추가 상담으로 조건을 확인하세요.':e?'<span class=no>'+e+'</span>':'<b class=yes>✓ 계약 조건 충족</b>'+br+likes(g,h).map(([x,v])=>(v?'✓ ':'– ')+x).join(' ')+line+B(p==1?'소개 · +'+h.r+'G':'이사 · −20G','confirmDeal()','gold',p==2&&s.cash<20)+(p==2&&s.cash<20?' 잔액 부족':'')}
 right=panel(h,g,right)}
+if(s.city&&p<3)right=overview?listings(h):right+listings(h)
 if(p>=3)right+='<h3>'+H(h)+'</h3>'+interior(h,'preview')+h.tags.join(' · ');
-$('app').innerHTML=`<header><div><h2>◆ 던전 부동산 중개인</h2><b>${s.day}일차 / 7　·　${title}</b></div><div>수수료　${s.total} / 1,200 G<br><progress max=1200 value=${s.total}></progress></div><div>보유 <b>${s.cash} G</b><br>평판 <span class=yes>${'◆'.repeat(s.rep)+'◇'.repeat(5-s.rep)}</span></div><div>Lv.${level()} · ${s.x} EXP<br>${s.rank}급　관리 ${count()} / ${cap()}</div>${(s.city?(s.canReturn?B('옛 골목','switchCity()'):''):B('새 도시 진입','switchCity()','gold'))+B('도움말','help()')}</header><main><article>${left}</article><section class=center>${mapView(h,g)}<aside>♥ 좋은 이웃　 × 다툼　 ? 미확인　 · 중립<br>${['아래 의뢰나 지도에서 집을 선택해 등록하세요.','손님의 말을 듣고 공실을 골라 소개하세요.','민원이 있는 집은 이웃을 확인하세요.','야간 판정이 끝났습니다.','수수료 누계가 목표 기준입니다.'][p]}</aside><nav>${queue}</nav></section><article>${right}</article></main><footer>${B('관리대장','ledger()')+B('중개 수첩','book()')+B('주민 명부','catalog()')+B('집주인','landlordsBook()')+B('매물 비교함','compare()')+B('계약서','archive()')+B('사무소','office()')+B('협회 · 시험','guild()')+B('장부','popup(s.log.join(br))')+B('새 게임','reset()')}<small>${save?'자동 저장':'저장 불가'} · 도시판</small>${B(end?'다시 시작':action+' →','advance()','gold')}</footer>`}
+$('app').innerHTML=`<header><div><h2>◆ 던전 부동산 중개인</h2><b>${s.day}일차 / 7　·　${title}</b></div><div>수수료　${s.total} / 1,200 G<br><progress max=1200 value=${s.total}></progress></div><div>보유 <b>${s.cash} G</b><br>평판 <span class=yes>${'◆'.repeat(s.rep)+'◇'.repeat(5-s.rep)}</span></div><div>Lv.${level()} · ${s.x} EXP<br>${s.rank}급　관리 ${count()} / ${cap()}</div>${(s.city?(s.canReturn?B('옛 골목','switchCity()'):''):B('새 도시 진입','switchCity()','gold'))+B('도움말','help()')}</header><main><article>${left}</article><section class=center>${s.city&&s.news?'<div class=news>◆　'+s.news+'</div>':''}${mapView(h,g)}<aside>♥ 좋은 이웃　 × 다툼　 ? 미확인　 · 중립<br>${['오른쪽 의뢰나 지도에서 집을 선택해 등록하세요.','손님의 말을 듣고 공실을 골라 소개하세요.','민원이 있는 집은 이웃을 확인하세요.','야간 판정이 끝났습니다.','수수료 누계가 목표 기준입니다.'][p]}</aside><nav>${queue}</nav></section><article>${right}</article></main><footer>${B('관리대장','ledger()')+B('중개 수첩','book()')+B('주민 명부','catalog()')+B('집주인','landlordsBook()')+B('매물 비교함','compare()')+B('계약서','archive()')+B('사무소','office()')+B('협회 · 시험','guild()')+B('장부','popup(s.log.join(br))')+B('시작 화면','home()')}<small>${save?'자동 저장':'저장 불가'} · 도시판</small>${B(end?'다시 시작':action+' →','advance()','gold')}</footer>`}
 function advance(){if(!s.p&&s.offer.length||s.p==1&&s.guests.length)popup((s.p?'남은 손님은 방문 다음 날까지만 대기합니다.':'남은 의뢰를 거절합니다.')+B('계속','closeBox();next()'));else next()}
 function build(){let h=R()[i];if(s.p||!free(h)||!h.w)return;h.work=h.w;h.build=+h.w[3];log(H(h)+' 공사 시작');draw()}
-function help(){popup('<h2>첫 주 영업 안내</h2>7일간 신규·갱신 수수료 1,200G가 목표입니다. 평판이 0이면 영업이 끝납니다.'+line+'첫날 석조 주택 두 층을 등록하고 1층에는 오크 가족, 2층에는 뱀파이어를 맞아보세요. 지역과 층을 고르고 이웃 정보를 확인하세요. 상담 질문은 기본 3회이며 협상은 매물마다 하루 한 번입니다. 계약서를 날인해야 수수료가 들어옵니다. 2일차부터 공실에 공사를 받을 수 있습니다. 오후에는 필수 조건과 예산을 확인하세요. 기본 선호를 맞추면 평판 +1, 각 선호는 +3 EXP입니다. 저렴한 집은 예산의 80% 이하입니다.'+line+'바로 옆집과 위아래층이 이웃입니다. 다투면 월세 30%를 환불하고 연속 두 번이면 퇴거합니다. 저녁에 20G로 이사할 수 있습니다. 좋은 조합마다 30G를 받습니다. 평온한 3밤 뒤 한 번만 갱신해 월세의 절반을 받습니다.'+line+'브라우저별로 한 게임을 저장합니다. 새 게임에서 무작위 시작도 가능합니다.')}
+function help(){popup('<h2>첫 주 영업 안내</h2>7일간 신규·갱신 수수료 1,200G가 목표입니다. 평판이 0이면 영업이 끝납니다.'+line+'첫날 석조 주택 두 층을 등록하고 1층에는 오크 가족, 2층에는 뱀파이어를 맞아보세요. 지역과 층을 고르고 이웃 정보를 확인하세요. 상담 질문은 기본 3회이며 협상은 매물마다 하루 한 번입니다. 계약서를 날인해야 수수료가 들어옵니다. 2일차부터 공실에 공사를 받을 수 있습니다. 오후에는 필수 조건과 예산을 확인하세요. 기본 선호를 맞추면 평판 +1, 각 선호는 +3 EXP입니다. 저렴한 집은 예산의 80% 이하입니다.'+line+'바로 옆집과 위아래층이 이웃입니다. 다투면 월세 30%를 환불하고 연속 두 번이면 퇴거합니다. 저녁에 20G로 이사할 수 있습니다. 좋은 조합마다 30G를 받습니다. 평온한 3밤 뒤 한 번만 갱신해 월세의 절반을 받습니다.'+line+'현재 기기에 한 회차를 자동 저장합니다. 새 게임에서 무작위 시작도 가능합니다.')}
 function guild(){popup('<h2>중개 협회 · '+s.rank+'급</h2>'+(s.rank==1?'수습 중개인 · 4세대'+line+'2급 초급 중개인 · 6세대'+br+'Lv.'+level()+' / 5　('+s.x+' / 580 EXP)'+br+'신규 계약 '+s.n+' / 8건'+br+'응시료 500G · 5문항 중 4문항 정답'+br+'다음 응시 가능일 '+s.retry+'일차'+line+B('2급 시험 시작','exam()', 'gold',!!s.p||s.retry>s.day||level()<5||s.cash<500||s.n<8)+'<p>오전 업무 중 응시 가능</p>':'초급 중개인'))}
 function exam(){
 let mix=a=>a.sort(()=>Math.random()-.5),pool=race.filter(r=>s.seen[r[0]]).flatMap(r=>[2,3].map(k=>[r[0]+(k==2?'의 필수 조건':'의 기본 선호'),r[k],race.map(x=>x[k])])),past=R().filter(h=>h.first).map(h=>[H(h)+' 최초 등록 월세',h.first,seed.map(x=>+x[2])])
@@ -442,6 +494,7 @@ function switchCity(){
  }catch{popup('저장 공간을 확인해 주세요.')}
 }
 function restore(){
+ overview=true;tab=0
  let v
  try{v=JSON.parse(localStorage.getItem(key)||localStorage.getItem('broker16c'))}
  catch{save=false}
@@ -450,6 +503,6 @@ function restore(){
  draw()
  if(s.quiz)quizPage()
 }
-restore()
+home()
 
 </script></html>

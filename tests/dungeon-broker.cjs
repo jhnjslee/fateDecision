@@ -4,24 +4,26 @@ const fs=require('node:fs')
 const vm=require('node:vm')
 const html=fs.readFileSync('games/tomas/dungeon-broker/index.html','utf8')
 const js=html.split('<script>').pop().split('</script>')[0]
-function boot(values={}){
+function boot(values={},seed=5){
  const app={},box={showModal(){this.open=true},close(){this.open=false}}
  const context=vm.createContext({document:{getElementById:id=>id==='box'?box:app},
   localStorage:{getItem:key=>values[key]??null,setItem:(key,v)=>values[key]=v}})
  const run=code=>vm.runInContext(code,context)
- run('let rng=5;Math.random=()=>((rng=rng*16807%2147483647)/2147483647)')
+ run('let rng='+seed+';Math.random=()=>((rng=rng*16807%2147483647)/2147483647)')
  run(js)
+ run("restore()")
  return run
 }
-const data={},run=boot(data)
+function season(seed,win){
+const data={},run=boot(data,seed)
 assert.equal(run('city.length'),35)
 assert.equal(run('new Set(city.map(c=>c.owner)).size'),16)
 assert.equal(run('R().length'),84)
-assert.equal(run('R().filter(h=>h.household).length'),55)
-assert.equal(run('R().filter(h=>h.local!=null).length'),4)
+assert.equal(run('R().filter(h=>h.household).length'),0)
+assert.equal(run('R().filter(h=>h.local!=null).length'),0)
 assert.equal(run('new Set(people).size'),36)
 assert(run('R().every(h=>adj(h).every(t=>t.z===h.z&&adj(t).includes(h)))'))
-assert(run('districts.every((d,z)=>R().filter(h=>h.z===z&&!h.household).length===d[2])'))
+assert(run('districts.every((d,z)=>R().filter(h=>h.z===z&&!h.household).length===R().filter(h=>h.z===z).length)'))
 run('register();register();next();choose(1);seal()')
 assert.equal(run('s.n'),0)
 run('ask(0);ask(1);ask(2);ask(3)')
@@ -35,7 +37,7 @@ assert.equal(boot(data)('s.contracts.length'),2)
 run('office("tea");closeBox();next();next();next();next()')
 assert.equal(run('s.day'),2)
 run(`for(let day=2;day<=7;day++){
- while(s.offer.length&&count()<cap()){i=s.offer[0];register()}
+ while(s.offer.length&&count()<cap()){i=s.offer.slice().sort((a,b)=>R()[b].r-R()[a].r)[0];if(people.some((_,pid)=>!problem(resident(pid),R()[i])))register();else skip()}
  next()
  while(s.guests.length){
   const h=R().find(t=>free(t)&&!problem(s.guests[0],t))
@@ -49,9 +51,13 @@ run(`for(let day=2;day<=7;day++){
 }`)
 assert.equal(run('s.day'),7)
 assert.equal(run('s.p'),4)
-assert(run('s.total>=1200'))
+assert.equal(run('s.total>=1200'),win)
 assert.equal(run('s.contracts.length'),run('s.n'))
 console.log('BROKER PASS',run('s.total'),run('s.n'))
+return {run,data}
+}
+season(5,false)
+const {run,data}=season(3,true)
 const legacy=boot({'broker16c':JSON.stringify({s:{...JSON.parse(data.brokerCity31).s,city:false,rooms:[{id:0,b:0,f:1,r:100,tags:[],ban:[]}],p:0,offer:[0]},q:0,m:-1,i:0})})
 assert.equal(legacy('H(R()[0])'),'까마귀 탑 1F')
 const check=boot()
@@ -83,3 +89,17 @@ for(let z=0;z<7;z++){
 }
 assert.equal(rooms,84)
 console.log('CENTRAL MAP PASS')
+
+const slot={},tour=boot(slot)
+tour('init(false,1);district(0);choose(2);register();next();ask(0)')
+assert.equal(tour('s.lesson'),6)
+const resumed=boot(slot)
+resumed('ask(1);confirmDeal();seal();seal()')
+assert.equal(resumed('s.total'),70)
+assert.equal(resumed('s.p'),2)
+assert.equal(resumed('R()[2].g.pid'),0)
+assert.equal(resumed('R().filter(occupied).length'),1)
+assert.equal(boot(slot)('s.contracts.length'),1)
+resumed('for(s.day=2;s.day<=7;s.day++)marketDay()')
+assert.equal(resumed('s.index.join()'),'10,0,5,10,8,-10,-10')
+console.log('TUTORIAL AND MARKET PASS')

@@ -87,7 +87,7 @@ sealed class BrokerHost : Form {
                 view.Focus();
                 if (Environment.GetEnvironmentVariable("BROKER_SMOKE") == "1") {
                     var result = await core.ExecuteScriptAsync(
-                        "[document.body.innerText.slice(0,150), R().length,innerWidth,innerHeight,document.images.length]");
+                        "[document.body.innerText.slice(0,150), units.length,innerWidth,innerHeight,document.images.length]");
                     File.WriteAllText(Path.Combine(folder, "smoke.txt"), result + " child=" + ((GetWindowLong(Handle,-16) & 0x40000000)!=0) + " parent=" + (GetParent(Handle)==game) + Bounds + " visible=" + Visible + " back=" + back.Visible);
                     back.PerformClick();
                 }
