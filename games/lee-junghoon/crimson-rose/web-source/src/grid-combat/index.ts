@@ -13,6 +13,7 @@ import { fightFor, readSession, restoreResult, type PendingReward } from '../gam
 import { advance, attackNames, STEP, type Fight } from '../game/grid-combat/combat';
 import { actionAt, combatBeats, trackActions, type BattleBeat, type SkillEvent } from './feedback';
 import { displayTime, renderEvents, scene } from './presentation';
+import { mountFormationDrag } from './formation-drag';
 import { battleLine, button, gridView, previewChange } from './view';
 import { isResultMetric, resultView, rewardView, type ResultMetric } from './result-view';
 import { prep, type PrepPanel } from './prep-view';
@@ -49,6 +50,13 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
   root.innerHTML = `<div class="gp-content"></div><dialog class="pirate-dialog gp-dialog" aria-labelledby="gp-dialog-title"></dialog>`;
   const content = root.querySelector<HTMLElement>('.gp-content')!;
   const dialog = root.querySelector<HTMLDialogElement>('.gp-dialog')!;
+  const cancelFormationDrag = mountFormationDrag(root, () => active && phase === 'prep' && !dialog.open, (member, position) => {
+    crew = member;
+    pick = focused = undefined;
+    targetPosition = targetSlot = null;
+    remember(() => putCrew(data, member, position));
+    content.querySelector<HTMLElement>(`[data-position="${position}"]`)?.focus({ preventScroll: true });
+  });
 
   function save() {
     if (trial) return;
@@ -67,6 +75,7 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
   }
 
   function refresh() {
+    cancelFormationDrag();
     const phaseBefore = root.dataset.phase;
     root.dataset.phase = phase;
     if (phase === 'prep') {
@@ -156,6 +165,7 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
 
   function battle() {
     if (phase !== 'prep' || !Object.values(data.formation).length) return;
+    cancelFormationDrag();
     fight = fightFor(data, stageIndex, timing);
     phase = 'fight'; root.dataset.phase = phase;
     paused = false; speed = 1; last = 0; shownAt = -1;
@@ -554,6 +564,7 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
       refresh(); root.focus({ preventScroll: true }); controls.sync();
     },
     hide() {
+      cancelFormationDrag();
       intro?.dispose(); intro = undefined;
       active = false; cancelAnimationFrame(raf); renderer?.dispose(); renderer = undefined; fight = undefined;
       pendingBeats = [];
@@ -573,6 +584,7 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
       }
       if (event.key !== 'Escape' || dialog.open || event.repeat) return;
       event.preventDefault();
+      if (cancelFormationDrag()) return;
       if (phase === 'fight') {
         if (fight?.outcome) return;
         modal('전투 일시정지', `${button('close', '전투 계속', '', true)} ${button('retreat', '정비로 돌아가기')}`); controls.sync();

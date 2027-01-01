@@ -131,7 +131,7 @@ export function prep(view: PrepView) {
           <div class="gp-positions">${positions.map(pos => {
             const member = crewIds.find(id => state.formation[id] === pos);
             const label = `${rank(pos) === 'front' ? '전열' : '후열'} ${pos[1]}행 · ${member ? CREW[member].name : '빈 자리'}`;
-            return `<button type="button" data-gp="position" data-position="${pos}" data-occupied="${!!member}"
+            return `<button type="button" data-gp="position" data-position="${pos}" data-occupied="${!!member}" ${member ? `data-member="${member}"` : ''}
               data-current="${!targetPosition && !!member && member === crew}" ${pressed(targetPosition === pos)}
               aria-label="${label}">
               ${member ? `<span class="gp-standing" style="${standingSprite(member)}"></span>` : ''}
