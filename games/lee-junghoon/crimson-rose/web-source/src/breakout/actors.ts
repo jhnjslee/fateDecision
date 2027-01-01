@@ -44,9 +44,9 @@ const strips: Record<CrewId | EnemyKind, Strip> = {
   ] },
 };
 
-export function standingSprite(id: CrewId | 'guard'): string {
+export function standingSprite(id: CrewId | 'guard', index: PoseIndex = 0): string {
   const { sheet, poses } = strips[id];
-  const [left, top, right, bottom] = poses[0];
+  const [left, top, right, bottom] = poses[index];
   const width = right - left, height = bottom - top;
   const columns = 1254 / width * 100, rows = 1254 / height * 100;
   return `background-image:url('${sheet}');aspect-ratio:${width}/${height};background-size:${columns}% ${rows}%;background-position:${left / (1254 - width) * 100}% ${top / (1254 - height) * 100}%`;

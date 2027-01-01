@@ -273,6 +273,25 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
     controls.sync(); refresh();
   }
 
+  function openPrisonIntro(recordCompletion: boolean) {
+    phase = 'intro';
+    root.dataset.phase = phase;
+    root.scrollTop = 0;
+    intro = showPrisonIntro(content, next => {
+      if (recordCompletion) {
+        introSeen = true;
+        try { localStorage.setItem(introSaveKey, '1'); } catch { /* Keep the record for this session. */ }
+      }
+      intro = undefined;
+      phase = next;
+      refresh();
+      root.focus({ preventScroll: true });
+      controls.sync();
+    }, { reduced: controls.reduced(), sound: cue });
+    intro.focus();
+    controls.sync();
+  }
+
   function setPaused(value: boolean) {
     paused = value;
     const toggle = content.querySelector<HTMLButtonElement>('[data-gp="pause"]');
@@ -334,6 +353,9 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
     }
     if (name !== 'crew' && name !== 'position') targetPosition = null;
     switch (name) {
+      case 'prison-story':
+        if (stageIndex === 0) openPrisonIntro(!trial);
+        break;
       case 'stage-info': panel = 'stage'; pick = undefined; targetSlot = null; refresh(); break;
       case 'cards': panel = 'cards'; refresh(); break;
       case 'favorites': panel = 'favorites'; refresh(); break;
@@ -545,20 +567,7 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
         }
       }
       if (!introSeen && phase === 'prep' && campaign.cleared === 0) {
-        phase = 'intro';
-        root.dataset.phase = phase;
-        root.scrollTop = 0;
-        intro = showPrisonIntro(content, next => {
-          introSeen = true;
-          try { localStorage.setItem(introSaveKey, '1'); } catch { /* Keep the record for this session. */ }
-          intro = undefined;
-          phase = next;
-          refresh();
-          root.focus({ preventScroll: true });
-          controls.sync();
-        });
-        intro.focus();
-        controls.sync();
+        openPrisonIntro(true);
         return;
       }
       refresh(); root.focus({ preventScroll: true }); controls.sync();

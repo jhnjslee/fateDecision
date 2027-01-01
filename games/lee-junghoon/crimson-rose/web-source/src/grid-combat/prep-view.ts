@@ -88,6 +88,7 @@ function panelContent(view: PrepView) {
     return `${developer ? `<h2>${stage.name}</h2>` : stageSelect(view)}<div class="gp-stage-chips"><b>웨이브 ${stage.waves.length}</b><span>${stage.duration}초</span></div>
       <ul class="gp-foes">${kinds.map(kind => `<li>${enemies[kind].name}</li>`).join('')}</ul>
       <ol class="gp-wave-list">${warnings(stage)}</ol>
+      ${stage.id === 'entrance' ? button('prison-story', '도입 다시 보기') : ''}
       ${stage.id === 'jailer' ? '<small>철구 강타 · 전방 / 쇠사슬 휩쓸기 · 후방</small>' : ''}`;
   }
   if (panel === 'cards') return cardPanel(view);

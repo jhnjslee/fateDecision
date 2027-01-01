@@ -5,18 +5,23 @@
 #breakout[data-phase=intro] .gp-content { padding:0 }
 
 .gp-intro {
-  display:block; padding:0;
-  --intro-edge:clamp(10px,3vw,44px);
-  --intro-size:clamp(54px,22dvh,218px);
-  --dialog-height:clamp(74px,16dvh,132px);
+  position:relative; isolation:isolate; overflow:hidden;
+  height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  --intro-edge:clamp(8px,2vw,32px);
+  --intro-size:clamp(74px,31dvh,200px);
+  --foot-level:35%;
+  --cell-x:28%;
+  --guard-x:67%;
   color:#fff0d8;
+  background:linear-gradient(180deg,#110d1a35,transparent 42%,#130f1a50 73%,#120d19dc),
+    url('../assets/dungeon-rpg/backgrounds/stage-01/prison-corridor.png') center / cover no-repeat #1b1520;
 }
 .gp-intro:focus { outline:none }
-.gp-intro::before { --horizon:.48 }
+.gp-intro [hidden] { display:none }
 .gp-intro-location {
-  position:absolute; top:15%; left:50%; transform:translateX(-50%);
-  width:max-content; max-width:86%; text-align:center;
-  padding:9px 17px; background:#211721e8; border-block:1px solid #9b8061;
+  position:absolute; z-index:2; top:13%; left:50%; transform:translateX(-50%);
+  width:max-content; max-width:84%; text-align:center;
+  padding:7px 14px; background:#211721e8; border-block:1px solid #9b8061;
   font-size:var(--type-stage-size,24px); color:#ffdfae;
 }
 .gp-intro button {
@@ -24,49 +29,107 @@
   font:inherit; min-height:38px; padding:4px 10px;
 }
 .gp-intro button:focus-visible { outline:2px solid #ffdfa8; outline-offset:2px }
-.gp-intro-skip { position:absolute; z-index:2; top:var(--intro-edge); right:var(--intro-edge) }
+.gp-intro button:disabled { cursor:default; opacity:.48 }
+.gp-intro-skip { position:absolute; z-index:3; top:var(--intro-edge); right:var(--intro-edge) }
+.gp-intro-field { position:absolute; inset:0 }
 .gp-intro-mark {
-  position:absolute; left:var(--x); bottom:var(--y);
+  position:absolute; bottom:var(--foot-level);
   width:var(--intro-size); height:var(--intro-size); transform:translateX(-50%);
+  transition:left 690ms ease-in-out;
 }
-.gp-intro-mark[data-actor=captain] { --x:34%; --y:34%; z-index:1 }
-.gp-intro-mark[data-actor=sailor] { --x:22%; --y:39% }
-.gp-intro-mark[data-actor=guard] { --x:74%; --y:36%; animation:gp-guard-enter 340ms ease-out }
 .gp-intro-mark::before {
-  content:''; position:absolute; bottom:-1%; left:15%; right:15%; height:11%;
+  content:''; position:absolute; bottom:-2%; left:27%; right:27%; height:9%;
   border-radius:50%; background:#100b16bb;
 }
-.gp-intro[data-speaker=captain] [data-actor=captain]::before,
-.gp-intro[data-speaker=sailor] [data-actor=sailor]::before,
-.gp-intro[data-speaker=guard] [data-actor=guard]::before { box-shadow:inset 0 0 0 1px #f0c783 }
+.gp-intro-captain { left:var(--cell-x); z-index:1 }
+.gp-intro[data-beat=corridor] .gp-intro-captain { left:48% }
+.gp-intro[data-beat=strike] .gp-intro-captain { left:60%; transition-duration:240ms }
+.gp-intro[data-beat=gear] .gp-intro-captain { left:64%; transition-duration:220ms }
+.gp-intro[data-beat=disguised] .gp-intro-captain { left:72%; transition-duration:430ms }
+.gp-intro-guard { left:var(--guard-x) }
+.gp-intro[data-beat=cell] .gp-intro-guard { left:74% }
+.gp-intro-guard[data-guard=down] { left:73%; transition-duration:260ms }
+.gp-intro-prisoner {
+  position:absolute; bottom:0; left:50%; width:100%; height:100%;
+  transform:translate(var(--frame-x),var(--frame-y));
+  background:url('../assets/breakout/story/captain.png') 0 0 / 600% 1000% no-repeat;
+  image-rendering:pixelated; filter:drop-shadow(1px 3px 3px #0a0712ba);
+}
 .gp-intro-sprite {
-  height:100%; display:block; margin-inline:auto; position:relative;
+  position:absolute; bottom:-2%; left:50%; height:84%; transform:translateX(-50%);
   background-repeat:no-repeat; image-rendering:pixelated;
 }
-.gp-intro-dialog {
-  position:absolute; z-index:2; bottom:var(--intro-edge);
-  left:50%; transform:translateX(-50%); width:min(1060px,calc(100% - 2 * var(--intro-edge)));
-  min-height:var(--dialog-height); display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px;
-  align-items:end; padding:clamp(10px,1.5vw,20px);
-  background:#1b1520ed; border:1px solid #a18569; cursor:pointer;
+.gp-intro-uniform { display:none }
+.gp-intro[data-beat=disguised] .gp-intro-prisoner { display:none }
+.gp-intro[data-beat=disguised] .gp-intro-uniform {
+  display:block; transform:translateX(-50%) scaleX(-1); animation:gp-intro-change 410ms ease-out both;
 }
-.gp-intro [hidden] { display:none }
+.gp-intro-guard-idle { transform:translateX(-50%) scaleX(-1) }
+.gp-intro-guard-fall,.gp-intro-guard[data-guard=down] .gp-intro-guard-idle { display:none }
+.gp-intro-guard[data-guard=down] .gp-intro-guard-fall {
+  display:block; transform:translateX(-68%) rotate(74deg);
+  transform-origin:50% 90%; animation:gp-intro-fall 270ms ease-in both;
+}
+.gp-intro[data-beat=disguised] .gp-intro-guard-fall { filter:brightness(.45) }
+.gp-intro-bars {
+  position:absolute; z-index:2; left:var(--cell-x); bottom:var(--foot-level);
+  width:calc(var(--intro-size) * .84); height:calc(var(--intro-size) * 1.02);
+  transform:translateX(-50%);
+  background:repeating-linear-gradient(90deg,#15101e 0 5%,#67534a 5% 6%,transparent 6% 24%);
+  border-block:4px solid #201822; border-inline:3px solid #251d26;
+  transition:opacity 380ms, transform 580ms;
+}
+.gp-intro:not([data-beat=cell]) .gp-intro-bars { opacity:0; transform:translate(-70%,-14%) rotate(-9deg) }
+.gp-intro-impact {
+  position:absolute; z-index:2; left:68%; bottom:calc(var(--foot-level) + var(--intro-size) * .47);
+  width:calc(var(--intro-size) * .35); aspect-ratio:1;
+  transform:translateX(-50%);
+  clip-path:polygon(50% 0,58% 35%,92% 16%,71% 45%,100% 53%,64% 59%,78% 90%,52% 70%,31% 100%,39% 63%,0 67%,29% 49%,10% 25%,42% 36%);
+  background:#ffe6a8; opacity:0;
+}
+.gp-intro[data-beat=strike][data-reduced=false]:has([data-guard=down]) .gp-intro-impact { animation:gp-intro-hit 230ms ease-out }
+.gp-intro-loot {
+  position:absolute; z-index:2; left:76%; bottom:calc(var(--foot-level) - 1%);
+  width:calc(var(--intro-size) * .24); aspect-ratio:1;
+  background:url('../assets/weapons/icons/cutlass.png') center / contain no-repeat;
+  transform:translateX(-50%) rotate(55deg);
+  filter:drop-shadow(0 0 5px #f1cf9599); image-rendering:pixelated;
+}
+.gp-intro-dialog {
+  position:absolute; z-index:3; bottom:var(--intro-edge);
+  left:50%; transform:translateX(-50%); width:min(920px,calc(100% - 2 * var(--intro-edge)));
+  min-height:clamp(66px,13dvh,112px); display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px;
+  align-items:center; padding:clamp(8px,1.4vw,18px);
+  background:#1b1520ed; border:1px solid #a18569;
+}
 .gp-intro-name { color:#f1cd96; font-size:var(--type-item-size,16px) }
-.gp-intro-words p { margin:5px 0 0; font-size:clamp(15px,1.5vw,21px); line-height:1.45; word-break:keep-all }
-.gp-intro-next { align-self:end }
+.gp-intro-words p {
+  margin:4px 0 0; font-size:clamp(14px,1.35vw,19px); line-height:1.4; word-break:keep-all;
+}
+.gp-intro .gp-intro-next { align-self:end; background:#4d2630; border-color:#ae8371; white-space:nowrap }
+.gp-intro-next i { font-style:normal; padding-left:4px }
+.gp-intro[data-reduced=true] :is(.gp-intro-mark,.gp-intro-sprite,.gp-intro-bars,.gp-intro-impact) {
+  animation:none; transition:none;
+}
 @media (orientation:landscape) and (max-height:480px) {
-  .gp-intro { --intro-size:clamp(62px,30dvh,126px); --intro-edge:8px }
-  .gp-intro-location { top:11%; font-size:var(--type-section-size,21px) }
+  .gp-intro { --foot-level:34%; --intro-edge:8px }
+  .gp-intro-location { top:10%; font-size:var(--type-section-size,21px) }
 }
 @media (orientation:portrait) {
-  .gp-intro { --intro-size:clamp(64px,19vw,117px); --intro-edge:10px }
-  .gp-intro-mark[data-actor=captain] { --x:39% }
-  .gp-intro-mark[data-actor=sailor] { --x:17% }
+  .gp-intro { --intro-size:clamp(67px,24vw,122px); --foot-level:36%; background-position:50% 58% }
+  .gp-intro-dialog { grid-template-columns:1fr; gap:7px }
+  .gp-intro-next { justify-self:end }
+  .gp-intro-location { top:15% }
 }
-@keyframes gp-guard-enter {
-  from { transform:translateX(30%); opacity:0 }
-  to { transform:translateX(-50%); opacity:1 }
+@keyframes gp-intro-hit {
+  0% { opacity:.85; scale:.45 }
+  100% { opacity:0; scale:1.2 }
 }
-@media (prefers-reduced-motion:reduce) {
-  .gp-intro-mark[data-actor=guard] { animation:none }
+@keyframes gp-intro-fall {
+  from { transform:translateX(-50%) rotate(-11deg) }
+  to { transform:translateX(-68%) rotate(74deg) }
+}
+@keyframes gp-intro-change {
+  from { filter:brightness(.28); translate:-12% 0 }
+  to { filter:brightness(1); translate:0 0 }
 }

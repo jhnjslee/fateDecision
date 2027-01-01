@@ -17,7 +17,7 @@
 
 ### 감옥 입구 도입 장면
 
-`grid-combat/index.ts`의 첫 진입은 도입 장면을 거쳐 기존 준비 화면을 연다. `prison-intro-data.ts`는 장소, 배역과 대사, 경비병 합류, 준비 화면 전환을 정의한다. `prison-intro.ts`가 DOM을 갱신하고 `prison-intro.css`가 기존 감옥 배경과 인게임 스프라이트 위에 대사창을 배치한다. 대사 입력은 도입 장면에서 처리하고 준비 화면으로 전환한 직후 포커스를 화면 루트에 둔다. 완료와 건너뛰기는 `crimson-rose-crew.story.prison-entrance.v1`에 기록한다. 저장을 사용할 수 없는 경우 현재 세션에서 재생 여부를 기억한다.
+`grid-combat/index.ts`의 첫 진입은 감옥 탈출 도입 장면을 거쳐 정비 화면을 연다. `prison-intro-data.ts`는 창살 열기, 순찰 간수 제압, 제복과 칼 챙기기, 변장을 순서대로 정의한다. `prison-intro.ts`는 사용자가 제공한 JSON의 프레임 번호와 표시 시간을 읽고 주먹이 뻗는 프레임에 간수의 피격을 맞춘다. `prison-intro.css`는 감옥 배경 위에 인물과 소품을 배치한다. 버튼, Enter, Space로 진행한다. 완료와 건너뛰기는 `crimson-rose-crew.story.prison-entrance.v2`에 기록한다. 감옥 입구 정보 패널의 **도입 다시 보기**로 재생할 수 있다.
 
 ### 기존 전장 렌더러와 비교 도구
 
