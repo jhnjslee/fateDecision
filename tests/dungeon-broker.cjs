@@ -69,3 +69,17 @@ assert.equal(legacy('R().length'),84)
 legacy('switchCity()')
 assert.equal(legacy('R().length'),1)
 console.log('CITY AND SLOT PASS')
+
+const map=boot()
+assert.equal(map("($('app').innerHTML.match(/class=region /g)||[]).length"),7)
+assert(!map("$('box').open"))
+let rooms=0
+for(let z=0;z<7;z++){
+ map('district('+z+')')
+ assert(map("$('app').innerHTML.includes('전체 지도') && !$('app').innerHTML.includes('class=zones')"))
+ rooms+=map("($('app').innerHTML.match(/class=\"flat /g)||[]).length")
+ map('atlas()')
+ assert(map("$('app').innerHTML.includes('class=world')"))
+}
+assert.equal(rooms,84)
+console.log('CENTRAL MAP PASS')
