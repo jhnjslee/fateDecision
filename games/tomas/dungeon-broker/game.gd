@@ -80,30 +80,33 @@ func _launch_windows() -> void:
 	var path := ProjectSettings.globalize_path(root.path_join("host-v1"))
 	var archive := ZIPReader.new()
 	if DirAccess.make_dir_recursive_absolute(path) != OK or archive.open(SOURCE.get_base_dir().path_join("assets/broker-win64.zip")) != OK:
-		_failed()
+		_failed("게임 실행 폴더 또는 설치 패키지를 열지 못했습니다.")
 		return
 	for item in archive.get_files():
 		if item != item.get_file() or not _write(path.path_join(item), archive.read_file(item)):
-			_failed()
+			_failed("실행 파일을 준비하지 못했습니다. 잠시 후 다시 시도해 주세요. (%s)" % item)
 			return
 	archive.close()
 	if not _write(path.path_join("index.html"), FileAccess.get_file_as_bytes(SOURCE)):
-		_failed()
+		_failed("게임 화면 파일을 저장할 수 없습니다. 저장 공간을 확인해 주세요.")
 		return
 	var handle := DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE)
 	host_pid = OS.create_process(path.path_join("BrokerHost.exe"), [str(handle), str(OS.get_process_id())])
 	if host_pid < 0:
-		_failed()
+		_failed("게임 실행 모듈을 시작할 수 없습니다.")
 	else:
 		set_process(true)
 
 func _write(path: String, data: PackedByteArray) -> bool:
+	if FileAccess.file_exists(path) and FileAccess.get_file_as_bytes(path) == data:
+		return true
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	return file != null and not data.is_empty() and file.store_buffer(data)
 
-func _failed() -> void:
+func _failed(reason: String) -> void:
 	set_process(false)
-	status.text = "게임 화면을 열 수 없습니다. WebView2 런타임과 저장 경로를 확인해 주세요."
+	status.text = reason
+	push_warning(reason)
 	retry.show()
 
 func _exit_tree() -> void:
@@ -118,7 +121,7 @@ func _process(_delta: float) -> void:
 			if result == 0:
 				_back()
 			else:
-				_failed()
+				_failed("게임 화면 연결이 종료됐습니다. 다시 시도해 주세요. (코드 %s)" % result)
 		return
 	if was_open and not JavaScriptBridge.eval("!!document.getElementById('tomas-broker')", true):
 		set_process(false)

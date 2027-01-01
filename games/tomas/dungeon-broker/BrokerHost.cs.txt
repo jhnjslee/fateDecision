@@ -102,6 +102,12 @@ sealed class BrokerHost : Form {
         Environment.ExitCode = 1;
         try { SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch (EntryPointNotFoundException) {}
         Application.EnableVisualStyles();
-        Application.Run(new BrokerHost(new IntPtr(long.Parse(args[0])), uint.Parse(args[1])));
+        var parent = System.Diagnostics.Process.GetProcessById(int.Parse(args[1]));
+        // F8 can destroy the child HWND before the WinForms timer gets another tick.
+        System.Threading.ThreadPool.QueueUserWorkItem(delegate {
+            parent.WaitForExit();
+            Environment.Exit(0);
+        });
+        Application.Run(new BrokerHost(new IntPtr(long.Parse(args[0])), (uint)parent.Id));
     }
 }
