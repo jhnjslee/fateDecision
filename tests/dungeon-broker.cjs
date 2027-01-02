@@ -6,12 +6,12 @@ const html=fs.readFileSync('games/tomas/dungeon-broker/index.html','utf8')
 const js=html.split('<script>').pop().split('</script>')[0]
 function boot(values={},seed=5){
  const app={querySelector(q){return q==='footer'?{}:null},querySelectorAll(){return []},appendChild(){}},box={showModal(){this.open=true},close(){this.open=false}}
- const context=vm.createContext({window:{scrollTo(){}},document:{createElement:()=>({showModal(){},setAttribute(){}}),getElementById:id=>id==='box'?box:app},
+ const context=vm.createContext({window:{scrollTo(){}},document:{createElement:()=>({showModal(){},setAttribute(){}}),getElementById:id=>id==='box'?box:id==='opening376'&&!app.innerHTML?.includes('id="opening376"')?null:app},
   localStorage:{getItem:key=>values[key]??null,setItem:(key,v)=>values[key]=v}})
  const run=code=>vm.runInContext(code,context)
  run('let rng='+seed+';Math.random=()=>((rng=rng*16807%2147483647)/2147483647)')
  run(js)
- run("restore()")
+ run("restore();if(!s)start6(0)")
  return run
 }
 function season(seed,win){
@@ -88,6 +88,8 @@ assert(run("assets.cast.length===36 && new Set(assets.cast.map(p=>p.id)).size===
 assert(run("assets.cast.every(p=>p.src && p.walk && p.idle) && assets.owners.every(o=>o.src)"))
 assert(run("units.length===84 && R().every(t=>units[t.id].id.startsWith(buildings[t.b].id+'_'))"))
 legacy('switchCity()')
+assert(legacy("$('app').innerHTML.includes('opening376')"))
+legacy('start6(0)')
 assert.equal(legacy('R().length'),84)
 legacy('switchCity()')
 assert.equal(legacy('R().length'),1)
@@ -132,3 +134,13 @@ resumed('for(s.day=5;s.day<=7;s.day++)marketDay()')
 assert(!resumed('R().some(t=>t.flood)'))
 assert.equal(resumed('s.index.join()'),'0,0,5,0,0,5,-10')
 console.log('TUTORIAL AND MARKET PASS')
+
+for(const mode of [0,1,2]){
+ const play=boot()
+ play('title6();start6('+mode+')')
+ assert.equal(play("($('app').innerHTML.match(/<figcaption>/g)||[]).length"),4)
+ play('modes6();start6('+mode+')')
+ assert.equal(play('s.tour'),mode===1?1:0)
+ assert.equal(play('s.random'),mode===2)
+}
+console.log('PROLOGUE PASS')
