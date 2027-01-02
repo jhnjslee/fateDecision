@@ -178,3 +178,10 @@ assert(map('houses41.every((row,z)=>row.length===houses5(z).length&&row.every((p
 assert(map('houses41.every((row,z)=>house7(z).includes("paint41")&&!house7(z).includes("crowd40")&&house7(z).split("trace41").length===row.length+1)'))
 assert(map('R().every(h=>!occupied(h))'))
 console.log('VILLAGE ART PASS')
+
+assert(map("jobs.every((_,j)=>traits.every((_,k)=>habit412({j,k}).length>0&&!habit412({j,k}).includes('undefined')))"))
+assert(map("assets.cast.some(c=>c.preference==='경비초소')"))
+assert(map("R().every(h=>likes({pid:assets.cast.findIndex(c=>c.preference==='경비초소'),a:0,j:0,k:0,max:100},h)[0][1]===(walkTime(h.z,2)<=5))"))
+map('board5()')
+assert(map("$('box').innerHTML.includes('gaz412')&&$('box').innerHTML.includes('close412')"))
+console.log('NEWS AND GUARD PASS',map('jobs.length*traits.length'))
