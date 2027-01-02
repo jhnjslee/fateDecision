@@ -11,6 +11,8 @@ const { entranceBeforeSwarm, stages } = await vite.ssrLoadModule('/src/game/grid
 const { availableStages, buy, collect, equipped, exchange, newCampaign, newDeveloperCampaign, place, putCrew, quickGrid, readCampaign, restCrew, restCost,
   replaceGrid, rollDrops, sell, spare, upgrade } = await vite.ssrLoadModule('/src/game/grid-combat/campaign.ts');
 
+const { createCampaignSaves, saveBookKey } = await vite.ssrLoadModule('/src/game/grid-combat/saves.ts');
+const { saveKey } = await vite.ssrLoadModule('/src/game/grid-combat/campaign.ts');
 const { actionAt, trackActions } = await vite.ssrLoadModule('/src/grid-combat/feedback.ts');
 
 test('a crew HUD shows the real combo through a simultaneous basic attack and then expires', () => {
@@ -458,4 +460,60 @@ test('a confirmed reward choice survives reload and is still granted only once a
   assert.ok(collect(saved.campaign, 0, fight, saved.pending.choice));
   assert.equal(saved.campaign.copies.shot, cardsBefore + automatic + 1);
   assert.equal(collect(saved.campaign, 0, fight, saved.pending.choice), false);
+});
+
+const storageFor = (initial = []) => {
+  const entries = new Map(initial);
+  return { getItem: key => entries.get(key) ?? null, setItem: (key, value) => entries.set(key, value) };
+};
+
+test('legacy campaign and pending reward migrate once without changing the old keys', () => {
+  const campaign = newCampaign();
+  campaign.boards.captain[3] = 'powder';
+  const legacy = JSON.stringify({ ...campaign, pendingReward: {
+    stage: 0, timing: timingDefaults, keepDrops: true, entranceSwarm: true,
+  } });
+  const oldStory = 'crimson-rose-crew.story.prison-entrance.v2';
+  const storage = storageFor([[saveKey, legacy], [oldStory, '1']]);
+  const saves = createCampaignSaves(storage);
+  const first = saves.list();
+  const migrated = first.slots[0];
+  assert.equal(saves.recent(first), 0);
+  assert.equal(migrated.introSeen, true);
+  assert.equal(migrated.progress.boards.captain[3], 'powder');
+  assert.equal(migrated.progress.pendingReward.entranceSwarm, true);
+  assert.equal(storage.getItem(saveKey), legacy);
+  assert.equal(storage.getItem(oldStory), '1');
+  assert.ok(storage.getItem(saveBookKey));
+  saves.remove(0, migrated.id);
+  assert.equal(createCampaignSaves(storage).list().slots[0], null);
+  assert.equal(createCampaignSaves(storageFor([[oldStory, '1']])).open(0).introSeen, true);
+});
+
+test('new slots start clean, backups stay separate, and replaced slots reject stale writes', () => {
+  const saves = createCampaignSaves(storageFor());
+  assert.equal(saves.recent(saves.list()), undefined);
+  saves.create(0);
+  const first = saves.open(0);
+  first.progress.boards.captain[0] = 'slash';
+  first.write(first.progress, true);
+  saves.create(1);
+  const second = saves.open(1);
+  assert.equal(second.introSeen, false);
+  assert.deepEqual(second.progress.boards.captain, emptyGrid());
+  assert.equal(saves.recent(saves.list()), 1);
+
+  const backup = saves.export(0);
+  assert.throws(() => saves.import(1, backup), /이미 사용 중인 슬롯/);
+  assert.throws(() => saves.import(2, '{}'), /세이브 파일/);
+  assert.equal(saves.list().slots[2], null);
+  saves.import(2, backup);
+  assert.equal(saves.list().slots[2].introSeen, true);
+  assert.equal(saves.open(2).progress.boards.captain[0], 'slash');
+  const id = saves.list().slots[0].id;
+  saves.remove(0, id);
+  saves.create(0);
+  assert.throws(() => first.write(first.progress, true), /다른 기록/);
+  assert.throws(() => saves.remove(0, id), /다른 기록/);
+  assert.deepEqual(saves.open(0).progress.boards.captain, emptyGrid());
 });

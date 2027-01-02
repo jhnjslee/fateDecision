@@ -3,7 +3,6 @@ import type { DungeonCue } from '../dungeon-sound';
 import { captainFrames, prisonIntro, type PrisonClip } from './prison-intro-data';
 import './prison-intro.css';
 
-export const introSaveKey = 'crimson-rose-crew.story.' + prisonIntro.id + '.v2';
 const columns = 6, rows = 10;
 
 interface IntroOptions {

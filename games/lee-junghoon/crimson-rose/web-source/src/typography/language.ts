@@ -12,6 +12,32 @@ const labels = new Map(`자유항구 — 해적단의 탄생|Free Harbor
 붉은장미해적단 갑판|Crimson Rose Deck
 기기를 가로로 돌리면 더 넓게 볼 수 있어요.|Rotate your device for a wider view.
 게임 시작|Start Game
+메인 메뉴|Main Menu
+새 게임|New Game
+세이브 관리|Manage Saves
+세이브 삭제|Delete Save
+빈 슬롯|Empty Slot
+빈 슬롯이 없습니다.|All slots are in use.
+최근 플레이|Last Played
+파일 가져오기|Import
+내보내기|Export
+삭제|Delete
+삭제했습니다.|Save deleted.
+파일을 가져왔습니다.|Save imported.
+개발자 모드|Developer Mode
+도입|Prologue
+감옥 탈출 완료|Prison Break Complete
+전투 결과|Battle Results
+이 탭에서만 진행할 수 있습니다.|Progress is kept in this tab.
+저장 기록을 읽을 수 없습니다.|The save list could not be read.
+이전 저장 기록을 읽을 수 없습니다.|The previous save could not be read.
+이미 사용 중인 슬롯입니다.|This slot is already in use.
+불러올 세이브가 없습니다.|There is no save to load.
+슬롯이 다른 기록으로 바뀌었습니다.|This slot now contains a different save.
+내보낼 세이브가 없습니다.|There is no save to export.
+붉은장미해적단 세이브 파일을 선택하세요.|Choose a Crimson Rose Pirates save file.
+세이브 파일이 너무 큽니다.|The save file is too large.
+저장 기록을 처리할 수 없습니다.|The save operation failed.
 화면을 탭해 시작|Tap to Begin
 음악 재생|Play Music
 소리 끄기|Mute
@@ -625,6 +651,8 @@ const known = (text: string): string => labels.get(text) ?? text;
 const skill = (text: string): string => text.replace(/^(.*?)( \+\d+)?$/u, (_, name, bonus = '') => known(name) + bonus);
 
 const breakoutPatterns: readonly [RegExp, (...groups: string[]) => string][] = [
+  [/^슬롯 ([1-3]) 기록을 삭제할까요\?$/u, slot => `Delete the save in Slot ${slot}?`],
+  [/^슬롯 ([1-3])(?: (.+))?$/u, (slot, action) => `Slot ${slot}${action ? ` · ${action === '이어하기' ? 'Continue' : known(action)}` : ''}`],
   [/^감옥 탈출\s+(\d+)\s*\/\s*(\d+)$/u, (wave, total) => `Prison Break · ${wave} / ${total}`],
   [/^(.+?) ([1-3])번 칸 (.+?)( · 끊김)?$/u, (crew, slot, card, disconnected) =>
     `${known(crew)} · Slot ${slot} · ${skill(card)}${disconnected ? ' · Unlinked' : ''}`],

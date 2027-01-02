@@ -77,18 +77,15 @@ kbd { display: inline-grid; place-items: center; min-width: 1.42rem; height: 1.4
 }
 body[data-page="title"] .masthead { display: none; }
 body:is([data-page="title"], [data-page="home"], [data-page="lobby"]) .page { width: 100%; margin: 0; }
-.title-screen { position: relative; background: #090d17; }
+.title-screen { position: relative; display: grid; place-items: center; min-height: 100dvh; overflow: hidden; background: #090d17; }
 .title-screen .title-sound {
   position: absolute; z-index: 4; right: max(.75rem, env(safe-area-inset-right)); bottom: max(.55rem, env(safe-area-inset-bottom));
   padding-inline: .65rem; background: #110e19bc; color: #ffe1ab; font-size: .8rem;
 }
-.title-start { display: grid; place-items: center; position: relative; width: 100%; height: 100svh; border: 0; padding: 0; overflow: hidden; background: transparent; }
-.title-art {
-  position: relative; display: block; overflow: hidden;
-  width: min(100%, calc(100svh * 1.777)); aspect-ratio: 1672 / 941;
-}
+.title-stage { position: relative; width: min(100%, calc(100dvh * 1672 / 941)); aspect-ratio: 1672 / 941; }
+.title-art { position: absolute; display: block; inset: 0; overflow: hidden; }
 .title-art img { display: block; width: 100%; height: 100%; }
-.title-light, .title-water-light, .title-prompt-light {
+.title-light, .title-water-light {
   position: absolute; pointer-events: none;
   left: calc(var(--x) * 100% / 1672); top: calc(var(--y) * 100% / 941);
   width: calc(var(--w) * 100% / 1672); height: calc(var(--h) * 100% / 941);
@@ -105,10 +102,6 @@ body:is([data-page="title"], [data-page="home"], [data-page="lobby"]) .page { wi
 .title-light { --hot: #fff0b6; --halo: #ff9a264f; }
 .title-light.cabin-window { --hot: #ffe2a1d9; --halo: #ffb34936; }
 .title-water-light { --hot: #ffe0a6b3; --halo: #ffbc7b42; }
-.title-prompt-light {
-  background: radial-gradient(ellipse, #100e1db8 33%, #100e1d74 57%, transparent 74%);
-  opacity: 0;
-}
 .title-rain {
   position: absolute; pointer-events: none; inset: 19% 1% 16% 61%;
   background: repeating-linear-gradient(110deg, transparent 0 44px, #c7d4f348 45px, transparent 47px 93px) 0 0 / 220px 190px;
@@ -118,9 +111,7 @@ body:is([data-page="title"], [data-page="home"], [data-page="lobby"]) .page { wi
 
 body[data-page="title"] .title-light { animation-name: title-lantern-flicker; }
 body[data-page="title"] .title-water-light { animation-name: title-water-shimmer; }
-body[data-page="title"] .title-prompt-light { animation: title-prompt-breathe 3.8s ease-in-out infinite; }
 body[data-page="title"] .title-rain { animation: title-rain-fall 2.3s linear infinite; }
-body[data-page="title"] .title-touch { animation: title-touch-breathe 3.8s ease-in-out infinite; }
 
 @keyframes title-lantern-flicker {
   0%, 100% { opacity: var(--low); transform: translate(-50%, -50%) scale(.96); }
@@ -131,21 +122,11 @@ body[data-page="title"] .title-touch { animation: title-touch-breathe 3.8s ease-
   0%, 100% { opacity: var(--low); transform: translate(-53%, -50%) scaleX(.93); }
   49% { opacity: var(--high); transform: translate(-47%, -50%) scaleX(1.04); }
 }
-@keyframes title-prompt-breathe {
-  0%, 100% { opacity: .06; }
-  52% { opacity: .7; }
-}
-@keyframes title-touch-breathe {
-  0%, 100% { opacity: 1; }
-  52% { opacity: .68; }
-}
 @keyframes title-rain-fall {
   from { transform: translate(2%, -3%); }
   to { transform: translate(-2%, 3%); }
 }
-.title-start:focus-visible { outline-offset: -5px; }
-.title-start .title-touch { display: none; }
-.title-touch, .title-sound { font-family: var(--display-font); }
+.title-sound { font-family: var(--display-font); }
 
 body[data-page="home"] { overflow: hidden; min-width: 0; min-height: 0; }
 .ship-home {
@@ -580,7 +561,7 @@ body[data-page="game"] .page { width: 100%; margin: 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
   .loading-mark { animation: none; }
-  .title-light, .title-water-light, .title-prompt-light, .title-rain, .title-touch { animation: none !important; }
+  .title-light, .title-water-light, .title-rain { animation: none !important; }
 }
 
 @media (max-width: 780px) {
@@ -592,14 +573,6 @@ body[data-page="game"] .page { width: 100%; margin: 0; }
   .voyage-table { grid-template-columns: minmax(0, 1fr); }
   .voyage-main { grid-row: 1; }
   .loadout { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-
-@media (any-pointer: coarse) {
-  .title-start .title-touch {
-    display: block; position: absolute; z-index: 3; bottom: max(.8rem, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
-    padding: .25rem .7rem; color: #ffdda0; background: #120e19d9;
-    font-size: .92rem; font-weight: 800; white-space: nowrap; text-shadow: 0 2px #201115;
-  }
 }
 
 @media (max-width: 620px) and (orientation: portrait) {

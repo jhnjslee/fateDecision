@@ -1,17 +1,6 @@
 /* The deck and the raid use the same role tokens and pirate control skins. */
 body[data-page='breakout'] { overflow:hidden; background:#080b15 }
 body[data-page='breakout'] .page { width:100%; margin:0 }
-.rb-begin {
-  position:absolute; display:flex; place-content:center; align-items:center; z-index:2;
-  top:71.7%; left:31.4%; width:25%; min-width:124px; height:max(37px,8.3%);
-  transform:translate(-50%,-50%); --pirate-button-edge:13px 22px;
-  filter:drop-shadow(0 6px 9px #090819d9);
-}
-.rb-begin b { color:#ffefcc; font-size:var(--type-stage-size,24px); font-weight:var(--type-stage-weight,700) }
-.rb-begin::before,.rb-begin::after { content:''; margin:0 8%; width:8px; aspect-ratio:1; background:#ffdb81; transform:rotate(45deg); box-shadow:0 0 0 2px #934229,0 0 0 3px #f9bb68 }
-.title-start:hover .rb-begin { filter:brightness(1.15) drop-shadow(0 4px 12px #e5192763) }
-.rb-title-extras { display:flex; gap:6px; position:absolute; z-index:4; bottom:max(.55rem,env(safe-area-inset-bottom)); left:max(.75rem,env(safe-area-inset-left)) }
-.rb-title-extras button { height:42px }
 #breakout {
   --cap:var(--type-caption-size,13px); --body:var(--type-body-size,15px); --skill:var(--type-skill-size,17px);
   --label:var(--type-item-size,16px); --heading:var(--type-section-size,19px); --scene:var(--type-stage-size,24px);
@@ -193,10 +182,6 @@ body:is([data-page='breakout'],[data-page='title']) #typography-studio .type-lau
     --skill:var(--type-skill-compact,16px); --label:var(--type-item-compact,15px); --heading:var(--type-section-compact,18px);
     --scene:var(--type-stage-compact,20px); --display:var(--type-boss-compact,28px); --player:var(--type-character-compact,16px);
   }
-  .rb-begin b { font-size:var(--type-skill-compact,16px); white-space:nowrap }
-  .rb-begin::before,.rb-begin::after { width:5px }
-  .rb-begin { --pirate-button-edge:8px 13px }
-  .rb-title-extras button { height:35px }
 }
 @media (max-width:940px),(max-height:500px) {
   .rb-start { min-width:136px; gap:4px; --pirate-button-edge:8px 13px }
@@ -255,7 +240,6 @@ body:is([data-page='breakout'],[data-page='title']) #typography-studio .type-lau
   .rb-unlocks b { font-weight:400 }
 }
 @media (max-width:740px) and (orientation:landscape) {
-  .rb-title-extras button { padding-inline:10px }
   .rb-prize-text { max-height:2.4em }
   .rb-rewards .rb-start { min-height:31px }
   .rb-unlocks b { white-space:normal; line-height:1 }
@@ -268,10 +252,6 @@ body:is([data-page='breakout'],[data-page='title']) #typography-studio .type-lau
 .rb-table-head button span { line-height:1.05 }
 .rb-settings select { color-scheme:light; background:#ffedbf }
 @media (orientation:portrait) {
-  .title-screen .title-art { width:172%; transform:translateX(11%); overflow:visible }
-  .title-screen .title-start { display:flex; justify-content:center }
-  .title-screen .title-art { flex:none }
-  .rb-begin { width:27%; min-height:42px }
   #breakout { --gap:10px; --table:65dvh; --tracks:clamp(144px,29dvh,320px); --top:clamp(44px,6.8dvh,66px); --cta:clamp(60px,8dvh,80px) }
   .rb-hud { grid-template-columns:1fr 31% auto; gap:5px }
   .rb-path { display:none }
@@ -364,18 +344,4 @@ body[data-page='breakout'] .landscape-hint { display:none }
 }
 @media (max-width:740px) and (orientation:landscape) {
   .rb-hud { grid-template-columns:minmax(max-content,1fr) 1fr auto }
-}
-
-.rb-developer-frame {
-  position:absolute; left:50%; top:50%; width:min(100%,calc(100svh * 1.777)); aspect-ratio:1672/941;
-  transform:translate(-50%,-50%); z-index:3; pointer-events:none;
-}
-.rb-developer-frame .rb-developer {
-  position:absolute; top:71.7%; left:55.5%; width:20%; height:max(33px,7.6%); min-width:max-content;
-  transform:translate(-50%,-50%); pointer-events:auto; padding-inline:10px;
-  white-space:nowrap; --pirate-button-edge:8px 12px;
-}
-@media (orientation:portrait) {
-  .rb-developer-frame { width:172%; transform:translate(-39%,-50%) }
-  .rb-developer-frame .rb-developer { left:55%; width:19% }
 }

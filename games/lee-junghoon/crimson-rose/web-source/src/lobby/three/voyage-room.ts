@@ -13,7 +13,8 @@ export function openVoyageRoom({signal,close}:FacilitySession){
     frame.addEventListener('voyage:back',close,{once:true,signal});
     frame.addEventListener('error',fail,{once:true,signal});
     frame.addEventListener('load',()=>{
-      if(frame.contentDocument?.body?.dataset.page!=='breakout')fail();
+      const page=frame.contentDocument?.body?.dataset.page;
+      if(page!=='title'&&page!=='breakout')fail();
     },{once:true,signal});
     signal.addEventListener('abort',()=>{frame.remove();reject(signal.reason)},{once:true});
     document.body.append(frame);

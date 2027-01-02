@@ -6,7 +6,7 @@ import { CREW, type CrewId } from '../game/breakout';
 import { combinations, recipeIds, recipes, timingDefaults, type Grid, type RecipeId, type TimingOptions } from '../game/grid-combat/board';
 import {
   availableStages, buy, collect, exchange, newCampaign, newDeveloperCampaign, place, putCrew, previewGrid, quickGrid, replaceGrid, restCrew, rollDrops,
-  saveKey, sell, spare, upgrade,
+  sell, spare, upgrade,
 } from '../game/grid-combat/campaign';
 import { canEquip, cards, crewIds, isSkill, skillIds, stages, type Position, type SkillId } from '../game/grid-combat/catalog';
 import { fightFor, readSession, restoreResult, type PendingReward } from '../game/grid-combat/session';
@@ -17,13 +17,15 @@ import { mountFormationDrag } from './formation-drag';
 import { battleLine, button, gridView, previewChange } from './view';
 import { isResultMetric, resultView, rewardView, type ResultMetric } from './result-view';
 import { prep, type PrepPanel } from './prep-view';
-import { introSaveKey, showPrisonIntro } from './prison-intro';
+import { showPrisonIntro } from './prison-intro';
+import type { SaveSession } from '../game/grid-combat/saves';
 import './grid.css';
 import './battle.css';
 
 interface Controls {
   exit(): void; sync(): void; sound(): boolean; reduced(): boolean;
 }
+export type BreakoutLaunch = SaveSession | 'developer';
 
 export function mountGridCombat(root: HTMLElement, controls: Controls) {
   const sound = createDungeonSound();
@@ -32,6 +34,7 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
   let phase: 'intro' | 'prep' | 'fight' | 'reward' | 'result' = 'prep';
   let intro: ReturnType<typeof showPrisonIntro> | undefined;
   let introSeen = false;
+  let saveSession: SaveSession | undefined;
   let active = false, trial = false, developer = false, keepDrops = false, paused = false;
   let fight: Fight | undefined, renderer: ReturnType<typeof createStage> | undefined;
   let speed = 1, raf = 0, last = 0, stageIndex = 0;
@@ -59,8 +62,8 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
   });
 
   function save() {
-    if (trial) return;
-    try { localStorage.setItem(saveKey, JSON.stringify({ ...campaign, pendingReward })); }
+    if (trial || !saveSession) return;
+    try { saveSession.write({ ...campaign, pendingReward }, introSeen); }
     catch { note = '이 브라우저에서는 진행을 저장할 수 없습니다.'; }
   }
 
@@ -280,7 +283,7 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
     intro = showPrisonIntro(content, next => {
       if (recordCompletion) {
         introSeen = true;
-        try { localStorage.setItem(introSaveKey, '1'); } catch { /* Keep the record for this session. */ }
+        save();
       }
       intro = undefined;
       phase = next;
@@ -532,16 +535,13 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
   });
 
   return {
-    show(openDeveloper = false) {
+    show(launch: BreakoutLaunch) {
       if (active) return;
       active = true;
-      developer = openDeveloper;
-      let raw: string | null = null;
-      try {
-        raw = localStorage.getItem(saveKey);
-        introSeen ||= localStorage.getItem(introSaveKey) === '1';
-      } catch { /* Play without persistence. */ }
-      const saved = readSession(raw);
+      developer = launch === 'developer';
+      saveSession = launch === 'developer' ? undefined : launch;
+      introSeen = saveSession?.introSeen ?? false;
+      const saved = readSession(saveSession ? JSON.stringify(saveSession.progress) : null);
       campaign = saved.campaign;
       pendingReward = saved.pending;
       data = campaign; timing = { ...timingDefaults }; phase = 'prep'; trial = false; keepDrops = false;
@@ -576,6 +576,7 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
       cancelFormationDrag();
       intro?.dispose(); intro = undefined;
       active = false; cancelAnimationFrame(raf); renderer?.dispose(); renderer = undefined; fight = undefined;
+      saveSession = undefined;
       pendingBeats = [];
       dialog.close(); pick = focused = undefined;
     },

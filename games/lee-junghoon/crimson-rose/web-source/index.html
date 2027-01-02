@@ -11,7 +11,7 @@
 
     <main id="pages" class="page">
       <section id="title" class="title-screen" aria-label="붉은장미해적단" data-screen="title">
-        <button type="button" class="title-start" data-page="breakout" aria-label="게임 시작">
+        <div class="title-stage">
           <span class="title-art" aria-hidden="true">
             <img src="/src/assets/arrival/title.webp" width="1672" height="941" alt="" fetchpriority="high" />
             <span class="title-rain"></span>
@@ -29,17 +29,31 @@
             <span class="title-water-light" style="--x:1122;--y:806;--w:235;--h:18;--low:.08;--high:.39;--cycle:4.8s;--lag:-1.2s"></span>
             <span class="title-water-light" style="--x:1125;--y:855;--w:211;--h:13;--low:.07;--high:.34;--cycle:6.2s;--lag:-2.2s"></span>
             <span class="title-water-light" style="--x:1054;--y:897;--w:143;--h:11;--low:.06;--high:.29;--cycle:5.4s;--lag:-3.6s"></span>
-            <span class="pirate-button rb-begin" data-pirate-button="primary"><b>감옥 탈출</b></span>
           </span>
-        </button>
-        <div class="rb-developer-frame">
-          <button type="button" class="pirate-button rb-developer" data-page="breakout" data-developer>개발자 모드</button>
+          <nav class="cr-title-menu" data-menu-entry aria-label="메인 메뉴">
+            <button type="button" class="pirate-button" data-save-menu="new" data-pirate-button="primary">새 게임</button>
+            <button type="button" class="pirate-button" data-save-menu="continue" disabled>
+              <span>이어하기</span><small class="cr-title-continue"></small>
+            </button>
+            <button type="button" class="pirate-button" data-save-menu="manage">세이브 관리</button>
+            <div class="cr-title-extra">
+              <button type="button" class="pirate-button" data-page="settings">설정</button>
+              <button type="button" class="pirate-button" data-page="expedition-hub">원정 기록</button>
+              <button type="button" class="pirate-button" data-page="breakout" data-developer>개발자 모드</button>
+            </div>
+            <p class="cr-title-status" role="status"></p>
+          </nav>
         </div>
-        <div class="rb-title-extras">
-          <button type="button" class="pirate-button" data-page="expedition-hub">원정 기록</button>
-          <button type="button" class="pirate-button" data-page="settings">설정</button>
-        </div>
+        <button type="button" class="pirate-button cr-back-deck" data-page="home" hidden>갑판으로</button>
         <button type="button" id="title-sound" class="secondary title-sound" aria-pressed="false">음악 재생</button>
+        <dialog class="pirate-dialog cr-save-dialog" aria-labelledby="cr-save-heading">
+          <header><h2 id="cr-save-heading">세이브 관리</h2>
+            <button type="button" class="pirate-button" data-slot-action="close">닫기</button>
+          </header>
+          <div class="cr-save-list"></div>
+          <p class="cr-save-notice" role="status"></p>
+          <input type="file" accept="application/json,.json" hidden />
+        </dialog>
       </section>
 
       <section id="breakout" data-screen="breakout" aria-label="감옥 탈출" tabindex="-1" hidden></section>
