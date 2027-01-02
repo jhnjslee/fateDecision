@@ -7,15 +7,17 @@ import type { StageParty } from '../breakout/stage';
 export function scene(fight: Fight, stageNumber: number): { state: BreakoutSnapshot; party: StageParty } {
   const enemies: EnemySnapshot[] = fight.foes.map(foe => ({
     id: foe.id, kind: foe.kind, x: foe.x, y: foe.y, hp: foe.hp, maxHp: foe.maxHp, armor: foe.armor,
-    action: foe.stunned > fight.time ? 'stagger' : foe.warning ? 'telegraph' : foe.swinging > fight.time ? 'attack' : 'advance',
+    action: foe.stunned > fight.time ? 'stagger' : foe.warning ? 'telegraph' : foe.swinging > fight.time ? 'attack'
+      : !fight.steadyEngagement || foe.walking ? 'advance' : 'ready',
     actionUntil: foe.warning?.until ?? Math.max(foe.stunned, foe.swinging),
-    bossSkillAt: foe.nextAt,
+    bossSkillAt: !fight.steadyEngagement || foe.kind === 'jailer' ? foe.nextAt : null,
     statuses: { burn: (foe.status.burn?.until ?? 0) > fight.time ? foe.status.burn!.until : undefined,
       poison: (foe.status.bleed?.until ?? 0) > fight.time ? foe.status.bleed!.until : undefined },
     telegraph: foe.warning ? { endsAt: foe.warning.until, remaining: 1, maximum: 1 } : null,
   }));
   const progress = Math.min(1, Math.max(0, fight.carry / STEP));
   const party: StageParty = {
+    steadyEngagement: fight.steadyEngagement,
     courseEnd: fight.continuous ? waveOrigin(fight.stage.waves.length - 1) + .31 : undefined,
     foeFacings: new Map(fight.foes.map(foe => [foe.id, foe.facing])),
     members: fight.units.map(unit => ({

@@ -2,7 +2,7 @@ import type { CrewId, EnemyKind, Point } from '../breakout';
 import { CREW } from '../breakout';
 import { rollCard } from './loot';
 import { fatigueCondition, fatigueHpFactor } from './condition';
-import { facePoint, inBasicReach, marchParty, waveOrigin } from './march';
+import { approachEnemy, facePoint, inBasicReach, marchParty, waveOrigin } from './march';
 import { bloomPeriod, combinations, recipes, skillName, slotTime, type Boards, type Formation, type Match, type RecipeId, type TimingOptions } from './board';
 import { cards, crewIds, crewStats, enemies, positionStats, rank, type Position, type SkillId, type Stage } from './catalog';
 
@@ -13,7 +13,7 @@ export const attackNames: Record<AttackPattern, string> = {
 };
 export interface SkillStats { uses: number; damage: number; healing: number; shield: number }
 export interface Unit extends Point {
-  lane: number; previous: Point; walking: boolean; facing: -1 | 1;
+  lane: number; previous: Point; walking: boolean; chasing?: number; facing: -1 | 1;
   id: CrewId; index: number; position: Position; hp: number; maxHp: number; armor: number;
   power: number; damage: number; bossDamage: number; healing: number; received: number; blocked: number;
   shield: number; shieldUntil: number; downAt: number | null;
@@ -25,7 +25,7 @@ export interface Enemy extends Point {
   armor: number; nextAt: number; swinging: number; stunned: number;
   status: Partial<Record<Status, { until: number; next: number; source: CrewId; power: number }>>;
   warning: { until: number; target: CrewId; pattern: AttackPattern } | null;
-  attacksPrepared: number; facing: -1 | 1;
+  attacksPrepared: number; facing: -1 | 1; lane: number; walking: boolean; target?: CrewId;
 }
 export interface Hit extends Point { enemyId: number; damage: number; defeated: boolean }
 interface EventBase { time: number; text: string }
@@ -40,7 +40,7 @@ export type CombatEvent = EventBase & (
   | { type: 'tick'; status: 'bleed' | 'burn'; hits: Hit[] }
 );
 export interface FightInput {
-  stage: Stage; lootSeed?: number; marching?: boolean; continuous?: boolean; boards: Boards; formation: Formation; timing: TimingOptions;
+  stage: Stage; lootSeed?: number; marching?: boolean; continuous?: boolean; steadyEngagement?: boolean; boards: Boards; formation: Formation; timing: TimingOptions;
   levels: Partial<Record<SkillId, number>>; ranks: Partial<Record<CrewId, number>>;
   mastery: Partial<Record<RecipeId, number>>;
   fatigue?: Partial<Record<CrewId, number>>;
@@ -112,9 +112,12 @@ function spawn(fight: Fight, advanceWave = false) {
       const entry = origin + (ranged ? .93 : .89 + .026 * (order % 3));
       const rankOffset = Math.floor(order / 3) * (fight.stage.rankSpacing ?? 0);
       const x = flank ? Math.max(.06, tail - .14) : Math.min(entry, entryEdge + .014 * (order % 3)) + rankOffset;
+      const lane = .22 + .275 * ((order + fight.wave) % 3);
+      const depth = fight.steadyEngagement ? [.014, -.015, .022, -.024][Math.floor(order / 3) % 4] : 0;
       fight.foes.push({
+        lane: lane + depth, walking: false,
         id: ++fight.serial, kind, x, facing: flank ? 1 : -1,
-        y: .22 + .275 * ((order + fight.wave) % 3), hp: stats.hp, maxHp: stats.hp, armor: stats.armor,
+        y: lane + depth, hp: stats.hp, maxHp: stats.hp, armor: stats.armor,
         nextAt: fight.time + (kind === 'charger' ? 2.5 : ranged ? 3.5 + i * .5 : kind === 'jailer' ? 6 : 2.2 + i * .25),
         swinging: 0, stunned: 0, status: {}, warning: null, attacksPrepared: 0,
       });
@@ -155,12 +158,20 @@ function attackEnemy(fight: Fight, foe: Enemy, target: Unit, multiplier = 1) {
 }
 
 function enemyTurn(fight: Fight, foe: Enemy) {
-  const target = targetUnit(fight, foe);
+  foe.walking = false;
+  const held = fight.steadyEngagement ? fight.units.find(unit => unit.id === (foe.warning?.target ?? foe.target) && unit.hp > 0) : undefined;
+  const target = held ?? targetUnit(fight, foe);
   if (!target || !castable(fight.time, foe.stunned)) return;
+  if (fight.steadyEngagement) foe.target = target.id;
   const ranged = foe.kind === 'archer', heavy = foe.kind === 'charger' || foe.kind === 'jailer';
   const p = target;
   const marching = fight.marching !== false;
-  if (fight.continuous) {
+  if (fight.steadyEngagement) {
+    if (castable(fight.time, foe.swinging)) {
+      foe.facing = facePoint(foe.facing, foe, target);
+      foe.walking = approachEnemy(foe, target, fight.foes, fight.step === 0 ? 0 : STEP);
+    }
+  } else if (fight.continuous) {
     const aim = fight.units.find(unit => unit.id === foe.warning?.target && unit.hp > 0) ?? p;
     foe.facing = facePoint(foe.facing, foe, aim);
     const dx = p.x - foe.x, spacing = heavy ? .105 : .082;
@@ -353,7 +364,7 @@ function crewTurn(fight: Fight, unit: Unit) {
 function step(fight: Fight) {
   fight.time = fight.step * STEP;
   spawn(fight);
-  if (fight.marching !== false) marchParty(fight.units, fight.foes, fight.wave, fight.step === 0 ? 0 : STEP, fight.continuous);
+  if (fight.marching !== false) marchParty(fight.units, fight.foes, fight.wave, fight.step === 0 ? 0 : STEP, fight.continuous, fight.steadyEngagement);
   for (const foe of fight.foes) damageOverTime(fight, foe);
   for (const unit of fight.units) crewTurn(fight, unit);
   for (const foe of fight.foes) if (foe.hp > 0) enemyTurn(fight, foe);

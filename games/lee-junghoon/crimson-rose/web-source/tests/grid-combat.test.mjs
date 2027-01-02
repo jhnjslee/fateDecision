@@ -12,6 +12,8 @@ const { availableStages, buy, collect, equipped, exchange, newCampaign, newDevel
   replaceGrid, rollDrops, sell, spare, upgrade } = await vite.ssrLoadModule('/src/game/grid-combat/campaign.ts');
 
 const { createCampaignSaves, saveBookKey } = await vite.ssrLoadModule('/src/game/grid-combat/saves.ts');
+const { scene } = await vite.ssrLoadModule('/src/grid-combat/presentation.ts');
+const { approachEnemy, marchParty } = await vite.ssrLoadModule('/src/game/grid-combat/march.ts');
 const { saveKey } = await vite.ssrLoadModule('/src/game/grid-combat/campaign.ts');
 const { actionAt, trackActions } = await vite.ssrLoadModule('/src/grid-combat/feedback.ts');
 
@@ -207,16 +209,20 @@ test('unclaimed result survives reload and settling removes the pending reward',
   const state = newCampaign();
   assert.ok(replaceGrid(state, 'captain', ['slash','shot','ward','powder','remedy','anchor','cannon','slash',null]));
   const pendingReward = { stage: 0, timing: timingDefaults, keepDrops: false, marching: true, continuous: true,
-    conditionStats: true, entranceSwarm: true };
+    conditionStats: true, entranceSwarm: true, steadyEngagement: true };
   const fight = fightFor(state, 0, timingDefaults);
   advance(fight, 100);
   const loaded = readSession(JSON.stringify({ ...state, pendingReward }));
   assert.equal(loaded.campaign.attempts, 0);
   const restored = restoreResult(loaded.campaign, loaded.pending);
   assert.deepEqual(restored.log, fight.log);
-  const old = fightFor(state, 0, timingDefaults, true, true, true, entranceBeforeSwarm);
+  const previous = fightFor(state, 0, timingDefaults, true, true, true, stages[0], false);
+  advance(previous, 100);
+  const previousSave = readSession(JSON.stringify({ ...state, pendingReward: { ...pendingReward, steadyEngagement: undefined } }));
+  assert.deepEqual(restoreResult(previousSave.campaign, previousSave.pending).log, previous.log);
+  const old = fightFor(state, 0, timingDefaults, true, true, true, entranceBeforeSwarm, false);
   advance(old, 100);
-  const oldSave = readSession(JSON.stringify({ ...state, pendingReward: { ...pendingReward, entranceSwarm: undefined } }));
+  const oldSave = readSession(JSON.stringify({ ...state, pendingReward: { ...pendingReward, entranceSwarm: undefined, steadyEngagement: undefined } }));
   assert.deepEqual(restoreResult(oldSave.campaign, oldSave.pending).log, old.log);
   assert.deepEqual(rollDrops(loaded.campaign, 0, restored), rollDrops(state, 0, fight));
   assert.ok(collect(loaded.campaign, 0, restored, 'slash'));
@@ -291,9 +297,9 @@ test('fatigue affects starting HP, power and armor and is charged once across a 
   state.unlocked.push('diva');
   state.fatigue = { captain: 90, diva: 55 };
   const pendingReward = { stage: 0, timing: timingDefaults, keepDrops: false, marching: true, continuous: true,
-    conditionStats: true, entranceSwarm: true };
+    conditionStats: true, entranceSwarm: true, steadyEngagement: true };
   const before = fightFor(state, 0, timingDefaults);
-  const previousRules = fightFor(state, 0, timingDefaults, true, true, false, entranceBeforeSwarm);
+  const previousRules = fightFor(state, 0, timingDefaults, true, true, false, entranceBeforeSwarm, false);
   assert.equal(before.units[0].power, previousRules.units[0].power * .88);
   assert.equal(before.units[0].armor, previousRules.units[0].armor * .90);
   assert.equal(before.units[0].hp, 148);
@@ -305,7 +311,7 @@ test('fatigue affects starting HP, power and armor and is charged once across a 
   const loaded = readSession(JSON.stringify({ ...state, pendingReward }));
   const restored = restoreResult(loaded.campaign, loaded.pending);
   assert.deepEqual(restored.log, before.log);
-  const oldSave = readSession(JSON.stringify({ ...state, pendingReward: { ...pendingReward, conditionStats: undefined, entranceSwarm: undefined } }));
+  const oldSave = readSession(JSON.stringify({ ...state, pendingReward: { ...pendingReward, conditionStats: undefined, entranceSwarm: undefined, steadyEngagement: undefined } }));
   advance(previousRules, 100);
   assert.deepEqual(restoreResult(oldSave.campaign, oldSave.pending).log, previousRules.log);
   assert.ok(collect(loaded.campaign, 0, restored, null));
@@ -363,7 +369,7 @@ test('the developer campaign opens all stages, recipes and cards on a separate s
 
 test('clearing a wave spawns the next pack on the same step while the card clock stays fixed', () => {
   const stage = { ...stages[0], waves: [{ at: 0, groups: [['guard', 1]] }, { at: 40, groups: [['guard', 2]] }] };
-  const fight = rig(emptyGrid(), { stage, continuous: true });
+  const fight = rig(emptyGrid(), { stage, continuous: true, steadyEngagement: true });
   advance(fight, 0);
   fight.foes[0].hp = 1;
   fight.units[0].x = .63;
@@ -383,12 +389,69 @@ test('clearing a wave spawns the next pack on the same step while the card clock
   assert.ok(fight.units[0].x > .81);
 });
 
+test('a guard waits behind its row and fills the gap without sliding when the guard ahead falls', () => {
+  const fight = rig(emptyGrid(), { stage: stages[0], continuous: true, steadyEngagement: true });
+  advance(fight, 0);
+  const [unit] = fight.units;
+  const [lead, queued] = fight.foes;
+  Object.assign(unit, { x: .5, y: .495, lane: .495 });
+  Object.assign(lead, { x: .591, y: .495, lane: .495 });
+  Object.assign(queued, { x: .677, y: .495, lane: .495 });
+
+  queued.walking = approachEnemy(queued, unit, [lead, queued], .05);
+  assert.equal(queued.walking, false);
+  assert.equal(scene(fight, 0).state.enemies[1].action, 'ready');
+  assert.ok(Math.abs(queued.x - .677) < 1e-8);
+
+  lead.hp = 0;
+  queued.walking = approachEnemy(queued, unit, [lead, queued], .05);
+  assert.equal(queued.walking, true);
+  assert.equal(scene(fight, 0).state.enemies[1].action, 'advance');
+  assert.ok(Math.abs(queued.x - .669) < 1e-8);
+  assert.equal(queued.y, .495);
+});
+
+test('small changes in enemy distance keep the same chase target and formation depth', () => {
+  const fight = rig(emptyGrid(), { stage: stages[0], continuous: true, steadyEngagement: true });
+  advance(fight, 0);
+  const [unit] = fight.units;
+  const [first, second] = fight.foes;
+  unit.chasing = undefined;
+  Object.assign(first, { x: .435, y: unit.lane + .12 });
+  Object.assign(second, { x: .445, y: unit.lane - .12 });
+  marchParty([unit], [first, second], 1, .05, true, true);
+  assert.equal(unit.chasing, first.id);
+  first.x += .018;
+  marchParty([unit], [first, second], 1, .05, true, true);
+  assert.equal(unit.chasing, first.id);
+  assert.equal(unit.y, unit.lane);
+  first.hp = 0;
+  marchParty([unit], [first, second], 1, .05, true, true);
+  assert.equal(unit.chasing, second.id);
+});
+
+test('forward movement holds clear of a boss even when tracking another foe', () => {
+  const stage = { ...stages.at(-1), waves: [{ at: 0, groups: [['jailer', 1], ['guard', 1]] }] };
+  const fight = rig(emptyGrid(), { stage, continuous: true, steadyEngagement: true });
+  advance(fight, 0);
+  const [unit] = fight.units;
+  const [boss, guard] = fight.foes;
+  Object.assign(boss, { x: unit.x + .16, y: unit.lane + .20 });
+  Object.assign(guard, { x: unit.x + .19, y: unit.lane });
+  unit.chasing = guard.id;
+  const x = unit.x;
+  marchParty([unit], [boss, guard], 1, .05, true, true);
+  assert.equal(unit.chasing, guard.id);
+  assert.equal(unit.x, x);
+  assert.equal(unit.walking, false);
+});
+
 test('a rear reinforcement enters behind the crew, pursues to the right and is struck while facing left', () => {
   const stage = { ...stages[2], waves: [
     { at: 0, groups: [['guard', 1]] },
     { at: 50, groups: [['guard', 2]], rear: 'guard' },
   ] };
-  const fight = rig(emptyGrid(), { stage, continuous: true });
+  const fight = rig(emptyGrid(), { stage, continuous: true, steadyEngagement: true });
   advance(fight, 0);
   fight.foes[0].hp = 1;
   fight.foes[0].x = .4;
@@ -447,7 +510,7 @@ test('a confirmed reward choice survives reload and is still granted only once a
   const state = newCampaign();
   replaceGrid(state, 'captain', ['slash','shot','ward','powder','remedy','anchor','cannon','slash',null]);
   const snapshot = { stage: 0, timing: timingDefaults, keepDrops: false, marching: true, continuous: true,
-    conditionStats: true, entranceSwarm: true };
+    conditionStats: true, entranceSwarm: true, steadyEngagement: true };
   const pending = choice => readSession(JSON.stringify({ ...state, pendingReward: { ...snapshot, choice } }));
   assert.equal(pending(undefined).pending.choice, undefined);
   assert.equal(pending('lightning').pending.choice, undefined);

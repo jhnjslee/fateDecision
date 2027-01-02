@@ -255,7 +255,7 @@ export function mountGridCombat(root: HTMLElement, controls: Controls) {
     }
     if (fight.outcome && !wasFinished && !trial) {
       pendingReward = { stage: stageIndex, timing: { ...timing }, keepDrops, marching: true, continuous: true,
-        conditionStats: fight.conditionStats, entranceSwarm: stageIndex === 0 };
+        conditionStats: fight.conditionStats, steadyEngagement: fight.steadyEngagement, entranceSwarm: stageIndex === 0 };
       save();
     }
     if (fight.outcome && finishAge >= (reduced ? .30 : .60)) {

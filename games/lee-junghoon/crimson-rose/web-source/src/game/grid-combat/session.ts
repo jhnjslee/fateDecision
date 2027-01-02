@@ -11,13 +11,14 @@ export interface PendingReward {
   continuous?: boolean;
   conditionStats?: boolean;
   entranceSwarm?: boolean;
+  steadyEngagement?: boolean;
   choice?: SkillId;
 }
 
 export function fightFor(state: Campaign, stage: number, timing: TimingOptions, marching = true, continuous = marching,
-  conditionStats = true, stageBalance: Stage = stages[stage]): Fight {
+  conditionStats = true, stageBalance: Stage = stages[stage], steadyEngagement = continuous): Fight {
   return createFight({
-    stage: stageBalance, marching, continuous, conditionStats, lootSeed: lootSeed(state, stage), boards: state.boards,
+    stage: stageBalance, marching, continuous, conditionStats, steadyEngagement, lootSeed: lootSeed(state, stage), boards: state.boards,
     formation: state.formation, timing, levels: state.levels, mastery: state.mastery, fatigue: state.fatigue,
     ranks: Object.fromEntries(crewIds.map(id => [id, crewLevel(state, id)])),
   });
@@ -41,7 +42,7 @@ export function readSession(raw: string | null) {
     const choice = isSkill(saved.choice) && stages[saved.stage].rewards.includes(saved.choice) ? saved.choice : undefined;
     pending = { stage: saved.stage, timing, keepDrops: saved.keepDrops === true,
       marching: saved.marching === true, continuous: saved.continuous === true,
-      conditionStats: saved.conditionStats === true, entranceSwarm: saved.entranceSwarm === true, choice };
+      conditionStats: saved.conditionStats === true, entranceSwarm: saved.entranceSwarm === true, steadyEngagement: saved.steadyEngagement === true, choice };
   } catch {
     return { campaign };
   }
@@ -52,7 +53,7 @@ export function restoreResult(campaign: Campaign, pending: PendingReward): Fight
   if (!Object.values(campaign.formation).length) return;
   const stageBalance = pending.stage === 0 && !pending.entranceSwarm ? entranceBeforeSwarm : stages[pending.stage];
   const fight = fightFor(campaign, pending.stage, pending.timing, pending.marching === true,
-    pending.continuous === true, pending.conditionStats === true, stageBalance);
+    pending.continuous === true, pending.conditionStats === true, stageBalance, pending.steadyEngagement === true);
   advance(fight, fight.stage.duration + 1);
   return fight.outcome ? fight : undefined;
 }

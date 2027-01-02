@@ -34,6 +34,7 @@ function warning(g: Projection, tell: Threat, boss: EnemySnapshot, t: number, fa
 }
 
 export interface StageParty {
+  steadyEngagement?: boolean;
   courseEnd?: number;
   foeFacings?: ReadonlyMap<number, -1 | 1>;
   members: { hp: number; maxHp: number; shield: number; point: Point; walking: boolean; facing?: -1 | 1 }[];
@@ -108,7 +109,9 @@ export function createStage(canvas: HTMLCanvasElement, rail?: HTMLElement) {
     const boss = state.enemies.find(e => e.kind === 'jailer');
     const muted = reduced || !!boss?.telegraph;
     const projection = framing ? framing.project : projectField;
-    const feet = distribute(state.enemies, camera, k, projection, framing ? framing.bounds : undefined, !!party);
+    const stable = party?.steadyEngagement === true;
+    const feet = stable ? new Map(state.enemies.map(enemy => [enemy.id, projection(camera, enemy)]))
+      : distribute(state.enemies, camera, k, projection, framing ? framing.bounds : undefined, !!party);
     for (const enemy of state.enemies) {
       const actor = actors.get(enemy.id);
       const point = feet.get(enemy.id)!;
@@ -194,9 +197,9 @@ export function createStage(canvas: HTMLCanvasElement, rail?: HTMLElement) {
       const { enemy: e, hit, born, fallen, facing } = actor;
       const dead = fallen <= now;
       if (now - fallen >= .38 || (!dead && state.phase === 'planning')) { actors.delete(id); continue; }
-      const closest = state.rows.reduce((nearest, r, index) => Math.abs(e.y - r.position.y)
-        < Math.abs(e.y - state.rows[nearest].position.y) ? index : nearest, 0);
-      const p = foeMotion(e, project(e, id), anchors[closest], now, k, facing);
+      const grounded = project(e, id);
+      const p = stable ? grounded : foeMotion(e, grounded, anchors[state.rows.reduce((nearest, r, index) =>
+        Math.abs(e.y - r.position.y) < Math.abs(e.y - state.rows[nearest].position.y) ? index : nearest, 0)], now, k, facing);
       const age = now - born;
       const boss = e.kind === 'jailer';
       const size = enemyHeight(e.kind, !!party) * k * (.88 + e.y * .22);
@@ -210,13 +213,13 @@ export function createStage(canvas: HTMLCanvasElement, rail?: HTMLElement) {
         color: electric ? '#adf0ff' : '#ffe0b8', alpha: (1 - ageHit / .13) * (reduced ? .18 : .48),
       } : undefined;
       if (ageHit >= 0 && ageHit < .29 && !boss && !reduced) {
-        const push = impact?.cardId === 'hook' ? -7 : impact?.cardId === 'water' ? 16 : impact?.chain === 3 ? 19 : 6;
+        const push = impact?.cardId === 'hook' ? -7 : impact?.cardId === 'water' ? (stable ? 0 : 16) : impact?.chain === 3 ? 19 : 6;
         const direction = impact ? Math.sign(impact.to.x - impact.from.x) || 1 : -facing;
         p.x += Math.round(k * Math.sin(Math.PI * (ageHit / .29) ** .62) * push * direction);
         if (electric && hurt) p.x += Math.round(Math.cos(ageHit * 140) * k * 3);
       }
       const striking = e.action === 'attack';
-      p.x -= facing * Math.round(reduced ? 0 : Math.max(0, 1 - age * 4) ** 2 * .045 * span);
+      p.x -= facing * Math.round(reduced || stable ? 0 : Math.max(0, 1 - age * 4) ** 2 * .045 * span);
       planes.push({ z: p.y, paint() {
         ctx.save();
         if (dead) ctx.globalAlpha = Math.max(.05, Math.min(1, (.38 - (now - fallen)) / .12));
