@@ -65,6 +65,9 @@ jobs:
           output="$GITHUB_WORKSPACE/build/web/web-games/crimson-rose"
           npm run build -- --base ./ --outDir "$output"
           test -s "$output/index.html"
+      - name: Publish standalone Dungeon Broker
+        run: |
+          install -Dm644 games/tomas/dungeon-broker/index.html build/web/web-games/dungeon-broker/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/web
