@@ -5,8 +5,8 @@ const vm=require('node:vm')
 const html=fs.readFileSync('games/tomas/dungeon-broker/index.html','utf8')
 const js=html.split('<script>').pop().split('</script>')[0]
 function boot(values={},seed=5){
- const app={},box={showModal(){this.open=true},close(){this.open=false}}
- const context=vm.createContext({document:{getElementById:id=>id==='box'?box:app},
+ const app={querySelector(q){return q==='footer'?{}:null},querySelectorAll(){return []},appendChild(){}},box={showModal(){this.open=true},close(){this.open=false}}
+ const context=vm.createContext({window:{scrollTo(){}},document:{createElement:()=>({showModal(){},setAttribute(){}}),getElementById:id=>id==='box'?box:app},
   localStorage:{getItem:key=>values[key]??null,setItem:(key,v)=>values[key]=v}})
  const run=code=>vm.runInContext(code,context)
  run('let rng='+seed+';Math.random=()=>((rng=rng*16807%2147483647)/2147483647)')
@@ -56,7 +56,7 @@ assert.equal(run('s.contracts.length'),run('s.n'))
 console.log('BROKER PASS',run('s.total'),run('s.n'))
 return {run,data}
 }
-season(5,true)
+season(5,false)
 const idle=boot()
 idle('for(let d=1;d<=7;d++){next();next();next();next();if(d<7)next()}')
 assert(idle('s.day===7&&s.p===4&&s.total===0'))
@@ -102,21 +102,33 @@ for(let z=0;z<7;z++){
  assert(map("$('app').innerHTML.includes('전체 지도') && !$('app').innerHTML.includes('class=zones')"))
  rooms+=map("($('app').innerHTML.match(/class=\"flat /g)||[]).length")
  map('atlas()')
- assert(map("$('app').innerHTML.includes('class=world')"))
+ assert(map("$('app').innerHTML.includes('paperMap')"))
 }
 assert.equal(rooms,84)
 console.log('CENTRAL MAP PASS')
 
 const slot={},tour=boot(slot)
-tour('init(false,1);district(0);choose(2);register();next();ask(0)')
-assert.equal(tour('s.lesson'),6)
-const resumed=boot(slot)
-resumed('ask(1);confirmDeal();seal();seal()')
+tour('prologue()')
+assert.equal(tour("($('app').innerHTML.match(/<figure>/g)||[]).length"),4)
+tour('start6(1);for(let k=0;k<5;k++)step6()')
+assert(!tour('known8(0,0)||known8(1,ownerId(R()[2]))'))
+assert.equal(tour('s.tour'),6)
+const oldSlot=JSON.parse(slot.brokerCity31)
+oldSlot.s.lesson=oldSlot.s.tour
+delete oldSlot.s.tour
+const migrated={brokerCity31:JSON.stringify(oldSlot)}
+const resumed=boot(migrated)
+assert.equal(resumed('s.tour'),6)
+resumed('step6();step6();seal();seal();step6()')
 assert.equal(resumed('s.total'),70)
 assert.equal(resumed('s.p'),2)
 assert.equal(resumed('R()[2].g.pid'),0)
 assert.equal(resumed('R().filter(occupied).length'),1)
-assert.equal(boot(slot)('s.contracts.length'),1)
-resumed('for(s.day=2;s.day<=7;s.day++)marketDay()')
-assert.equal(resumed('s.index.join()'),'10,0,5,10,8,-10,-10')
+assert(resumed('known8(0,0)&&known8(1,ownerId(R()[2]))'))
+assert.equal(boot(migrated)('s.contracts.length'),1)
+resumed('s.day=4;marketDay()')
+assert(resumed('R().some(t=>t.flood&&!free(t))'))
+resumed('for(s.day=5;s.day<=7;s.day++)marketDay()')
+assert(!resumed('R().some(t=>t.flood)'))
+assert.equal(resumed('s.index.join()'),'0,0,5,0,0,5,-10')
 console.log('TUTORIAL AND MARKET PASS')
