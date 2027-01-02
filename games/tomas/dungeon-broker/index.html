@@ -203,6 +203,20 @@ figure:nth-child(4) .frame376{clip-path:polygon(0 0,100% 4%,100% 100%,4% 97%)}
 .page376 figcaption{padding:.35em .6em .5em;word-break:keep-all;letter-spacing:-.02em}
 .page376 strong{display:block;font:700 1.13em var(--book);color:#f0c383;margin-bottom:.18em}
 @media(max-width:730px){#opening376{width:94vw;font-size:15px}.page376{grid-template-columns:1fr;gap:16px}.edge376{font-size:.92em;gap:5px;padding:12px 0}.edge376 button{flex-shrink:0}}
+
+.estate{grid-template-rows:100%;background-position:center top}
+#app .estate .column7{display:grid;grid-template-columns:100%;grid-template-rows:repeat(var(--rows),minmax(0,1fr));min-width:0}
+#app .estate .column7>*{grid-column:1;align-self:start;width:100%;height:100%;box-sizing:border-box}
+#app .estate .roof379{border:0;background-size:100% 100%;background-repeat:no-repeat}
+#app .estate .column7 .flat{z-index:1;inset:auto}
+.alerts379{display:flex;position:absolute;transform:translateX(-50%);gap:6px;z-index:5;pointer-events:none}
+#app .alerts379 button{pointer-events:auto;position:relative;background:none;width:32px;height:32px;min-height:0;padding:0;margin:0;border:none;box-shadow:none;overflow:visible}
+.alerts379 svg,.icon379 svg{width:100%;height:100%;display:block;filter:drop-shadow(0 1px 2px #160f06)}
+.alerts379 b{position:absolute;top:-4px;right:-5px;min-width:17px;border:1px solid #ffe49c;border-radius:50%;color:white;background:#48231e;font:bold 12px/17px system-ui}
+#app .column7 .flat .icon379{position:absolute;display:block;right:3px;top:3px;width:16px;height:16px;z-index:4;pointer-events:none}
+.unit378{border:1px solid #786445;background:#142a32;border-radius:8px;padding:12px;margin:10px 0}
+.unit378 dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:10px 0 0;line-height:1.45;text-align:left}
+.unit378 dt{color:#e7bd77}.unit378 dd{margin:0;color:#f5f1df;overflow-wrap:anywhere}
 </style><div id=app></div><dialog id=box></dialog><script>
 const $=id=>document.getElementById(id),pick=a=>a[Math.floor(Math.random()*a.length)],rows=s=>s.split('|').map(x=>x.split(' ')),B=(t,a,c='',d=false)=>`<button class="${c}" onclick="${a}" ${d?'disabled':''}>${t}</button>`,line='<hr>',br='<br>',key='brokerCity31'
 const race=rows('슬라임 100 습기 어둠 몸이_마르지_않는_집이요.|유령 90 조용 어둠 발소리에도_깜짝_놀라요.|밴시 240 방음 꼭대기 울음이_새면_곤란해요.|오크가족 200 넓음 튼튼 애들이_뛰어놀_공간이_필요해요.|미믹 100 보물 어둠 금화_냄새가_그립네요.|뱀파이어 180 어둠 조그만소리 햇살은_사양하겠소.|골렘 220 튼튼 넓음 바닥이_꺼지면_안_된다.|새끼용 250 넓음 햇볕 날개를_쭉_펼치고_싶어요.|늑대인간 170 튼튼 방음 문과_벽이_단단해야_해요.')
@@ -342,12 +356,32 @@ jobs.push(['학생',1,'조용'],['연금술사',1.2,'튼튼'],['상인',1.3,'보
 districts.forEach(([name,place,vacant,base,list,plan],zone)=>{
  list.split('|').forEach((name,k)=>{
   const code=plan.split(' ')[k], owner=zone*2+k%2+(zone===6&&k>1?2:0)
-  const b=buildings[city.length];city.push({zone,previousOwner:owner,name:b.name,owner:assets.owners.findIndex(o=>o.id===b.ownerId),floors:[...code].map((c,j)=>c==='3'&&j>0?-1:code==='313'&&j===0?2:+c)})
+  const b=buildings[city.length];city.push({zone,previousOwner:owner,name:b.name,owner:assets.owners.findIndex(o=>o.id===b.ownerId),floors:b.units.map(floor379)})
  })
 })
+function floor379(unit){
+ return ['B1','SB'].includes(unit.label)?-1:parseInt(unit.label,10)
+}
+function managed378(h){
+ const tags=h.id===2?[...h.tags,'실내 연못','창문 없음','석재 바닥']:h.tags
+ const restrictions=h.ban.map(a=>race[a][0]).join(', ')||'없음'
+ const fields=[
+  ['소재지',districts[h.z][0]+' · '+units[h.id].label],
+  ['집주인',ownerName(h)],
+  ['임대',h.r+' G / 월 · '+label5(h)],
+  ['실내 환경',tags.join(' · ')],
+  ['입주 제한',restrictions],
+  ['도보 거리','왕립 아카데미 '+walkTime(h.z,0)+'분 · 황혼 시장 '+walkTime(h.z,3)+'분'],
+  ['계약',h.g?N(h.g)+' · 잔여 '+h.g.left+'박':'미계약'],
+  ['민원',h.g?.warn?(h.issue||'조정 필요'):'없음']
+ ]
+ return '<section class=unit378>'+B(H(h)+'　↗','closeBox();choose('+h.id+')','gold')+
+  (s.contracts.some(c=>c.unitKey===h.id||c.home===H(h))?B('계약서 보기','archive('+h.id+')'):'')+
+  '<dl>'+fields.map(([title,value])=>'<dt>'+title+'</dt><dd>'+value+'</dd>').join('')+'</dl></section>'
+}
 function ledger(filter=0){
  const items=R().filter(h=>[true,h.reg,free(h),h.g?.warn,h.build,h.g?.left===1][filter])
- popup('<h2>주택 관리대장 · '+items.length+'세대</h2>'+B('계약서 보관함　'+s.contracts.length,'archive()','gold')+line+['전체','관리 중','공실','민원','공사','만료 임박'].map((v,k)=>B(v,'ledger('+k+')',k===filter?'on':'')).join('')+line+(items.map(h=>'<div class=entry>'+B(H(h),'closeBox();choose('+h.id+')')+'<span>'+tenant(h)+'　'+h.r+'G</span></div>'+(s.contracts.some(c=>c.unitKey===h.id||c.home===H(h))?B('계약서 보기','archive('+h.id+')'):'')+'<small>'+(s.city?districts[h.z][0]:'황혼 골목')+' · '+ownerName(h)+(h.g?' · '+h.g.left+'밤 남음':'')+(h.g?.warn?' · 민원 처리 필요':'')+'</small>'+line).join('')||'해당 세대가 없습니다.'))
+ popup('<h2>주택 관리대장 · '+items.length+'세대</h2>'+B('계약서 보관함　'+s.contracts.length,'archive()','gold')+line+['전체','관리 중','공실','민원','공사','만료 임박'].map((v,k)=>B(v,'ledger('+k+')',k===filter?'on':'')).join('')+line+(items.map(h=>filter===1&&s.city?managed378(h):'<div class=entry>'+B(H(h),'closeBox();choose('+h.id+')')+'<span>'+tenant(h)+'　'+h.r+'G</span></div>'+(s.contracts.some(c=>c.unitKey===h.id||c.home===H(h))?B('계약서 보기','archive('+h.id+')'):'')+'<small>'+(s.city?districts[h.z][0]:'황혼 골목')+' · '+ownerName(h)+(h.g?' · '+h.g.left+'밤 남음':'')+(h.g?.warn?' · 민원 처리 필요':'')+'</small>'+line).join('')||'해당 세대가 없습니다.'))
 }
 
 function layout(t){
@@ -406,6 +440,10 @@ function neighbors(h){
  return R().filter(t=>zoneOf(t)===zoneOf(h)&&Math.abs(height(t)-height(h))+Math.abs(t.b-h.b)===1)
 }
 function setup(){
+ if(s.city&&!s.floors379){
+  for(const h of R())if(units[h.id])h.f=floor379(units[h.id])
+  s.floors379=true
+ }
  if(s.city&&!s.originalArt){
   const previous=s.trust||{}
   s.trust={}
@@ -657,23 +695,47 @@ function switchCity(){
 const mark6='<svg width="44" height="44" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M24 2 46 24 24 46 2 24Z M10 26 24 12 38 26 M15 22V34H33V22 M21 34V27A3 3 0 0 1 27 27V34 M24 6V10"/></svg>'
 function saved6(){try{let v=JSON.parse(localStorage.getItem(key)||localStorage.getItem('broker16c'));return v?.s?.rooms?.length?v.s:null}catch{save=false;return null}}
 const view7=(x,y,w,h)=>'background-image:url('+url(assets.design)+');background-size:'+204800/w+'% '+115200/h+'%;background-position:'+x*100/(2048-w)+'% '+y*100/(1152-h)+'%'
+// 16 x 16 pixel art, rendered at integer multiples on the map.
+const signals379=[
+ ['....########....','...#yyyyyyyy#...','...#ywwwwwwy#...','...#yy####yy#...','...#yy####yy#...','...#yy####yy#...','...#yy####yy#...','...#yy####yy#...','....#yy##yy#....','....#yyyyyy#....','....########....','.....######.....','....#yywwyy#....','....#yyyyyy#....','.....######.....','................'],
+ ['.....######.....','...##rrrrrr##...','..#rrwwrrrrrr#..','.#rrrrrrrrrrrr#.','.#r##rrrrrr##r#.','#rryy##rr##yyrr#','#rrwwyy##yywwrr#','#rrrw##rr##wrrr#','#rrrrrrrrrrrrrr#','#rrrrr####rrrrr#','.#rrr#wwww#rrr#.','.#rr#wwwwww#rr#.','..#rr######rr#..','...##rrrrrr##...','.....######.....','................']
+].map(rows=>'<svg aria-hidden="true" viewBox="0 0 16 16" shape-rendering="crispEdges">'+rows.map((row,y)=>[...row].map((v,x)=>v==='.'?'':'<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="'+({'#':'#371f21',r:'#fa4433',y:'#ffda38',w:'#fff4be'})[v]+'"/>').join('')).join('')+'</svg>')
+function notice379(h){
+ if(h.g?.warn)return 1
+ return !s.p&&!h.reg&&available5(h)&&s.offer.includes(h.id)?0:-1
+}
+function alerts379(z,x,y){
+ const rooms=R().filter(t=>t.z===z)
+ const groups=[0,1].map(kind=>rooms.filter(h=>notice379(h)===kind))
+ return '<div class=alerts379 style="left:'+x/13.08+'%;bottom:'+(103-y/10.85)+'%">'+groups.map((list,kind)=>{
+  if(!list.length)return ''
+  const label=districts[z][0]+' '+(kind?'민원':'신규 의뢰')+' '+list.length+'건 · '+H(list[0])
+  return '<button aria-label="'+label+'" title="'+label+'" onclick="choose('+list[0].id+')">'+signals379[kind]+(list.length>1?'<b>'+list.length+'</b>':'')+'</button>'
+ }).join('')+'</div>'
+}
 function map7(){
 let pts=[[426,369],[897,340],[171,667],[635,682],[1146,662],[316,1025],[939,1029]]
-return '<div class="world paperMap" style="background-image:url('+url(scenery?assets.world:assets.ribbon7)+')">'+(scenery?'':pts.map(([x,y],z)=>'<button class=region aria-label="'+districts[z][0]+'" style="left:'+x/13.08+'%;top:'+y/10.85+'%" onmouseenter="browse5('+z+')" onfocus="browse5('+z+')" onclick="district('+z+')"></button>').join(''))+'</div>'
+return '<div class="world paperMap" style="background-image:url('+url(scenery?assets.world:assets.ribbon7)+')">'+(scenery?'':pts.map(([x,y],z)=>'<button class=region aria-label="'+districts[z][0]+'" style="left:'+x/13.08+'%;top:'+y/10.85+'%" onmouseenter="browse5('+z+')" onfocus="browse5('+z+')" onclick="district('+z+')"></button>'+alerts379(z,x,y)).join(''))+'</div>'
 }
 function house7(z){
 let bs=houses5(z),a=assets.zones[z],high=Math.max(...R().filter(h=>h.z===z).map(h=>h.f)),deep=R().some(h=>h.z===z&&h.f<0)
-return '<div class=estate style="--cols:'+bs.length+';background-image:url('+url(assets.sky5[a.sky])+')"><div class=roofline style="'+(z===0?view7(444,114,1114,262):'')+'">'+(z===0?'':bs.map(b=>'<i style="background-image:url('+url(assets.roof5[buildings[b].roof])+')"></i>').join(''))+'</div>'+bs.map(b=>{
-let group=R().filter(h=>h.b===b),basement=group.some(h=>h.f<0),underground=deep&&!basement&&group.length<=high-1
-return '<div class=column7>'+group.map((h,k)=>{
+const rows=high+1+Number(deep)
+return '<div class=estate style="--rows:'+rows+';--cols:'+bs.length+';background-image:url('+url(assets.sky5[a.sky])+')">'+bs.map(b=>{
+ const group=R().filter(h=>h.b===b)
+ const roofRow=high+1-Math.max(...group.map(t=>t.f))
+ const roof='<div class=roof379 style="grid-row:'+roofRow+';background-image:url('+url(assets.roof5[buildings[b].roof])+')"></div>'
+ const soil=deep?'<div class=earth7 style="grid-row:'+rows+';'+view7(1136,760,407,229)+'"></div>':''
+ return '<div class=column7>'+roof+soil+group.map(h=>{
+ const row=h.f<0?rows:high+2-h.f
+ const kind=notice379(h)
 let chosen=h.id===i, art=room5(h)
 if(z===0){
 let tile=h.f<0?(h.id===2?[449,760,229,234]:[907,756,218,237]):[[690,378,211,170],[687,558,213,179],[1341,559,205,177]][(h.id+b)%3]
 if(h.tags.includes('보물'))tile=[908,755,215,235]
 art=([0,4,6,9,12].includes(h.id)&&h.f>0)?room5(h):view7(...tile)
 }
-if(!open8(h))art=wall8(h);return '<button class="flat '+(chosen?'selected':'')+'" style="'+art+'" aria-label="'+H(h)+' · '+label5(h)+'" title="'+H(h)+' · '+label5(h)+'" onclick="choose('+h.id+')"><i hidden></i>'+badge8(h)+(open8(h)?walker(h):'')+'</button>'
-}).join('')+(underground?'<div class=earth7 style="'+view7(1136,760,407,229)+'"></div>':'')+'</div>'}).join('')+'</div>'
+if(!open8(h))art=wall8(h);return '<button class="flat '+(chosen?'selected':'')+'" style="grid-row:'+row+';height:'+(units[h.id].label==='SB'?'68%':'100%')+';'+art+'" aria-label="'+H(h)+' · '+label5(h)+'" title="'+H(h)+' · '+label5(h)+'" onclick="choose('+h.id+')"><i hidden></i>'+badge8(h)+(kind<0?'':'<span class=icon379>'+signals379[kind]+'</span>')+(open8(h)?walker(h):'')+'</button>'
+}).join('')+'</div>'}).join('')+'</div>'
 }
 function detail7(){if(!open8(R()[i]))return;popup('<h2>'+H(R()[i])+'</h2><div id=detail7>'+last7.replace(/^.*?<div class=paneltabs>/,'<div class=paneltabs>').replaceAll('onclick="','onclick="closeBox();').replaceAll(';draw()"',';draw();detail7()"')+'</div>')}
 let last7=''
@@ -752,7 +814,7 @@ function dock7(action,end){
 
 function title6(){
  closeBox();let v=saved6()
- $('app').innerHTML='<section id=title6 style="--city:url('+url(assets.world)+')"><div class=front6><div class=brand6>'+mark6+' 황혼시 주택 중개 협회</div><h1>던전 부동산<br>중개인</h1><p>일곱 지구의 집을 둘러보고, 손님의 이야기를 들어 보세요.<br>첫 영업 목표는 7일 동안 중개 수수료 1,200 G입니다.</p><div class=menu6>'+(v?B('이어하기 <span>'+v.day+'일차 · '+(v.tour?'튜토리얼':v.total+' G')+'</span>','resume6()','gold'):'')+B('게임 시작 <span>→</span>','prologue()',v?'':'gold')+B('게임 안내 <span>?</span>','help()')+'</div></div><small>TOMAS　 /　 황혼시　 ·　 V3.7.6</small></section>'
+ $('app').innerHTML='<section id=title6 style="--city:url('+url(assets.world)+')"><div class=front6><div class=brand6>'+mark6+' 황혼시 주택 중개 협회</div><h1>던전 부동산<br>중개인</h1><p>일곱 지구의 집을 둘러보고, 손님의 이야기를 들어 보세요.<br>첫 영업 목표는 7일 동안 중개 수수료 1,200 G입니다.</p><div class=menu6>'+(v?B('이어하기 <span>'+v.day+'일차 · '+(v.tour?'튜토리얼':v.total+' G')+'</span>','resume6()','gold'):'')+B('게임 시작 <span>→</span>','prologue()',v?'':'gold')+B('게임 안내 <span>?</span>','help()')+'</div></div><small>TOMAS　 /　 황혼시　 ·　 V3.7.9</small></section>'
 }
 function resume6(){cityOverview=true;scenery=false;restore();if(s.tour){cityOverview=s.tour===1;draw()}}
 function modes6(){if(!$('opening376'))return prologue()

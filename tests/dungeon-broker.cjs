@@ -144,3 +144,16 @@ for(const mode of [0,1,2]){
  assert.equal(play('s.random'),mode===2)
 }
 console.log('PROLOGUE PASS')
+
+const alerts=boot()
+assert(alerts("R().every(h=>units[h.id].label===(h.f+'F')||h.f===-1&&['B1','SB'].includes(units[h.id].label))"))
+assert(alerts("R().some(h=>h.z===4&&h.f===3)"))
+assert(alerts("alerts379(0,0,0).includes('<b>2</b>')"))
+alerts('register();register();ledger(1)')
+assert(alerts("$('box').innerHTML.includes('미계약')&&$('box').innerHTML.includes('도보 거리')"))
+assert(!alerts("alerts379(0,0,0).includes('<button')"))
+alerts('next();choose(1);ask(0);seal();closeBox();next();R()[1].g.warn=1;ledger(1)')
+assert(alerts("$('box').innerHTML.includes('계약서 보기')&&notice379(R()[1])===1"))
+alerts('remedy(1)')
+assert.equal(alerts('notice379(R()[1])'),-1)
+console.log('FLOORS / LEDGER / ALERTS PASS')
